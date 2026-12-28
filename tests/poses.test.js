@@ -17,11 +17,12 @@ test('使っているポーズ名は、10の試練のポーズか追加分に必
 });
 test('クリップを使う区間は、当たる時刻(clipAt)がクリップの長さの中にある', () => {
   for (const c of CHARS) for (const [id, segs] of Object.entries(POSE_OF[c])) for (const s of segs) if (s.clipAt !== undefined) {
-    const p = SETS[c][s.pose]; assert.ok(p && p.K, `${c}.${id}: ${s.pose} はクリップではない`); assert.ok(s.clipAt > 0 && s.clipAt < p.K[p.K.length - 1][0], `${c}.${id}`);
+    const p = SETS[c][s.pose] || EXTRA[c][s.pose]; assert.ok(p && p.K, `${c}.${id}: ${s.pose} はクリップではない`); assert.ok(s.clipAt > 0 && s.clipAt < p.K[p.K.length - 1][0], `${c}.${id}`);
   }
 });
 test('追加ポーズは関節ごとに [x, y, z] の数値を持つ', () => {
   for (const c of CHARS) for (const [n, p] of Object.entries(EXTRA[c])) for (const [j, v] of Object.entries(p)) {
+    if (j === 'K') { let last = 0; for (const [t, o] of v) { assert.ok(t > last, `${c}.${n} の時刻は増えていく`); last = t; for (const [jn, a] of Object.entries(o)) if (!['B', 'Y', 'T', 'G', 'R'].includes(jn)) assert.ok(Array.isArray(a) && a.length === 3 && a.every(Number.isFinite), `${c}.${n}.${jn}`); } continue; }
     if (['Y', 'T', 'G', 'R'].includes(j)) assert.equal(typeof v, 'number', `${c}.${n}.${j}`);
     else if (j === 'N') assert.ok(v.n && v.t > 0);
     else assert.ok(Array.isArray(v) && v.length === 3 && v.every(Number.isFinite), `${c}.${n}.${j}`);
@@ -30,4 +31,7 @@ test('追加ポーズは関節ごとに [x, y, z] の数値を持つ', () => {
 test('segmentAt は経過フレームに合う区間を返し、最後を過ぎたら最後の区間を返す', () => {
   const segs = [{until: 5, pose: 'a'}, {until: 12, pose: 'b'}, {until: 30, pose: 'c'}];
   assert.equal(segmentAt(segs, 0), 0); assert.equal(segmentAt(segs, 4), 0); assert.equal(segmentAt(segs, 5), 1); assert.equal(segmentAt(segs, 11), 1); assert.equal(segmentAt(segs, 12), 2); assert.equal(segmentAt(segs, 99), 2);
+});
+test('上・下方向の地上技は、構え→振り→振り抜き→戻りがつながった動き（クリップ）で作ってある', () => {
+  for (const c of CHARS) for (const id of ['utilt', 'usmash', 'uair', 'dtilt', 'dsmash']) { const seg = POSE_OF[c][id][0]; assert.ok(seg.clipAt > 0, `${c}.${id}`); assert.ok(EXTRA[c][seg.pose].K.length >= 5, `${c}.${id} のコマ数`); }
 });

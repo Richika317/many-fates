@@ -36,6 +36,28 @@ export const EXTRA = {
   },
 };
 
+// ---- つながった動き（クリップ）----
+// コマ: [時刻(秒), ポーズ]。コマの間はなめらかに補間される。B: 1 は「待機の姿勢へ戻る」
+// 構え（溜め）→ 振り → 振り抜き → 戻り、の順に作る。振りの前に体を沈めて引き、振ったあとは勢いで流れてから戻す
+for (const c of ['astral', 'elfin']) {
+  const E = EXTRA[c], staff = c === 'elfin', hand = staff ? 10 : 60;
+  // 剣（杖）を体の前へ水平に出した姿勢。下から上へ振る途中で通る
+  const fwd = {hips: [4, 4, 0], chest: [4, 6, 0], armR: [-92, 0, -8], foreR: [-10, 0, 0], handR: [hand, 0, 0], armL: [-20, 0, 34], foreL: [-46, 0, 0], legR: [-18, 0, -6], shinR: [30, 0, 0], legL: [14, 0, 6], shinL: [18, 0, 0]};
+  // さらに深く沈んだ構え
+  const deep = {...E.upW, hips: [14, -30, 0], chest: [22, -22, 0], legR: [-40, 0, -6], shinR: [70, 0, 0], legL: [4, 0, 6], shinL: [48, 0, 0]};
+  // 振り抜いて後ろへ流れた姿勢
+  const over = {...E.upF, hips: [-8, 36, 0], chest: [-14, 30, 0], armR: [-150, 0, 70], foreR: [-34, 0, 0]};
+  const rest = {B: 1};
+  E.upSlash = {K: [[.07, E.upW], [.15, deep], [.20, fwd], [.26, E.upS], [.34, over], [.48, E.upF], [.66, rest]]};            // 下から頭上へ切り上げる
+  E.upSlashBig = {K: [[.10, E.upW], [.24, deep], [.29, fwd], [.34, E.upS], [.44, over], [.62, over], [.82, E.upF], [1.0, rest]]};   // 大きく溜めて切り上げる
+  E.upSlashAir = {K: [[.08, E.upW], [.17, fwd], [.23, E.upS], [.32, over], [.5, E.upF], [.7, rest]]};
+  // 足元への突き: しゃがんで引き、低く突き、引き戻す
+  const reach = {...E.lowS, hips: [36, 14, 0], chest: [36, 16, 0], armR: [-66, 0, 18], foreR: [-2, 0, 0]};
+  E.lowPoke = {K: [[.06, E.lowW], [.11, E.lowS], [.16, reach], [.24, E.lowS], [.33, E.lowW], [.42, rest]]};
+  // 前の足元を払い、振り向きざまに後ろの足元を払う
+  E.sweep2 = {K: [[.10, E.lowW], [.17, E.sweepW], [.23, E.sweepF], [.31, E.sweepF], [.36, E.sweepW], [.41, E.sweepB], [.52, E.sweepB], [.78, E.lowW], [1.0, rest]]};
+}
+
 // ---- 技 → ポーズの並び ----
 const clip = (until, pose, clipAt, extra) => [{until, pose, clipAt, rate: 99, ...extra}];
 const three = (w, s, total, [pw, ps, pf], rates = [26, 44, 12]) => [{until: w, pose: pw, rate: rates[0]}, {until: s, pose: ps, rate: rates[1]}, {until: total, pose: pf, rate: rates[2]}];
@@ -45,15 +67,15 @@ export const POSE_OF = {
     jab1: clip(30, 'k1', .184), jab2: clip(28, 'k2', .130), jab3: clip(36, 'k3', .162),
     dash: three(12, 22, 49, ['rush0', 'rush', 'a1f']),
     ftilt: clip(38, 'k2', .130),
-    utilt: three(8, 18, 36, ['upW', 'upS', 'upF']),
-    dtilt: three(5, 11, 25, ['lowW', 'lowS', 'lowW']),
+    utilt: clip(36, 'upSlash', .24),
+    dtilt: clip(25, 'lowPoke', .13),
     fsmash: clip(69, 'k4', .312),
-    usmash: three(15, 27, 60, ['upW', 'upS', 'upF'], [18, 48, 10]),
-    dsmash: [{until: 11, pose: 'sweepW', rate: 22}, {until: 20, pose: 'sweepF', rate: 46}, {until: 30, pose: 'sweepB', rate: 46}, {until: 62, pose: 'sweepB', rate: 10}],
+    usmash: clip(60, 'upSlashBig', .32),
+    dsmash: clip(62, 'sweep2', .22),
     nair: [{until: 9, pose: 'airSpin', rate: 30}, {until: 26, pose: 'airSpin', rate: 30, spin: 1000}, {until: 46, pose: 'fall', rate: 12}],
     fair: clip(46, 'k3h', .16),
     bair: clip(38, 'k2h', .12, {back: true}),
-    uair: three(11, 24, 42, ['upW', 'upS', 'upF'], [30, 50, 12]),
+    uair: clip(42, 'upSlashAir', .21),
     dair: clip(52, 'k4h', .115),
     nspecial: clip(41, 'k2', .130),
     sspecial: clip(47, 'k1', .184),
@@ -64,15 +86,15 @@ export const POSE_OF = {
     jab1: clip(26, 'e1', .172), jab2: clip(30, 'e2', .24), jab3: clip(30, 'e3', .165),
     dash: clip(34, 'e3', .165),
     ftilt: clip(27, 'e2', .24),
-    utilt: clip(26, 'raise2', .3),
-    dtilt: three(3, 8, 20, ['lowW', 'lowS', 'lowW']),
+    utilt: clip(26, 'upSlash', .24),
+    dtilt: clip(20, 'lowPoke', .13),
     fsmash: clip(52, 'e4', .325),
-    usmash: clip(44, 'raise', .3),
-    dsmash: [{until: 10, pose: 'sweepW', rate: 22}, {until: 16, pose: 'sweepF', rate: 46}, {until: 23, pose: 'sweepB', rate: 46}, {until: 46, pose: 'sweepB', rate: 10}],
+    usmash: clip(44, 'upSlashBig', .32),
+    dsmash: clip(46, 'sweep2', .22),
     nair: [{until: 23, pose: 'airSpin', rate: 30, spin: 900}, {until: 34, pose: 'fall', rate: 12}],
     fair: clip(30, 'e1h', .09),
     bair: clip(32, 'e2h', .14, {back: true}),
-    uair: three(3, 11, 30, ['upW', 'upS', 'upF'], [36, 50, 12]),
+    uair: clip(30, 'upSlashAir', .21),
     dair: clip(42, 'e4h', .155),
     nspecial: [{until: 10, pose: 'upW', rate: 26}, {until: 22, pose: 'cast', rate: 40}, {until: 36, pose: 'idle', rate: 10}],
     sspecial: [{until: 14, pose: 'lowW', rate: 26}, {until: 28, pose: 'lowS', rate: 40}, {until: 44, pose: 'idle', rate: 10}],

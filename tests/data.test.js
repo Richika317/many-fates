@@ -7,8 +7,8 @@ test('2 キャラが基本性能を整数ですべて持つ', () => {
   for (const id of ['astral', 'elfin']) for (const k of KEYS) assert.ok(Number.isInteger(CHARS[id][k]) && CHARS[id][k] > 0, `${id}.${k}`);
 });
 test('キャラの性能は設計の値どおり', () => {
-  assert.equal(CHARS.astral.walk, 110); assert.equal(CHARS.astral.weight, 106); assert.equal(CHARS.astral.jumpSquat, 3); assert.equal(CHARS.astral.jumpV, 330); assert.equal(CHARS.astral.fastFall, 350);
-  assert.equal(CHARS.elfin.walk, 100); assert.equal(CHARS.elfin.weight, 86); assert.equal(CHARS.elfin.gravity, 12); assert.equal(CHARS.elfin.airJumpV, 275); assert.equal(CHARS.astral.airJumpV, 255);
+  assert.equal(CHARS.astral.walk, 110); assert.equal(CHARS.astral.weight, 106); assert.equal(CHARS.astral.jumpSquat, 3); assert.equal(CHARS.astral.jumpV, 265); assert.equal(CHARS.astral.fastFall, 350);
+  assert.equal(CHARS.elfin.walk, 100); assert.equal(CHARS.elfin.weight, 86); assert.equal(CHARS.elfin.gravity, 12); assert.equal(CHARS.elfin.airJumpV, 235); assert.equal(CHARS.astral.airJumpV, 230);
 });
 test('天空の祭壇は地面と床3枚を持ち、すべて撃墜ラインの内側にある', () => {
   const s = STAGES.altar, b = s.blast;
@@ -26,8 +26,12 @@ test('ステージはキャラの身長の 8 倍ほどの幅で、床は大ジ�
   const s = STAGES.altar, w = s.ground.x1 - s.ground.x0;
   assert.ok(w >= 12000 && w <= 14000, 'w=' + w);
   const apex = c => Math.trunc(c.jumpV * c.jumpV / (2 * c.gravity));
-  assert.ok(s.platforms[0].y < apex(CHARS.astral) - 800 && s.platforms[1].y === s.platforms[0].y);
-  assert.ok(s.platforms[2].y > apex(CHARS.astral) && s.platforms[2].y < apex(CHARS.elfin), '上の床はアストラルの大ジャンプでは届かず、エルフィンなら届く');
+  assert.equal(s.platforms[1].y, s.platforms[0].y);
+  for (const c of [CHARS.astral, CHARS.elfin]) {
+    const a = apex(c), a2 = Math.trunc(c.airJumpV * c.airJumpV / (2 * c.gravity));
+    assert.ok(a >= s.platforms[0].y + 300 && a <= s.platforms[0].y + 800, '大ジャンプは左右の床にちょうど乗れる高さ ' + a);
+    assert.ok(a < s.platforms[2].y, '上の床は 1 回のジャンプでは届かない'); assert.ok(a + a2 > s.platforms[2].y + 200, '空中ジャンプを足せば届く');
+  }
   assert.ok(s.blast.x1 - s.ground.x1 >= 8000 && s.blast.x1 - s.ground.x1 <= 10000);
 });
 test('塔の頂は床のない平らな浮島で、初期位置と撃墜ラインを持つ', () => {

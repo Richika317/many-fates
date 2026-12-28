@@ -23,7 +23,7 @@ test('ジャンプは jumpSquat フレーム後に離陸し、同じ地面に着
   run(f, 1, JUMP); assert.equal(f.st, 'air'); assert.equal(f.ground, false); assert.ok(f.y > 0);
   let top = 0, sawLand = false;
   for (let i = 0; i < 200; i++) { run(f, 1, 0); top = Math.max(top, f.y); if (f.st === 'land') sawLand = true; }
-  assert.ok(top > 3000, 'top=' + top); assert.ok(sawLand); assert.equal(f.st, 'idle'); assert.equal(f.y, 0); assert.equal(f.ground, true); assert.equal(f.vy, 0);
+  assert.ok(top > 2000 && top < 2800, 'top=' + top); assert.ok(sawLand); assert.equal(f.st, 'idle'); assert.equal(f.y, 0); assert.equal(f.ground, true); assert.equal(f.vy, 0);
 });
 test('離陸前にジャンプを離すと小ジャンプになり、大ジャンプより低い', () => {
   const top = held => { const f = spawn(); run(f, 2, JUMP); run(f, A.jumpSquat, held ? JUMP : 0); let m = 0; for (let i = 0; i < 120; i++) { run(f, 1, held && i < 20 ? JUMP : 0); m = Math.max(m, f.y); } return m; };
