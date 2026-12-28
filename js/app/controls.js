@@ -42,11 +42,13 @@ export class Controls {
     if (x === 0) a.run = false;
     a.prev = x;
     // スティック上をはじくとジャンプ
-    if (prof.tapJump && sy >= FLICK_TO && s.py < FLICK_TO && this.frame - (s.lowY ?? -99) <= FLICK_FRAMES) s.jumpAt = this.frame;
+    // はじいた後もスティックを上に倒している間はジャンプを押し続けた扱いにする（すぐ戻せば小ジャンプ、倒したままなら大ジャンプ）
+    if (prof.tapJump && sy >= FLICK_TO && s.py < FLICK_TO && this.frame - (s.lowY ?? -99) <= FLICK_FRAMES) { s.jumpAt = this.frame; s.upHeld = true; }
+    if (sy < TILT) s.upHeld = false;
     if (Math.abs(sy) < FLICK_FROM) s.lowY = this.frame;
     s.py = sy;
     const cx = ax(2), cy = -ax(3);
-    return {x, y, attack: b(PAD.attack), special: b(PAD.special), jump: b(PAD.jump) || this.frame - s.jumpAt < 3, shield: b(PAD.shield), grab: b(PAD.grab),
+    return {x, y, attack: b(PAD.attack), special: b(PAD.special), jump: b(PAD.jump) || this.frame - s.jumpAt < 3 || !!s.upHeld, shield: b(PAD.shield), grab: b(PAD.grab),
       cx: cx > TILT ? 1 : cx < -TILT ? -1 : 0, cy: cy > TILT ? 1 : cy < -TILT ? -1 : 0, run: a.run, ctilt: prof.cStick === 'tilt', lv: dx ? 3 : Math.abs(sx) < .5 ? 1 : Math.abs(sx) < FLICK_TO ? 2 : 3};
   }
   // スロットごとの入力整数。humans: 人が操作するスロット数（残りは 0 = 動かない）
