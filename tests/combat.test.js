@@ -65,3 +65,25 @@ test('しゃがむと、頭の高さを通る攻撃が当たらなくなる', ()
   const t = play(s, 1, 0, 8); assert.equal(t.fighters[1].dmg, 0, 'しゃがみなら当たらない');
   const u = duel(300); Object.assign(u.fighters[0], s.fighters[0]); const v = play(u, 1, 0, 0); assert.ok(v.fighters[1].dmg > 0, '立っていれば当たる');
 });
+// 1P が 2P に弱攻撃 1 段目だけを n 回当て、毎回のダメージを返す（2P は毎回同じ場所へ戻す）
+const jabs = n => { let s = duel(); const out = []; for (let i = 0; i < n; i++) { const before = s.fighters[1].dmg; Object.assign(s.fighters[1], {x: 1100, y: 0, vx: 0, vy: 0, ground: true, plat: -1, st: 'idle', hitstun: 0}); s.fighters[0].x = 0; s = play(s, 1, ATTACK); s = play(s, MOVES.astral.jab1.total + 14, 0); out.push(s.fighters[1].dmg - before); } return {out, s}; };
+test('同じ技を続けて当てると、当てるたびにダメージが下がり、下限で止まる', () => {
+  const {out, s} = jabs(12);
+  assert.equal(out[0], jab.dmg, '1 回目はそのまま'); assert.ok(out[1] < out[0] && out[2] < out[1]); assert.ok(out[11] >= Math.floor(jab.dmg * 0.55) && out[11] === out[10], '下がり続けない');
+  assert.equal(s.fighters[0].q.length, 9, '覚えているのは直近 9 回');
+});
+test('別の技を当てているあいだに、前の技の威力は戻っていく', () => {
+  let {s} = jabs(3); const stale = s.fighters[0].q.filter(m => m === 'jab1').length; assert.equal(stale, 3);
+  s.fighters[0].q = ['ftilt', 'ftilt', 'ftilt', 'ftilt', 'ftilt', 'ftilt', 'ftilt', 'ftilt', 'jab1'];   // 直近 9 回のうち jab1 は 1 回だけ
+  const before = s.fighters[1].dmg; Object.assign(s.fighters[1], {x: 1100, y: 0, vx: 0, vy: 0, ground: true, plat: -1, st: 'idle', hitstun: 0}); s.fighters[0].x = 0;
+  s = play(s, 1, ATTACK); s = play(s, MOVES.astral.jab1.total + 14, 0); assert.equal(s.fighters[1].dmg - before, Math.trunc(jab.dmg * 0.94));
+});
+test('同じ技を続けると、吹っ飛ばす力も下がる', () => {
+  const h = MOVES.astral.fsmash.hits[0]; assert.ok(knockback(1000 + h.dmg * 0.7, 100, h, 700) < knockback(1000 + h.dmg, 100, h, 1000));
+});
+test('自分の％が高いほど吹っ飛ばす力が上がる（35％ から伸び、150％ で最大 1.1 倍）', () => {
+  const v = own => { let s = duel(1500); s.fighters[1].dmg = 800; s.fighters[0].dmg = own; s = play(s, 1, RIGHT | ATTACK); for (let i = 0; i < 40 && s.fighters[1].dmg === 800; i++) s = play(s, 1); return Math.hypot(s.fighters[1].vx, s.fighters[1].vy); };
+  const a = v(0), b = v(350), c = v(1500), d = v(3000);
+  assert.equal(a, b); assert.ok(c > a * 1.07 && c < a * 1.13, `${c} / ${a}`); assert.equal(c, d);
+});
+test('撃墜されると、続けて当てた記録は消える', () => { let {s} = jabs(2); Object.assign(s.fighters[0], {x: 20000, ground: false, plat: -2, st: 'air'}); s = play(s, 2); assert.deepEqual(s.fighters[0].q, []); });

@@ -8,7 +8,11 @@ const SPEED = 196;        // 吹っ飛ばしの強さ → 速度（kb × SPEED /
 const STUN_MIN = 6;       // ひるみの最低フレーム
 const STUN = 4;           // ひるみ = kb × STUN / 10
 const CROUCH_KB = 85;     // しゃがんでいる相手への吹っ飛ばしは 0.85 倍
-const TUMBLE_KB = 80;    // これ以上で「吹っ飛び」状態になる
+const TUMBLE_KB = 80;
+const REPEAT_MEMORY = 9;  // 直近何回ぶんの「当てた技」を覚えておくか
+const REPEAT_STEP = 60;   // 同じ技が記録に 1 回あるごとに、ダメージ（と吹っ飛ばし）が 6％ 下がる
+const REPEAT_MIN = 550;   // 下がっても 55％ まで
+const HEAT_FROM = 350, HEAT_TO = 1500, HEAT_MAX = 10;   // 自分の％が 35％ を超えると吹っ飛ばしが伸び、150％ で最大 +10％    // これ以上で「吹っ飛び」状態になる
 const MAX_DMG = 9990;     // ％の上限（999.0％）
 const CHARGE_BONUS = 400; // 最大ためでダメージ 1.4 倍
 
@@ -42,7 +46,9 @@ export function resolveHits(state) {
     }
   }
   for (const {a, v, h, m, hx, hy} of found) {
-    const mul = m.charge ? 1000 + div(CHARGE_BONUS * a.charge, m.charge.max) : 1000;
+    // 同じ技を続けて当てるほど弱くなる。1 回の振りにつき記録は 1 つ
+    if (a.rep === undefined || a.repT !== a.move + ':' + state.frame) { const n = a.q.filter(x => x === a.move).length; a.rep = 1000 - REPEAT_STEP * n < REPEAT_MIN ? REPEAT_MIN : 1000 - REPEAT_STEP * n; a.repT = a.move + ':' + state.frame; if (a.hitIds.length === 0) { a.q.push(a.move); if (a.q.length > REPEAT_MEMORY) a.q.shift(); } }
+    const mul = div((m.charge ? 1000 + div(CHARGE_BONUS * a.charge, m.charge.max) : 1000) * a.rep, 1000);
     const dmg = div(h.dmg * mul, 1000);
     if (v.st === 'shield') {
       // ガードで受けた: ％は増えず、耐久が減って少し押される。尽きたら割れる
@@ -55,6 +61,7 @@ export function resolveHits(state) {
     }
     v.dmg = v.dmg + dmg > MAX_DMG ? MAX_DMG : v.dmg + dmg;
     let kb = knockback(v.dmg, CHARS[v.char].weight, h, mul); if (v.st === 'crouch') kb = div(kb * CROUCH_KB, 100);
+    const heat = a.dmg <= HEAT_FROM ? 0 : a.dmg >= HEAT_TO ? HEAT_TO - HEAT_FROM : a.dmg - HEAT_FROM; kb = div(kb * (1000 + div(HEAT_MAX * 10 * heat, HEAT_TO - HEAT_FROM)), 1000);
     const sp = div(kb * SPEED, 100);
     v.vx = div(sp * cosd(h.angle) * a.face, 1024);
     v.vy = div(sp * sind(h.angle), 1024);
@@ -68,4 +75,5 @@ export function resolveHits(state) {
     a.hitIds.push(v.slot);
     state.events.push({k: 'hit', slot: v.slot, x: hx, y: hy, v: dmg});
   }
+  for (const f of fs) { delete f.rep; delete f.repT; }
 }

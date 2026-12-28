@@ -15,7 +15,7 @@ export function createMatch({stage, stocks, players}) {
 
 export function clone(s) {
   return {frame: s.frame, timer: s.timer, stageId: s.stageId, over: s.over, res: s.res ? {...s.res} : null,
-    events: s.events.map(e => ({...e})), fighters: s.fighters.map(f => ({...f, hitIds: [...f.hitIds]}))};
+    events: s.events.map(e => ({...e})), fighters: s.fighters.map(f => ({...f, hitIds: [...f.hitIds], q: [...f.q]}))};
 }
 
 // 状態の指紋（32bit）。通信で全員の状態が同じか照合するのに使う
@@ -29,6 +29,7 @@ export function hash(s) {
     for (const k of NUM) mix(f[k]);
     mix(f.ground ? 1 : 0); mix(f.ff ? 1 : 0); mix(f.airDodged ? 1 : 0); str(f.st); str(f.move); str(f.char); str(f.dk);
     for (const id of f.hitIds) mix(id);
+    for (const m of f.q) str(m);
     mix(-2);
   }
   return h >>> 0;
@@ -39,7 +40,7 @@ export const result = s => s.res;
 function knockOut(f, s) {
   s.events.push({k: 'ko', slot: f.slot, x: f.x, y: f.y, v: 0});
   f.stocks--; f.dmg = 0; f.gauge = 0;
-  f.st = 'dead'; f.t = 0; f.vx = 0; f.vy = 0; f.move = ''; f.hitIds = []; f.hitstun = 0; f.hitlag = 0; f.charge = 0; f.lag = 0; f.ff = false; f.dk = ''; f.airDodged = false; f.stale = 0; f.staleT = 0; f.sh = GUARD.max;
+  f.st = 'dead'; f.t = 0; f.vx = 0; f.vy = 0; f.move = ''; f.hitIds = []; f.hitstun = 0; f.hitlag = 0; f.charge = 0; f.lag = 0; f.ff = false; f.dk = ''; f.airDodged = false; f.stale = 0; f.staleT = 0; f.sh = GUARD.max; f.q = [];
   f.ground = false; f.plat = -2;
 }
 
