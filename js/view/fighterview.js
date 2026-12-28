@@ -5,6 +5,7 @@ import {Rig} from '../../ra/rig.js';
 import {SETS} from '../../ra/motion.js';
 import {CHARS} from '../sim/chars.js';
 import {MOVES} from '../sim/moves.js';
+import {intangible} from '../sim/fighter.js';
 import {POSE_OF, EXTRA, segmentAt} from './poses.js';
 
 const MODEL_H = {astral: 1.574, elfin: 1.611};   // モデルの元の身長
@@ -35,6 +36,7 @@ export class FighterView {
       const segs = POSE_OF[f.char][f.move], i = segmentAt(segs, f.t);
       return {key: f.move + ':' + i, seg: segs[i]};
     }
+    if (f.st === 'dodge') { const pose = {spot: 'dodgeS', rollF: 'dodgeF', rollB: 'dodgeB', air: 'dodge', airDir: 'dodge'}[f.dk] || 'dodge'; return {key: 'dodge:' + f.dk, seg: {pose, rate: 34}}; }
     const air = !f.ground;
     const pose = f.st === 'hitstun' || f.st === 'tumble' ? 'hurt' : f.st === 'jumpsquat' ? 'land' : f.st === 'land' ? 'land' : f.st === 'dash' ? 'run' : air ? (f.vy > 0 ? 'jump' : 'fall') : 'idle';
     return {key: f.st === 'tumble' ? 'tumble' : pose, seg: {pose, rate: pose === 'hurt' ? 30 : pose === 'land' ? 26 : 12}};
@@ -69,8 +71,9 @@ export class FighterView {
     this.last = {x: f.x, y: f.y};
     // 無敵中は点滅、被弾時は白く光る
     this.flashT = Math.max(0, this.flashT - dt);
-    const sh = this.k.shared; sh.flashC.value.set(f.inv > 0 ? '#bfe4ff' : '#ffffff');
-    sh.flash.value = this.flashT > 0 ? .7 : f.inv > 0 ? (Math.floor(f.inv / 5) % 2 ? .45 : 0) : 0;
+    // 回避で攻撃が当たらない間は、青白く光る
+    const ghost = intangible(f), sh = this.k.shared; sh.flashC.value.set(f.inv > 0 || ghost ? '#bfe4ff' : '#ffffff');
+    sh.flash.value = this.flashT > 0 ? .7 : ghost ? .5 : f.inv > 0 ? (Math.floor(f.inv / 5) % 2 ? .45 : 0) : 0;
   }
   hide() { this.g.visible = this.tag.visible = false; }
 }

@@ -32,6 +32,7 @@ export class FxView {
       for (let i = 0; i < 4; i++) fx.burst(40, p, {c: i % 2 ? '#ffffff' : c, v: 22 + i * 6, up: 0, life: .9, size: .7, g: 0});
       fx.glow?.(p, {r: 9, c, life: .6}); this.shake = 1; au.sfx('impact', {v: 1});
     } else if (e.k === 'land') { p.z = 0; fx.burst(6, p, {c: '#e8e2f4', v: 2.5, up: .6, life: .3, size: .22, g: -3}); au.sfx('land', {v: .45}); }
+    else if (e.k === 'dodge') { p.y += .8; fx.burst(8, p, {c: '#bfe4ff', v: 3, up: .3, life: .3, size: .26, g: 0}); au.sfx('dodge', {v: .5}); }
     else if (e.k === 'jump') { p.z = 0; fx.burst(e.v ? 10 : 5, p, {c: e.v ? '#bfe4ff' : '#e8e2f4', v: 2.5, up: .2, life: .28, size: .22, g: -2}); au.sfx('jump', {v: .4}); }
   }
   update(dt, camera) {

@@ -1,0 +1,80 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {LEFT, RIGHT, UP, DOWN, ATTACK, JUMP, SHIELD} from '../js/sim/input.js';
+import {CHARS} from '../js/sim/chars.js';
+import {MOVES} from '../js/sim/moves.js';
+import {intangible, DODGE} from '../js/sim/fighter.js';
+import {createMatch, step} from '../js/sim/match.js';
+import {spawn, run, altar} from './helpers.js';
+const A = CHARS.astral;
+const air = () => { const f = spawn(); run(f, A.jumpSquat + 1, JUMP); run(f, 8, JUMP); return f; };
+test('ガードを押したまま下を入れると、その場回避になり、動かずに待機へ戻る', () => {
+  const f = spawn('astral', 500); run(f, 3, SHIELD); run(f, 1, SHIELD | DOWN);
+  assert.equal(f.st, 'dodge'); assert.equal(f.dk, 'spot'); assert.equal(f.lag, DODGE.spot.total);
+  run(f, DODGE.spot.total - 1, SHIELD); assert.equal(f.st, 'dodge'); run(f, 1, 0); assert.equal(f.st, 'idle'); assert.equal(f.x, 500); assert.equal(f.dk, '');
+});
+test('その場回避は決まった間だけ攻撃が当たらない', () => {
+  const f = spawn(); run(f, 1, SHIELD | DOWN); const on = [];
+  for (let t = 1; t <= DODGE.spot.total; t++) { run(f, 1, 0); if (intangible(f)) on.push(t); }
+  assert.equal(on[0], DODGE.spot.i0); assert.equal(on[on.length - 1], DODGE.spot.i1); assert.equal(on.length, DODGE.spot.i1 - DODGE.spot.i0 + 1);
+  assert.ok(DODGE.spot.i0 >= 2 && DODGE.spot.i1 < DODGE.spot.total - 5, '出だしと終わりに隙がある');
+});
+test('ガードと前で前方回避: 前へ移動し、終わると振り向く', () => {
+  const f = spawn('astral', 0); f.face = 1; run(f, 1, SHIELD | RIGHT);
+  assert.equal(f.dk, 'rollF'); run(f, DODGE.rollF.total, 0);
+  assert.equal(f.st, 'idle'); assert.ok(f.x > 2000 && f.x < 3000, 'x=' + f.x); assert.equal(f.face, -1);
+});
+test('ガードと後ろで後方回避: 後ろへ移動し、向きはそのまま。前方回避より隙が大きい', () => {
+  const f = spawn('astral', 0); f.face = 1; run(f, 1, SHIELD | LEFT);
+  assert.equal(f.dk, 'rollB'); run(f, DODGE.rollB.total, 0);
+  assert.equal(f.st, 'idle'); assert.ok(f.x < -2000 && f.x > -3000, 'x=' + f.x); assert.equal(f.face, 1); assert.ok(DODGE.rollB.total > DODGE.rollF.total);
+});
+test('前後回避は台の端で止まり、落ちない', () => { const f = spawn('astral', altar.ground.x1 - 300); f.face = 1; run(f, 1, SHIELD | RIGHT); run(f, 40, 0); assert.equal(f.ground, true); assert.equal(f.x, altar.ground.x1); });
+test('床の上でガードと下を入れると、床を降りずにその場回避になる', () => {
+  const p = altar.platforms[0], f = spawn('astral', (p.x0 + p.x1) / 2, p.y); f.plat = 0; run(f, 2, SHIELD); run(f, 1, SHIELD | DOWN);
+  assert.equal(f.dk, 'spot'); assert.equal(f.ground, true);
+});
+test('空中でガードを押すと空中回避。着地するまで 1 回だけ', () => {
+  const f = air(); run(f, 1, SHIELD); assert.equal(f.st, 'dodge'); assert.equal(f.dk, 'air'); assert.equal(f.airDodged, true);
+  run(f, DODGE.air.total, 0); if (!f.ground) { assert.equal(f.st, 'air'); run(f, 1, SHIELD); assert.equal(f.st, 'air', '2 回目は出ない'); }
+  run(f, 300, 0); assert.equal(f.ground, true); assert.equal(f.airDodged, false);
+});
+test('方向を入れた空中回避はその方向へ進む。斜めは速さが変わらないよう縦横を縮める', () => {
+  const f = air(); const y0 = f.y, x0 = f.x; run(f, 1, SHIELD | RIGHT | UP); assert.equal(f.dk, 'airDir');
+  run(f, 1, 0); const dvx = f.vx, dvy = f.vy; assert.ok(dvx > 0 && dvy > 0); assert.equal(dvx, dvy);
+  run(f, 10, 0); assert.ok(f.x > x0 + 1000 && f.y > y0 + 1000);
+  const g = air(); run(g, 1, SHIELD | RIGHT); run(g, 1, 0); assert.ok(g.vx > dvx, '真横の方が横の速さは大きい'); assert.equal(g.vy, 0, '進んでいる間は落ちない');
+  assert.ok(DODGE.airDir.total > DODGE.air.total, '方向つきは隙が大きい');
+});
+test('空中回避中に着地すると、長めの着地硬直になる', () => {
+  const f = air(); while (f.vy > -60) run(f, 1, 0); while (f.y > 900) run(f, 1, 0);
+  run(f, 1, SHIELD | DOWN); assert.equal(f.dk, 'airDir'); while (!f.ground) run(f, 1, 0);
+  assert.equal(f.st, 'land'); assert.equal(f.lag, 11); assert.equal(f.dk, '');
+});
+test('回避を続けて使うと、隙が増えて当たらない時間が減る。時間をおくと元に戻る', () => {
+  const f = spawn(); run(f, 1, SHIELD | DOWN); const lag1 = f.lag, inv1 = f.di1 - f.di0; run(f, lag1, 0);
+  run(f, 1, SHIELD | DOWN); assert.ok(f.lag > lag1); assert.ok(f.di1 - f.di0 < inv1); const lag2 = f.lag; run(f, lag2, 0);
+  run(f, 1, SHIELD | DOWN); assert.ok(f.lag > lag2); run(f, f.lag, 0);
+  for (let i = 0; i < 8; i++) { run(f, 1, SHIELD | DOWN); run(f, f.lag, 0); }
+  assert.ok(f.lag <= DODGE.spot.total + 15, '悪化には上限がある'); assert.ok(f.di1 - f.di0 >= 3);
+  run(f, 900, 0); run(f, 1, SHIELD | DOWN); assert.equal(f.lag, lag1); assert.equal(f.di1 - f.di0, inv1);
+});
+test('攻撃中は回避できず、回避中は攻撃もジャンプもできない', () => {
+  const f = spawn(); run(f, 1, ATTACK); run(f, 2, 0); run(f, 1, SHIELD | DOWN); assert.equal(f.st, 'attack');
+  const g = spawn(); run(g, 1, SHIELD | DOWN); run(g, 3, ATTACK | JUMP); assert.equal(g.st, 'dodge'); assert.equal(g.ground, true);
+});
+test('ガードだけ、方向だけでは回避にならない', () => { const f = spawn(); run(f, 5, SHIELD); assert.notEqual(f.st, 'dodge'); const g = spawn(); run(g, 5, DOWN); assert.notEqual(g.st, 'dodge'); });
+test('回避で攻撃をすり抜け、当たらない時間が切れた後は当たる', () => {
+  const duel = () => { const s = createMatch({stage: 'altar', stocks: 3, players: [{char: 'astral'}, {char: 'elfin'}]}); s.fighters[0].x = 0; s.fighters[0].face = 1; s.fighters[1].x = 1100; return s; };
+  const h = MOVES.astral.jab1.hits[0];
+  let s = duel(); s = step(s, [0, SHIELD | DOWN]); for (let i = 0; i < DODGE.spot.i0 - h.f0 + 1; i++) s = step(s, [0, 0]); s = step(s, [ATTACK, 0]); for (let i = 0; i < h.f1 + 2; i++) s = step(s, [0, 0]);
+  assert.equal(s.fighters[1].dmg, 0, 'すり抜ける');
+  let t = duel(); t = step(t, [0, SHIELD | DOWN]); for (let i = 0; i < DODGE.spot.i1 - h.f0 + 1; i++) t = step(t, [0, 0]); t = step(t, [ATTACK, 0]); for (let i = 0; i < h.f1 + 2; i++) t = step(t, [0, 0]);
+  assert.equal(t.fighters[1].dmg, h.dmg, '終わり際の隙には当たる');
+});
+test('攻撃を受けると、空中回避がもう一度使えるようになる', () => {
+  let s = createMatch({stage: 'altar', stocks: 3, players: [{char: 'astral'}, {char: 'elfin'}]}); s.fighters[0].x = 0; s.fighters[0].face = 1;
+  Object.assign(s.fighters[1], {x: 1100, y: 600, ground: false, plat: -2, st: 'air', airDodged: true, vy: 0});
+  s = step(s, [ATTACK, 0]); for (let i = 0; i < 8; i++) s = step(s, [0, 0]);
+  assert.ok(s.fighters[1].dmg > 0); assert.equal(s.fighters[1].airDodged, false);
+});

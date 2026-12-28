@@ -2,6 +2,7 @@
 import {div, clamp, cosd, sind} from './fix.js';
 import {CHARS} from './chars.js';
 import {MOVES} from './moves.js';
+import {intangible} from './fighter.js';
 
 const SPEED = 175;        // 吹っ飛ばしの強さ → 速度（kb × SPEED / 1000 単位/フレーム）
 const STUN_BASE = 8;      // ひるみの最低フレーム
@@ -26,7 +27,7 @@ export function resolveHits(state) {
       if (a.t < h.f0 || a.t > h.f1) continue;
       const hx = a.x + h.x * a.face, hy = a.y + h.y;
       for (const v of fs) {
-        if (v === a || v.st === 'dead' || v.inv > 0 || a.hitIds.includes(v.slot)) continue;
+        if (v === a || v.st === 'dead' || v.inv > 0 || intangible(v) || a.hitIds.includes(v.slot)) continue;
         if (found.some(e => e.a === a && e.v === v)) continue;
         // やられ判定は縦長のカプセル（足元から頭まで）
         const c = CHARS[v.char], dx = hx - v.x, dy = hy - clamp(hy, v.y + c.width, v.y + c.height - c.width), r = h.r + c.width;
@@ -45,7 +46,7 @@ export function resolveHits(state) {
     if (v.vy > 0) { v.ground = false; v.plat = -2; }
     v.hitstun = STUN_BASE + div(kb * STUN, 1000);
     v.st = kb >= TUMBLE_KB ? 'tumble' : 'hitstun';
-    v.t = 0; v.move = ''; v.hitIds = []; v.charge = 0; v.ff = false; v.lag = 0;
+    v.t = 0; v.move = ''; v.hitIds = []; v.charge = 0; v.ff = false; v.lag = 0; v.dk = ''; v.airDodged = false;
     const lag = 4 + div(dmg, 30);
     a.hitlag = lag; v.hitlag = lag;
     a.hitIds.push(v.slot);
