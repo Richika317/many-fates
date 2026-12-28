@@ -4,7 +4,8 @@ import {unpack} from './input.js';
 import {CHARS} from './chars.js';
 import {MOVES} from './moves.js';
 
-const WALK_ACCEL = 14, DASH_ACCEL = 40;   // 地上の加速（単位/フレーム²）
+const WALK_ACCEL = 14, DASH_ACCEL = 40;
+const DASH_INIT = 14;                      // ダッシュの出だしの長さ。この間は反対へすぐ切り返せる   // 地上の加速（単位/フレーム²）
 const AIR_FRICTION = 2;                    // 空中で入力がないときの減速
 const AIR_OVER_DECAY = 3;                  // 空中の最高速を超えているときの減速
 const LAND_LAG = 3;                        // ふつうの着地の硬直
@@ -135,7 +136,11 @@ function groundControl(f, I, P, c, ev) {
   if (I.y < 0 && I.x === 0) { f.vx = approach(f.vx, 0, c.friction); if (f.st !== 'crouch') { f.st = 'crouch'; f.t = 0; } return; }
   if (I.x !== 0) {
     // ダッシュ中に反対へ入れたら、滑って止まってから向きを変える
-    if (f.st === 'dash' && I.x !== f.face && I.run) { f.st = 'turn'; f.t = 0; return; }
+    // ダッシュの出だし（DASH_INIT フレーム以内）なら、滑らずにすぐ反対へダッシュし直せる。走り出した後は滑る
+    if (f.st === 'dash' && I.x !== f.face && I.run) {
+      if (f.t <= DASH_INIT) { f.face = I.x; f.t = 0; f.vx = I.x * div(c.dash * 9, 10); return; }
+      f.st = 'turn'; f.t = 0; return;
+    }
     f.face = I.x;
     const st = I.run ? 'dash' : 'walk';
     if (f.st !== st) { f.st = st; f.t = 0; if (st === 'dash' && abs(f.vx) < div(c.dash * 9, 10)) f.vx = I.x * div(c.dash * 9, 10); }   // ダッシュは出だしから速い

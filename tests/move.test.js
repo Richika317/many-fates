@@ -90,3 +90,9 @@ test('ダッシュをやめると、慣性で少し滑ってから止まる', ()
   assert.ok(n >= 18 && n <= 34, '止まるまで ' + n + ' フレーム'); assert.ok(f.x - x0 >= 1500, '滑る距離 ' + (f.x - x0));
 });
 test('歩き出しは少しずつ速くなる', () => { const f = run(spawn(), 3, RIGHT); assert.ok(f.vx > 0 && f.vx < A.walk); });
+test('ダッシュの出だしで反対へはじくと、滑らずにすぐ反対へダッシュする（左右にくり返せる）', () => {
+  const f = run(spawn('astral', 0), 5, RIGHT | RUN); run(f, 1, LEFT | RUN);
+  assert.equal(f.st, 'dash'); assert.equal(f.face, -1); assert.ok(f.vx <= -A.dash * 0.8, 'vx=' + f.vx);
+  run(f, 4, LEFT | RUN); run(f, 1, RIGHT | RUN); assert.equal(f.st, 'dash'); assert.equal(f.face, 1); assert.ok(f.vx >= A.dash * 0.8);
+  for (let i = 0; i < 6; i++) { run(f, 6, LEFT | RUN); run(f, 6, RIGHT | RUN); } assert.ok(Math.abs(f.x) < 1500, 'その場で往復できる x=' + f.x);
+});
