@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {LEFT, RIGHT, DOWN, JUMP, RUN, pack} from '../js/sim/input.js';
+import {LEFT, RIGHT, DOWN, JUMP, RUN, ATTACK, pack} from '../js/sim/input.js';
 import {CHARS} from '../js/sim/chars.js';
 import {spawn, run, rng, altar} from './helpers.js';
 const A = CHARS.astral, P0 = altar.platforms[0], PX = (P0.x0 + P0.x1) / 2;
@@ -77,3 +77,16 @@ test('ダッシュ中に反対へ入れると、すぐには止まらず滑っ�
   const f = run(spawn('astral', -4000), 20, RIGHT | RUN); run(f, 2, LEFT | RUN); assert.ok(f.vx > 0, 'まだ右へ滑っている'); assert.equal(f.st, 'turn');
   run(f, 30, LEFT | RUN); assert.equal(f.st, 'dash'); assert.ok(f.vx < 0); assert.equal(f.face, -1);
 });
+test('地上で下を入れている間はしゃがみ、離すと立つ', () => {
+  const f = spawn(); run(f, 5, DOWN); assert.equal(f.st, 'crouch'); assert.equal(f.ground, true); run(f, 1, 0); assert.equal(f.st, 'idle');
+});
+test('しゃがみから攻撃すると下強攻撃、ジャンプもできる', () => {
+  let f = spawn(); run(f, 8, DOWN); run(f, 1, DOWN | ATTACK); assert.equal(f.move, 'dtilt');
+  f = spawn(); run(f, 8, DOWN); run(f, 1, DOWN | JUMP); assert.equal(f.st, 'jumpsquat');
+});
+test('すり抜け床の上では、下を入れた瞬間は降り、床に乗ったまましゃがむことはない', () => { const p = altar.platforms[0], f = spawn('astral', PX, p.y); f.plat = 0; run(f, 1, DOWN); assert.equal(f.ground, false); });
+test('ダッシュをやめると、慣性で少し滑ってから止まる', () => {
+  const f = run(spawn('astral', -4000), 20, RIGHT | RUN), x0 = f.x; let n = 0; while (f.vx !== 0 && n < 100) { run(f, 1, 0); n++; }
+  assert.ok(n >= 18 && n <= 34, '止まるまで ' + n + ' フレーム'); assert.ok(f.x - x0 >= 1500, '滑る距離 ' + (f.x - x0));
+});
+test('歩き出しは少しずつ速くなる', () => { const f = run(spawn(), 3, RIGHT); assert.ok(f.vx > 0 && f.vx < A.walk); });

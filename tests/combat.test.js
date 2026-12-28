@@ -53,3 +53,9 @@ test('ひるみが終わると動けるようになる', () => {
   let s = play(duel(), 1, ATTACK); s = play(s, jab.f0, 0); s = play(s, 60, 0);
   assert.equal(s.fighters[1].hitstun, 0); assert.ok(['idle', 'air', 'land'].includes(s.fighters[1].st), s.fighters[1].st);
 });
+test('しゃがむと、頭の高さを通る攻撃が当たらなくなる', () => {
+  const high = MOVES.astral.utilt; let s = duel(300); s = play(s, 6, 0, 8); assert.equal(s.fighters[1].st, 'crouch');
+  s.fighters[0].st = 'attack'; s.fighters[0].move = 'fair'; s.fighters[0].t = MOVES.astral.fair.hits[0].f0 - 1; s.fighters[0].y = 1250; s.fighters[0].ground = false; s.fighters[0].plat = -2; s.fighters[0].x = -1100;
+  const t = play(s, 1, 0, 8); assert.equal(t.fighters[1].dmg, 0, 'しゃがみなら当たらない');
+  const u = duel(300); Object.assign(u.fighters[0], s.fighters[0]); const v = play(u, 1, 0, 0); assert.ok(v.fighters[1].dmg > 0, '立っていれば当たる');
+});

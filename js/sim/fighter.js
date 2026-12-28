@@ -4,7 +4,7 @@ import {unpack} from './input.js';
 import {CHARS} from './chars.js';
 import {MOVES} from './moves.js';
 
-const WALK_ACCEL = 25, DASH_ACCEL = 40;   // 地上の加速（単位/フレーム²）
+const WALK_ACCEL = 14, DASH_ACCEL = 40;   // 地上の加速（単位/フレーム²）
 const AIR_FRICTION = 2;                    // 空中で入力がないときの減速
 const AIR_OVER_DECAY = 3;                  // 空中の最高速を超えているときの減速
 const LAND_LAG = 3;                        // ふつうの着地の硬直
@@ -131,6 +131,8 @@ function startDodge(f, kind, I, ev) {
 function groundControl(f, I, P, c, ev) {
   if (I.jump && !P.jump) { f.st = 'jumpsquat'; f.t = 0; return; }
   if (I.y < 0 && P.y >= 0 && f.plat >= 0) { leaveGround(f); f.dropT = DROP_FRAMES; f.st = 'air'; return; }
+  // 下だけを入れている間はしゃがむ
+  if (I.y < 0 && I.x === 0) { f.vx = approach(f.vx, 0, c.friction); if (f.st !== 'crouch') { f.st = 'crouch'; f.t = 0; } return; }
   if (I.x !== 0) {
     // ダッシュ中に反対へ入れたら、滑って止まってから向きを変える
     if (f.st === 'dash' && I.x !== f.face && I.run) { f.st = 'turn'; f.t = 0; return; }
@@ -194,7 +196,7 @@ export function stepMovement(f, inp, prevInp, stage, ev) {
       f.vx = approach(f.vx, 0, c.friction + 6);
       if (I.jump && !P.jump) { f.st = 'jumpsquat'; f.t = 0; }
       else if (f.vx === 0 || f.t >= 12) { f.st = 'idle'; f.t = 0; if (I.x !== 0) { f.face = I.x; if (I.run) { f.st = 'dash'; f.vx = I.x * div(c.dash * 9, 10); } } }
-    } else if (f.st === 'idle' || f.st === 'walk' || f.st === 'dash') {
+    } else if (f.st === 'idle' || f.st === 'walk' || f.st === 'dash' || f.st === 'crouch') {
       const id = pickMove(f, inp, prevInp), dg = id ? '' : pickDodge(f, I, P);
       if (id) startAttack(f, id, I); else if (dg) startDodge(f, dg, I, ev); else if (I.shield) { f.st = 'shield'; f.t = 0; } else groundControl(f, I, P, c, ev);
     } else if (f.st === 'dodge') {

@@ -30,7 +30,8 @@ export function resolveHits(state) {
         if (v === a || v.st === 'dead' || v.inv > 0 || intangible(v) || a.hitIds.includes(v.slot)) continue;
         if (found.some(e => e.a === a && e.v === v)) continue;
         // やられ判定は縦長のカプセル（足元から頭まで）
-        const c = CHARS[v.char], dx = hx - v.x, dy = hy - clamp(hy, v.y + c.width, v.y + c.height - c.width), r = h.r + c.width;
+        const c = CHARS[v.char], top = v.st === 'crouch' ? div(c.height * 6, 10) : c.height;   // しゃがむと低くなる
+        const dx = hx - v.x, dy = hy - clamp(hy, v.y + c.width, v.y + top - c.width), r = h.r + c.width;
         if (dx * dx + dy * dy <= r * r) found.push({a, v, h, m, hx, hy});
       }
     }

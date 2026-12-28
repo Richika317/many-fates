@@ -44,6 +44,7 @@ export class FighterView {
       const segs = POSE_OF[f.char][f.move], i = segmentAt(segs, f.t);
       return {key: f.move + ':' + i, seg: segs[i]};
     }
+    if (f.st === 'crouch') return {key: 'crouch', seg: {pose: 'lowW', rate: 22}};
     if (f.st === 'shield') return {key: 'shield', seg: {pose: 'guard', rate: 30}};
     if (f.st === 'break') return {key: 'break', seg: {pose: 'hurt', rate: 30}};
     if (f.st === 'stun') return {key: 'stun', seg: {pose: 'broken', rate: 8}};
