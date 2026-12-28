@@ -10,4 +10,12 @@ export const STAGES = {
     spawns: [{x: -3200, y: 0}, {x: 3200, y: 0}, {x: -1100, y: 0}, {x: 1100, y: 0}],
     respawn: {x: 0, y: 6200},
   },
+  summit: {
+    id: 'summit', name: '塔の頂',
+    ground: {x0: -7000, x1: 7000, y: 0, depth: 3000},
+    platforms: [],
+    blast: {x0: -16000, x1: 16000, y0: -7500, y1: 11500},
+    spawns: [{x: -3400, y: 0}, {x: 3400, y: 0}, {x: -1200, y: 0}, {x: 1200, y: 0}],
+    respawn: {x: 0, y: 6200},
+  },
 };

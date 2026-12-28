@@ -47,7 +47,7 @@ export class FighterView {
     if (f.st === 'stun') return {key: 'stun', seg: {pose: 'broken', rate: 8}};
     if (f.st === 'dodge') { const pose = {spot: 'dodgeS', rollF: 'dodgeF', rollB: 'dodgeB', air: 'dodge', airDir: 'dodge'}[f.dk] || 'dodge'; return {key: 'dodge:' + f.dk, seg: {pose, rate: 34}}; }
     const air = !f.ground;
-    const pose = f.st === 'hitstun' || f.st === 'tumble' ? 'hurt' : f.st === 'jumpsquat' ? 'land' : f.st === 'land' ? 'land' : f.st === 'dash' ? 'run' : air ? (f.vy > 0 ? 'jump' : 'fall') : 'idle';
+    const pose = f.st === 'hitstun' || f.st === 'tumble' ? 'hurt' : f.st === 'jumpsquat' ? 'land' : f.st === 'land' ? 'land' : f.st === 'turn' ? 'stop' : f.st === 'dash' ? 'run' : air ? (f.vy > 0 ? 'jump' : 'fall') : 'idle';
     return {key: f.st === 'tumble' ? 'tumble' : pose, seg: {pose, rate: pose === 'hurt' ? 30 : pose === 'land' ? 26 : 12}};
   }
   sync(f, dt) {

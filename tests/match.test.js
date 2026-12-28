@@ -53,3 +53,4 @@ test('決着後は進めても状態が変わらない', () => {
   let s = mk(2); s.fighters[1].stocks = 1; out(s.fighters[1]); s = play(s, 1); const before = JSON.stringify({...s, events: []});
   s = play(s, 30); assert.equal(JSON.stringify({...s, events: []}), before);
 });
+test('塔の頂でも試合を始めて進められる', () => { let s = createMatch({stage: 'summit', stocks: 2, players: [{char: 'astral'}, {char: 'elfin'}]}); s = play(s, 120); assert.equal(s.stageId, 'summit'); assert.equal(s.fighters[0].ground, true); });

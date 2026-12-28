@@ -4,7 +4,7 @@ import {pack} from '../sim/input.js';
 
 import {defaultProfile, ACTIONS} from './profiles.js';
 
-const TILT = .5, FLICK_FROM = .3, FLICK_TO = .8, FLICK_FRAMES = 5, DOUBLE_TAP = 14;
+const TILT = .5, WALK_MIN = .25, FLICK_FROM = .3, FLICK_TO = .8, FLICK_FRAMES = 8, DOUBLE_TAP = 14;
 
 // 方向 1 本ぶんの「はじき/二度押し」の記録
 const axisState = () => ({prev: 0, lastTap: -99, run: false, lowAt: -99});
@@ -24,19 +24,17 @@ export class Controls {
   setProfiles(list) { this.profs = list.length ? list : [defaultProfile()]; }
   keyboard(prof = this.profs[0]) {
     const KEYS = prof.kb, d = c => this.down.has(c), x = (d(KEYS.right) ? 1 : 0) - (d(KEYS.left) ? 1 : 0), s = this.kb;
-    // 同じ方向を短い間に 2 回押すとダッシュ。押している間は続く
-    if (x !== 0 && x !== s.prev) { s.run = this.frame - s.lastTap <= DOUBLE_TAP && s.dir === x; s.lastTap = this.frame; s.dir = x; }
-    if (x === 0) s.run = false;
-    s.prev = x;
+    // キーボードは方向キーでダッシュ。歩きのキーを押している間は歩く
+    s.run = x !== 0 && !d(KEYS.walk); s.prev = x;
     return {x, y: (d(KEYS.up) ? 1 : 0) - (d(KEYS.down) ? 1 : 0), attack: d(KEYS.attack), special: d(KEYS.special), jump: d(KEYS.jump), shield: d(KEYS.shield), grab: d(KEYS.grab),
-      cx: (d(KEYS.cRight) ? 1 : 0) - (d(KEYS.cLeft) ? 1 : 0), cy: (d(KEYS.cUp) ? 1 : 0) - (d(KEYS.cDown) ? 1 : 0), run: s.run, ctilt: prof.cStick === 'tilt'};
+      cx: (d(KEYS.cRight) ? 1 : 0) - (d(KEYS.cLeft) ? 1 : 0), cy: (d(KEYS.cUp) ? 1 : 0) - (d(KEYS.cDown) ? 1 : 0), run: s.run, ctilt: prof.cStick === 'tilt', lv: 3};
   }
   pad(index, prof = this.profs[0]) {
     const PAD = prof.pad, g = (navigator.getGamepads ? navigator.getGamepads() : [])[index]; if (!g) return null;
     let s = this.pads.get(index); if (!s) { s = {x: axisState(), jumpAt: -99, py: 0}; this.pads.set(index, s); }
     const b = l => l.some(i => g.buttons[i] && g.buttons[i].pressed), ax = i => g.axes[i] || 0;
     const dx = (b([15]) ? 1 : 0) - (b([14]) ? 1 : 0), dy = (b([12]) ? 1 : 0) - (b([13]) ? 1 : 0);
-    const sx = ax(0), sy = -ax(1), x = dx || (sx > TILT ? 1 : sx < -TILT ? -1 : 0), y = dy || (sy > TILT ? 1 : sy < -TILT ? -1 : 0), a = s.x;
+    const sx = ax(0), sy = -ax(1), x = dx || (sx > WALK_MIN ? 1 : sx < -WALK_MIN ? -1 : 0), y = dy || (sy > TILT ? 1 : sy < -TILT ? -1 : 0), a = s.x;
     // スティックを素早く倒す（はじく）とダッシュ。十字キーは二度押し
     if (Math.abs(sx) < FLICK_FROM) a.lowAt = this.frame;
     if (x !== 0 && x !== a.prev) { a.run = dx ? (this.frame - a.lastTap <= DOUBLE_TAP && a.dir === x) : (Math.abs(sx) >= FLICK_TO || this.frame - a.lowAt <= FLICK_FRAMES); a.lastTap = this.frame; a.dir = x; }
@@ -49,14 +47,14 @@ export class Controls {
     s.py = sy;
     const cx = ax(2), cy = -ax(3);
     return {x, y, attack: b(PAD.attack), special: b(PAD.special), jump: b(PAD.jump) || this.frame - s.jumpAt < 3, shield: b(PAD.shield), grab: b(PAD.grab),
-      cx: cx > TILT ? 1 : cx < -TILT ? -1 : 0, cy: cy > TILT ? 1 : cy < -TILT ? -1 : 0, run: a.run, ctilt: prof.cStick === 'tilt'};
+      cx: cx > TILT ? 1 : cx < -TILT ? -1 : 0, cy: cy > TILT ? 1 : cy < -TILT ? -1 : 0, run: a.run, ctilt: prof.cStick === 'tilt', lv: dx ? 3 : Math.abs(sx) < .5 ? 1 : Math.abs(sx) < FLICK_TO ? 2 : 3};
   }
   // スロットごとの入力整数。humans: 人が操作するスロット数（残りは 0 = 動かない）
   // 1 人: キーボードと 1 台目のコントローラーの両方で操作できる。2 人以上: コントローラーが足りる分はコントローラー、足りなければ 1P がキーボード
   poll(slots, humans) {
     this.frame++;
     const pads = this.padList(), P = i => this.profs[i] || this.profs[0], kb = this.keyboard(P(0)), out = new Array(slots).fill(0);
-    const merge = (a, b) => b ? {x: a.x || b.x, y: a.y || b.y, attack: a.attack || b.attack, special: a.special || b.special, jump: a.jump || b.jump, shield: a.shield || b.shield, grab: a.grab || b.grab, cx: a.cx || b.cx, cy: a.cy || b.cy, run: a.run || b.run, ctilt: a.ctilt || b.ctilt} : a;
+    const merge = (a, b) => b ? {x: a.x || b.x, y: a.y || b.y, attack: a.attack || b.attack, special: a.special || b.special, jump: a.jump || b.jump, shield: a.shield || b.shield, grab: a.grab || b.grab, cx: a.cx || b.cx, cy: a.cy || b.cy, run: a.run || b.run, ctilt: a.ctilt || b.ctilt, lv: b.x ? b.lv : a.lv} : a;
     if (humans <= 1) out[0] = pack(merge(kb, pads.length ? this.pad(pads[0], P(0)) : null));
     else if (pads.length >= humans) for (let i = 0; i < humans; i++) out[i] = pack(i === 0 ? merge(this.pad(pads[0], P(0)), kb) : this.pad(pads[i], P(i)));
     else { out[0] = pack(kb); for (let i = 1; i < humans; i++) { const p = pads[i - 1] !== undefined ? this.pad(pads[i - 1], P(i)) : null; out[i] = p ? pack(p) : 0; } }

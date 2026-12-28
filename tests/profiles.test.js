@@ -57,3 +57,4 @@ test('右スティックの役割は最初はスマッシュで、強攻撃に�
   assert.equal(bindKey(p.get('たろう'), 'attack', 'KeyH').cStick, 'tilt', '他の変更で消えない');
   const bad = new Profiles(store({'manyfates.profiles.v1': JSON.stringify({list: [{name: 'x', cStick: 'zzz'}], sel: []})})); assert.equal(bad.get('x').cStick, 'smash');
 });
+test('キーボードには歩きのキーがある', () => { assert.equal(defaultProfile().kb.walk, 'ShiftLeft'); assert.ok(ACTIONS.some(a => a.id === 'walk')); });

@@ -132,10 +132,12 @@ function groundControl(f, I, P, c, ev) {
   if (I.jump && !P.jump) { f.st = 'jumpsquat'; f.t = 0; return; }
   if (I.y < 0 && P.y >= 0 && f.plat >= 0) { leaveGround(f); f.dropT = DROP_FRAMES; f.st = 'air'; return; }
   if (I.x !== 0) {
+    // ダッシュ中に反対へ入れたら、滑って止まってから向きを変える
+    if (f.st === 'dash' && I.x !== f.face && I.run) { f.st = 'turn'; f.t = 0; return; }
     f.face = I.x;
     const st = I.run ? 'dash' : 'walk';
-    if (f.st !== st) { f.st = st; f.t = 0; }
-    f.vx = approach(f.vx, I.x * (I.run ? c.dash : c.walk), I.run ? DASH_ACCEL : WALK_ACCEL);
+    if (f.st !== st) { f.st = st; f.t = 0; if (st === 'dash' && abs(f.vx) < div(c.dash * 9, 10)) f.vx = I.x * div(c.dash * 9, 10); }   // ダッシュは出だしから速い
+    f.vx = approach(f.vx, I.x * (I.run ? c.dash : div(c.walk * I.lv, 3)), I.run ? DASH_ACCEL : WALK_ACCEL);
   } else {
     f.vx = approach(f.vx, 0, c.friction);
     if (f.st !== 'idle') { f.st = 'idle'; f.t = 0; }
@@ -188,6 +190,10 @@ export function stepMovement(f, inp, prevInp, stage, ev) {
         else if (!I.shield && f.t > GUARD.minHold) { f.st = 'shieldoff'; f.t = 0; f.lag = GUARD.release; }
       }
       if (f.st === 'shield') { f.sh -= GUARD.drain; if (f.sh <= 0) breakGuard(f, ev); }
+    } else if (f.st === 'turn') {
+      f.vx = approach(f.vx, 0, c.friction + 6);
+      if (I.jump && !P.jump) { f.st = 'jumpsquat'; f.t = 0; }
+      else if (f.vx === 0 || f.t >= 12) { f.st = 'idle'; f.t = 0; if (I.x !== 0) { f.face = I.x; if (I.run) { f.st = 'dash'; f.vx = I.x * div(c.dash * 9, 10); } } }
     } else if (f.st === 'idle' || f.st === 'walk' || f.st === 'dash') {
       const id = pickMove(f, inp, prevInp), dg = id ? '' : pickDodge(f, I, P);
       if (id) startAttack(f, id, I); else if (dg) startDodge(f, dg, I, ev); else if (I.shield) { f.st = 'shield'; f.t = 0; } else groundControl(f, I, P, c, ev);
@@ -226,7 +232,7 @@ export function stepMovement(f, inp, prevInp, stage, ev) {
     const s = surface(f, stage);
     if (f.x < s.x0 || f.x > s.x1) {
       // 待機・歩き・ダッシュ中は端から落ちる。それ以外（着地硬直や攻撃）は端で止まる
-      if (f.st === 'idle' || f.st === 'walk' || f.st === 'dash') { leaveGround(f); f.st = 'air'; f.jumps = 1; }
+      if (f.st === 'idle' || f.st === 'walk' || f.st === 'dash' || f.st === 'turn') { leaveGround(f); f.st = 'air'; f.jumps = 1; }
       else if (f.st === 'hitstun' || f.st === 'tumble') { f.ground = false; f.plat = -2; }   // ひるんだまま端から落ちる
       else { f.x = clamp(f.x, s.x0, s.x1); f.vx = 0; }
     }

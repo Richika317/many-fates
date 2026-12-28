@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {LEFT, RIGHT, DOWN, JUMP, RUN} from '../js/sim/input.js';
+import {LEFT, RIGHT, DOWN, JUMP, RUN, pack} from '../js/sim/input.js';
 import {CHARS} from '../js/sim/chars.js';
 import {spawn, run, rng, altar} from './helpers.js';
 const A = CHARS.astral, P0 = altar.platforms[0], PX = (P0.x0 + P0.x1) / 2;
@@ -67,4 +67,13 @@ test('同じ入力列を 2 回流すと同じ状態になり、数値はすべ�
   const a = play(), b = play();
   assert.equal(JSON.stringify(a), JSON.stringify(b));
   for (const [k, v] of Object.entries(a)) if (typeof v === 'number') assert.ok(Number.isInteger(v), k + '=' + v);
+});
+test('スティックの倒し具合で歩く速さが 3 段階に変わる', () => {
+  const sp = lv => run(spawn('astral', -3000), 40, pack({x: 1, y: 0, lv})).vx;
+  assert.equal(sp(3), A.walk); assert.ok(sp(1) < sp(2) && sp(2) < sp(3)); assert.ok(sp(1) >= 30 && sp(1) <= A.walk / 2, 'ゆっくり歩き ' + sp(1));
+});
+test('ダッシュは出だしから速い', () => { const f = run(spawn('astral', -4000), 2, RIGHT | RUN); assert.ok(f.vx >= A.dash * 0.8, 'vx=' + f.vx); assert.equal(f.st, 'dash'); });
+test('ダッシュ中に反対へ入れると、すぐには止まらず滑ってから向きを変える', () => {
+  const f = run(spawn('astral', -4000), 20, RIGHT | RUN); run(f, 2, LEFT | RUN); assert.ok(f.vx > 0, 'まだ右へ滑っている'); assert.equal(f.st, 'turn');
+  run(f, 30, LEFT | RUN); assert.equal(f.st, 'dash'); assert.ok(f.vx < 0); assert.equal(f.face, -1);
 });

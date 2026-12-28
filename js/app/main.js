@@ -46,7 +46,7 @@ function drawMenu() {
     <p class="note" id="padnote"></p>
     <details><summary>操作方法</summary><table>
       <tr><th></th><th>キーボード</th><th>コントローラー</th></tr>
-      <tr><td>移動</td><td>W A S D（同じ方向を2回でダッシュ）</td><td>左スティック（はじくとダッシュ）</td></tr>
+      <tr><td>移動</td><td>A D でダッシュ、左Shift を押しながらで歩き</td><td>左スティック（倒し具合で歩く速さが変わり、はじくとダッシュ）</td></tr>
       <tr><td>攻撃</td><td>J</td><td>右のボタン</td></tr>
       <tr><td>ジャンプ</td><td>スペース</td><td>上・左のボタン／スティック上はじき</td></tr>
       <tr><td>スマッシュ</td><td>矢印キー／方向と J を同時</td><td>右スティック／はじいて攻撃</td></tr>

@@ -30,3 +30,7 @@ test('ステージはキャラの身長の 8 倍ほどの幅で、床は大ジ�
   assert.ok(s.platforms[2].y > apex(CHARS.astral) && s.platforms[2].y < apex(CHARS.elfin), '上の床はアストラルの大ジャンプでは届かず、エルフィンなら届く');
   assert.ok(s.blast.x1 - s.ground.x1 >= 8000 && s.blast.x1 - s.ground.x1 <= 10000);
 });
+test('塔の頂は床のない平らな浮島で、初期位置と撃墜ラインを持つ', () => {
+  const s = STAGES.summit; assert.equal(s.name, '塔の頂'); assert.equal(s.platforms.length, 0); assert.equal(s.spawns.length, 4);
+  assert.ok(s.ground.x0 < s.ground.x1 && s.blast.x1 > s.ground.x1 && s.respawn.y > 4000);
+});
