@@ -4,7 +4,7 @@ import fs from 'node:fs';
 const [, , outFile = '/tmp/shots/strip.png', char = 'astral', pick = ''] = process.argv;
 await page.setViewportSize({width: 640, height: 360});
 await page.evaluate(c => { window.__game.cfg.chars = [c, c === 'astral' ? 'elfin' : 'astral']; }, char);
-await page.click('button.go'); await page.waitForFunction(() => window.__game.state !== null, null, {timeout: 120000}); await adv(200);
+await page.evaluate(() => window.__game.quick()); await page.waitForFunction(() => window.__game.state !== null, null, {timeout: 120000}); await adv(200);
 await page.evaluate(() => { document.querySelector('.hud').style.display = 'none'; const g = window.__game, orig = g.controls.poll.bind(g.controls); g.controls.poll = (n, h) => { const o = orig(n, h); o[1] = window.__p2 || 0; return o; }; });
 const reset = (x = -2000, foe = 9000) => page.evaluate(([x, foe]) => { const g = window.__game, s = g.state; window.__p2 = 0; Object.assign(s.fighters[0], {x, y: 0, vx: 0, vy: 0, face: 1, ground: true, plat: -1, st: 'idle', move: '', t: 0, dmg: 0, hitlag: 0, hitstun: 0, lag: 0, dk: '', stale: 0, sh: 5000, lastInp: 0, tapX: 99, tapY: 99, airDodged: false});
   Object.assign(s.fighters[1], {x: foe > 8000 ? 6000 : foe, y: foe > 8000 ? 1900 : 0, plat: foe > 8000 ? 1 : -1, vx: 0, vy: 0, face: -1, ground: true, st: 'idle', move: '', t: 0, dmg: 0, hitlag: 0, hitstun: 0, sh: 5000, inv: 0}); g.state = s; }, [x, foe]);

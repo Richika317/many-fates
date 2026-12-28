@@ -8,6 +8,7 @@ const browser = await chromium.launch({executablePath: '/usr/bin/google-chrome',
 const page = await browser.newPage({viewport: {width: 1280, height: 720}});
 const errors = []; page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); }); page.on('pageerror', e => errors.push('PAGEERROR ' + e.message));
 await page.goto('http://localhost:8765/?manual', {waitUntil: 'load'});
+export const quick = async () => { await page.evaluate(() => window.__game.quick()); await page.waitForFunction(() => window.__game.state !== null, null, {timeout: 120000}); };
 await page.waitForFunction(() => window.__game && window.__game.tick, null, {timeout: 20000}).catch(async () => { console.log('起動に失敗:', errors); await browser.close(); process.exit(1); });
 await page.evaluate(() => window.__game.tick());
 await page.screenshot({path: out + '/01-menu.png'});

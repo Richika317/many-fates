@@ -1,6 +1,6 @@
 // メニュー、試合の開始と終了、毎フレームの流れ
 import {createScene} from '../view/scene.js';
-import {buildStage} from '../view/stageview.js';
+import {buildStage, LOOKS} from '../view/stageview.js';
 import {FighterView, SLOT_COLOR} from '../view/fighterview.js';
 import {FxView} from '../view/fxview.js';
 import {Hud} from '../view/hud.js';
@@ -16,56 +16,79 @@ import {openKeyConfig} from './keyconfig.js';
 const $ = id => document.getElementById(id), ui = $('ui');
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
 const view = createScene($('cv')), controls = new Controls(), hud = new Hud(ui);
-const stage = buildStage(view.scene, STAGES.altar), fx = new FxView(view.scene);
+const stages = Object.fromEntries(Object.keys(STAGES).map(id => [id, buildStage(view.scene, STAGES[id], LOOKS[id])]));
+const showStage = id => { for (const k in stages) stages[k].group.visible = k === id; };
+const fx = new FxView(view.scene);
 const size = () => { const s = view.resize(); fx.resize(s.h, s.pr); }; addEventListener('resize', size); size();
 
-const cfg = {chars: ['astral', 'elfin'], stocks: 3, p2: 'dummy'};
+const cfg = {chars: ['astral', 'elfin'], stocks: 3, p2: 'dummy', stage: 'altar'};
+showStage(cfg.stage);
 const safeStorage = (() => { try { return window.localStorage; } catch { return {getItem: () => null, setItem() {}}; } })();
 const profiles = new Profiles(safeStorage);
 const useProfiles = () => controls.setProfiles([0, 1].map(i => profiles.get(profiles.selected(i))));
 useProfiles();
-let state = null, views = [], mode = 'menu', countdown = 0, paused = false, endT = 0;
+let state = null, views = [], mode = 'menu', countdown = 0, paused = false, endT = 0, screen = 'title', active = 0, stats = [];
 const cache = new Map();   // スロットとキャラごとに、読み込んだ見た目を使い回す
-window.__game = {get state() { return state; }, set state(s) { state = s; }, get mode() { return mode; }, cfg, controls, profiles};   // 動作確認用
+window.__game = {quick() { screen = 'stage'; start(); }, get state() { return state; }, set state(s) { state = s; }, get mode() { return mode; }, cfg, controls, profiles};   // 動作確認用
 
-// ---- メニュー ----
+// ---- 画面: タイトル → ファイター選択 → ステージ選択 ----
 const menu = el('div', 'menu');
-function drawMenu() {
-  const opt = (k, v, label) => `<button data-k="${k}" data-v="${v}" class="${String(cfg[k] ?? '') === String(v) ? 'on' : ''}">${label}</button>`;
-  const card = i => `<section class="card" style="--c:${SLOT_COLOR[i]}"><div class="who">${i + 1}P${i === 1 && cfg.p2 === 'dummy' ? '<small>動かない相手</small>' : ''}</div>
-      <img src="./img/cut_${cfg.chars[i]}.webp" alt=""><div class="name">${CHARS[cfg.chars[i]].name}</div>
-      <div class="pick">${Object.keys(CHARS).map(c => `<button data-c="${i}" data-v="${c}" class="${cfg.chars[i] === c ? 'on' : ''}"><img src="./img/fc_${c}.webp" alt="">${CHARS[c].name}</button>`).join('')}</div>
-      <div class="prof"><span>操作</span><select data-prof="${i}">${profiles.names().map(n => `<option ${n === profiles.selected(i) ? 'selected' : ''}>${n}</option>`).join('')}</select><button data-cfg="${i}">キーコンフィグ</button></div></section>`;
-  menu.innerHTML = `<header><p class="kana">メニーフェイツ</p><h1>MANY <i>FATES</i></h1></header>
-    <div class="cards">${card(0)}<div class="vs">VS</div>${card(1)}</div>
-    <div class="opts">
-      <div class="row"><span>相手</span>${opt('p2', 'dummy', '動かない相手')}${opt('p2', 'human', '2人で対戦')}</div>
-      <div class="row"><span>ストック</span>${opt('stocks', 2, '2')}${opt('stocks', 3, '3')}<span class="fixed">制限時間 8分</span></div>
-    </div>
-    <button class="go">対戦開始</button>
-    <p class="note" id="padnote"></p>
-    <details><summary>操作方法</summary><table>
+const KEY_HELP = `<details><summary>操作方法（標準の配置）</summary><table>
       <tr><th></th><th>キーボード</th><th>コントローラー</th></tr>
       <tr><td>移動</td><td>A D でダッシュ、左Shift を押しながらで歩き</td><td>左スティック（倒し具合で歩く速さが変わり、はじくとダッシュ）</td></tr>
-      <tr><td>攻撃</td><td>J</td><td>右のボタン</td></tr>
+      <tr><td>攻撃</td><td>J（方向を入れたままで強攻撃、空中で空中攻撃）</td><td>右のボタン</td></tr>
       <tr><td>ジャンプ</td><td>スペース</td><td>上・左のボタン／スティック上はじき</td></tr>
       <tr><td>スマッシュ</td><td>矢印キー／方向と J を同時</td><td>右スティック／はじいて攻撃</td></tr>
+      <tr><td>ガード・回避</td><td>L。押しながら 左右・下 で回避、空中で L</td><td>ガードのボタンと左スティック</td></tr>
       <tr><td>床を降りる・急降下</td><td>S</td><td>スティック下</td></tr>
-      <tr><td>ガード</td><td>L を押している間。耐久が減ると小さくなり、尽きると割れてしばらく動けません</td><td>ガードのボタン</td></tr>
-      <tr><td>回避</td><td>L を押しながら 左右（前後回避）／下（その場回避）。空中で L（方向も可）</td><td>ガードのボタンと左スティック</td></tr>
-    </table><p>上は「標準」の配置です。「キーコンフィグ」で名前ごとに変えられます。</p><p>方向を入れたまま J で強攻撃、空中で J と方向で空中攻撃。必殺技・奥義・つかみは次の更新で入ります。</p></details>`;
-  const n = controls.padCount();
-  $('padnote').textContent = cfg.p2 === 'human' ? (n >= 2 ? 'コントローラー2台で対戦します。' : n === 1 ? '1P はキーボード、2P はコントローラーで操作します。' : '2人で対戦するにはコントローラーをつないでください（ボタンを押すと認識されます）。') : n ? 'キーボードとコントローラーのどちらでも操作できます。' : '';
+    </table></details>`;
+// ステージの小さな絵（形のデータからそのまま描く）
+function thumb(id) {
+  const st = STAGES[id], L = LOOKS[id], u = v => v / 1000, g = st.ground;
+  return `<svg viewBox="-9 -6.5 18 9.5" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="sky_${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a3a8c"/><stop offset=".7" stop-color="#8f96d8"/><stop offset="1" stop-color="${L.halo}"/></linearGradient></defs>
+    <rect x="-9" y="-6.5" width="18" height="9.5" fill="url(#sky_${id})"/><circle cx="0" cy="-2.6" r="3.4" fill="none" stroke="${L.halo}" stroke-width=".12"/>
+    <path d="M${u(g.x0)} 0H${u(g.x1)}L${u(g.x1) * .3} 2.8H${u(g.x0) * .3}Z" fill="${L.rock}"/><rect x="${u(g.x0)}" y="-.28" width="${u(g.x1 - g.x0)}" height=".5" fill="${L.slab}"/><rect x="${u(g.x0)}" y=".14" width="${u(g.x1 - g.x0)}" height=".12" fill="${L.trim}"/>
+    ${st.platforms.map(p => `<rect x="${u(p.x0)}" y="${-u(p.y) - .12}" width="${u(p.x1 - p.x0)}" height=".2" rx=".06" fill="${L.slab}" stroke="${L.trim}" stroke-width=".05"/>`).join('')}</svg>`;
 }
+const STAGE_NOTE = {altar: 'すり抜けられる床が3枚', summit: '床のない平らな浮島'};
+function drawMenu() {
+  menu.className = 'menu scr-' + screen;
+  if (screen === 'title') {
+    menu.innerHTML = `<div class="t-logo"><p class="kana">メニーフェイツ</p><h1>MANY <i>FATES</i></h1><p class="t-sub">宿命の塔の頂で、決着を</p></div><button class="t-start" data-go="chars">はじめる</button><p class="t-hint">クリック、またはどれかキーを押す</p>`;
+    return;
+  }
+  if (screen === 'chars') {
+    const opt = (k, v, label) => `<button data-k="${k}" data-v="${v}" class="${String(cfg[k]) === String(v) ? 'on' : ''}">${label}</button>`;
+    const tile = c => `<button class="tile ${cfg.chars.map((x, i) => x === c ? 'p' + i : '').join(' ')}" data-pick="${c}"><img src="./img/fc_${c}.webp" alt=""><b>${CHARS[c].name}</b>${cfg.chars.map((x, i) => x === c ? `<i style="background:${SLOT_COLOR[i]}">${i + 1}P</i>` : '').join('')}</button>`;
+    const panel = i => `<section class="panel ${active === i ? 'act' : ''}" data-panel="${i}" style="--c:${SLOT_COLOR[i]}"><img class="cut" src="./img/cut_${cfg.chars[i]}.webp" alt="">
+        <div class="pinfo"><div class="who">${i + 1}P${i === 1 ? `<span class="kind">${opt('p2', 'human', 'プレイヤー')}${opt('p2', 'dummy', '動かない相手')}</span>` : ''}</div><div class="pname">${CHARS[cfg.chars[i]].name}</div>
+        <div class="prof"><span>操作</span><select data-prof="${i}">${profiles.names().map(n => `<option ${n === profiles.selected(i) ? 'selected' : ''}>${n}</option>`).join('')}</select><button data-cfg="${i}">キーコンフィグ</button></div></div></section>`;
+    menu.innerHTML = `<header class="bar"><button class="back" data-go="title">もどる</button><h2>ファイターを選ぶ</h2><div class="rules"><span>ストック</span>${opt('stocks', 2, '2')}${opt('stocks', 3, '3')}<span class="fixed">制限時間 8分</span></div></header>
+      <div class="roster">${Object.keys(CHARS).map(tile).join('')}${'<div class="tile lock"><b>？</b></div>'.repeat(6)}</div>
+      <p class="note" id="padnote"></p>
+      <div class="panels">${panel(0)}${panel(1)}</div>
+      <footer class="foot">${KEY_HELP}<button class="next" data-go="stage">ステージ選択へ</button></footer>`;
+    const n = controls.padCount();
+    $('padnote').textContent = (active === 0 ? '1P' : '2P') + ' のファイターを選んでいます。下の枠を押すと選ぶ人が切り替わります。' + (cfg.p2 === 'human' && n === 0 ? ' 2人で対戦するにはコントローラーをつないでください。' : '');
+    return;
+  }
+  menu.innerHTML = `<header class="bar"><button class="back" data-go="chars">もどる</button><h2>ステージを選ぶ</h2><div class="rules"><span>${CHARS[cfg.chars[0]].name}</span><em>VS</em><span>${CHARS[cfg.chars[1]].name}</span></div></header>
+    <div class="stages">${Object.keys(STAGES).map(id => `<button class="stg ${cfg.stage === id ? 'on' : ''}" data-stage="${id}">${thumb(id)}<b>${STAGES[id].name}</b><small>${STAGE_NOTE[id] || ''}</small></button>`).join('')}</div>
+    <footer class="foot"><span></span><button class="next go" data-go="fight">対戦開始</button></footer>`;
+}
+function go(to) { if (to === 'fight') { start(); return; } screen = to; if (to === 'chars') au.init(); drawMenu(); }
 menu.addEventListener('click', e => {
-  const b = e.target.closest('button'); if (!b) return;
+  const b = e.target.closest('button'), pn = e.target.closest('[data-panel]');
+  if (!b) { if (pn) { active = +pn.dataset.panel; drawMenu(); } return; }
+  if (b.dataset.go) { go(b.dataset.go); return; }
   if (b.dataset.cfg !== undefined) { menu.hidden = true; openKeyConfig({root: ui, profiles, controls, slot: +b.dataset.cfg, onClose: () => { useProfiles(); menu.hidden = false; drawMenu(); }}); return; }
-  if (b.dataset.c !== undefined) cfg.chars[+b.dataset.c] = b.dataset.v;
+  if (b.dataset.pick) { cfg.chars[active] = b.dataset.pick; if (active === 0) active = 1; }
+  else if (b.dataset.stage) { cfg.stage = b.dataset.stage; showStage(cfg.stage); }
   else if (b.dataset.k) cfg[b.dataset.k] = b.dataset.k === 'stocks' ? +b.dataset.v : b.dataset.v;
-  else if (b.classList.contains('go')) { start(); return; }
   drawMenu();
 });
 menu.addEventListener('change', e => { if (e.target.dataset.prof !== undefined) { profiles.select(+e.target.dataset.prof, e.target.value); useProfiles(); } });
+addEventListener('keydown', e => { if (mode === 'menu' && screen === 'title' && !menu.hidden && !e.repeat) go('chars'); });
 addEventListener('gamepadconnected', () => { if (mode === 'menu' && !menu.hidden) drawMenu(); });
 ui.append(menu); drawMenu();
 
@@ -91,18 +114,23 @@ async function start() {
     return;
   }
   overlay.hidden = true;
-  state = createMatch({stage: 'altar', stocks: cfg.stocks, players: cfg.chars.map(c => ({char: c}))});
+  showStage(cfg.stage); stats = cfg.chars.map(() => ({taken: 0, falls: 0}));
+  state = createMatch({stage: cfg.stage, stocks: cfg.stocks, players: cfg.chars.map(c => ({char: c}))});
   fx.views = views; fx.clear(); view.snap(); hud.start(state);
   mode = 'count'; countdown = 150; paused = false; loop.reset();
 }
-function toMenu() { mode = 'menu'; overlay.hidden = true; hud.hide(); for (const v of views) v.hide(); state = null; menu.hidden = false; drawMenu(); }
+function toMenu(to = 'chars') { mode = 'menu'; overlay.hidden = true; hud.hide(); for (const v of views) v.hide(); state = null; screen = to; menu.hidden = false; drawMenu(); }
+// 結果: 勝った人の立ち絵を大きく出し、全員の成績を並べる
 function finish() {
-  const r = result(state), who = r.type === 'win' ? `${r.slot + 1}P ${CHARS[state.fighters[r.slot].char].name} の勝ち` : '引き分け';
-  const why = state.timer <= 0 ? '時間切れ' : '決着';
-  showOverlay(`<p class="why">${why}</p><h2 style="color:${r.type === 'win' ? SLOT_COLOR[r.slot] : '#fff'}">${who}</h2><button data-a="again">もう一度</button><button data-a="menu">設定に戻る</button>`, a => { if (a === 'again') start(); else toMenu(); });
+  const r = result(state), win = r.type === 'win' ? r.slot : -1, why = state.timer <= 0 ? 'TIME UP' : 'GAME SET';
+  const row = f => `<div class="rrow ${f.slot === win ? 'win' : ''}" style="--c:${SLOT_COLOR[f.slot]}"><img src="./img/fc_${f.char}.webp" alt=""><div class="rn"><b>${f.slot + 1}P</b>${CHARS[f.char].name}</div>
+      <dl><dt>残りストック</dt><dd>${f.stocks}</dd><dt>撃墜された回数</dt><dd>${stats[f.slot].falls}</dd><dt>受けたダメージ</dt><dd>${(stats[f.slot].taken / 10).toFixed(1)}%</dd></dl></div>`;
+  showOverlay(`<div class="res" style="--c:${win >= 0 ? SLOT_COLOR[win] : '#f3d58a'}">${win >= 0 ? `<img class="rcut" src="./img/cut_${state.fighters[win].char}.webp" alt="">` : ''}
+      <div class="rmain"><p class="why">${why}</p><h2>${win >= 0 ? `<small>WINNER</small>${win + 1}P ${CHARS[state.fighters[win].char].name}` : '引き分け'}</h2>
+      <div class="rrows">${state.fighters.map(row).join('')}</div>
+      <div class="rbtn"><button data-a="again">もう一度</button><button data-a="chars">ファイター選択へ</button><button data-a="stage">ステージ選択へ</button></div></div></div>`, a => { if (a === 'again') start(); else toMenu(a); });
   au.sfx('win', {v: .8}); mode = 'result';
 }
-
 function stepFn() {
   if (mode === 'count') {
     countdown--;
@@ -117,16 +145,17 @@ function stepFn() {
   if (controls.takeLost()) { paused = true; showOverlay('<h2>コントローラーが外れました</h2><p>つなぎ直してから再開してください。</p><button data-a="go">再開</button><button data-a="menu">設定に戻る</button>', a => { if (a === 'go') { paused = false; overlay.hidden = true; loop.reset(); } else toMenu(); }); return; }
   state = step(state, controls.poll(state.fighters.length, cfg.p2 === 'human' ? 2 : 1));
   fx.consume(state);
+  for (const e of state.events) { if (e.k === 'hit') stats[e.slot].taken += e.v; else if (e.k === 'ko') stats[e.slot].falls++; }
   if (state.over) { mode = 'end'; endT = 90; hud.say(state.timer <= 0 ? 'タイムアップ' : 'そこまで！', 'go'); }
 }
 function renderFn(dt) {
   dt = Math.min(dt, .05);
-  stage.update(dt);
+  for (const k in stages) if (stages[k].group.visible) stages[k].update(dt);
   if (state) {
     for (let i = 0; i < views.length; i++) views[i].sync(state.fighters[i], mode === 'result' ? 0 : dt);
     view.frameCamera(state.fighters, dt); hud.update(state);
     const dc = window.__game.cam; if (dc) { view.camera.position.set(dc.x, dc.y + dc.d * .06, dc.d); view.camera.lookAt(dc.x, dc.y, 0); }   // 動作確認用の固定カメラ
-  } else view.frameCamera([], dt);
+  } else { view.frameCamera([], dt); if (screen === 'title' && mode === 'menu') { const t = performance.now() / 1000; view.camera.position.set(Math.sin(t * .15) * 5, 3.2 + Math.sin(t * .1), 19); view.camera.lookAt(0, 2.2, 0); } }
   fx.update(dt, view.camera);
   view.render();
 }
