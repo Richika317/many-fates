@@ -29,7 +29,7 @@ export class Controls {
     if (x === 0) s.run = false;
     s.prev = x;
     return {x, y: (d(KEYS.up) ? 1 : 0) - (d(KEYS.down) ? 1 : 0), attack: d(KEYS.attack), special: d(KEYS.special), jump: d(KEYS.jump), shield: d(KEYS.shield), grab: d(KEYS.grab),
-      cx: (d(KEYS.cRight) ? 1 : 0) - (d(KEYS.cLeft) ? 1 : 0), cy: (d(KEYS.cUp) ? 1 : 0) - (d(KEYS.cDown) ? 1 : 0), run: s.run};
+      cx: (d(KEYS.cRight) ? 1 : 0) - (d(KEYS.cLeft) ? 1 : 0), cy: (d(KEYS.cUp) ? 1 : 0) - (d(KEYS.cDown) ? 1 : 0), run: s.run, ctilt: prof.cStick === 'tilt'};
   }
   pad(index, prof = this.profs[0]) {
     const PAD = prof.pad, g = (navigator.getGamepads ? navigator.getGamepads() : [])[index]; if (!g) return null;
@@ -49,14 +49,14 @@ export class Controls {
     s.py = sy;
     const cx = ax(2), cy = -ax(3);
     return {x, y, attack: b(PAD.attack), special: b(PAD.special), jump: b(PAD.jump) || this.frame - s.jumpAt < 3, shield: b(PAD.shield), grab: b(PAD.grab),
-      cx: cx > TILT ? 1 : cx < -TILT ? -1 : 0, cy: cy > TILT ? 1 : cy < -TILT ? -1 : 0, run: a.run};
+      cx: cx > TILT ? 1 : cx < -TILT ? -1 : 0, cy: cy > TILT ? 1 : cy < -TILT ? -1 : 0, run: a.run, ctilt: prof.cStick === 'tilt'};
   }
   // スロットごとの入力整数。humans: 人が操作するスロット数（残りは 0 = 動かない）
   // 1 人: キーボードと 1 台目のコントローラーの両方で操作できる。2 人以上: コントローラーが足りる分はコントローラー、足りなければ 1P がキーボード
   poll(slots, humans) {
     this.frame++;
     const pads = this.padList(), P = i => this.profs[i] || this.profs[0], kb = this.keyboard(P(0)), out = new Array(slots).fill(0);
-    const merge = (a, b) => b ? {x: a.x || b.x, y: a.y || b.y, attack: a.attack || b.attack, special: a.special || b.special, jump: a.jump || b.jump, shield: a.shield || b.shield, grab: a.grab || b.grab, cx: a.cx || b.cx, cy: a.cy || b.cy, run: a.run || b.run} : a;
+    const merge = (a, b) => b ? {x: a.x || b.x, y: a.y || b.y, attack: a.attack || b.attack, special: a.special || b.special, jump: a.jump || b.jump, shield: a.shield || b.shield, grab: a.grab || b.grab, cx: a.cx || b.cx, cy: a.cy || b.cy, run: a.run || b.run, ctilt: a.ctilt || b.ctilt} : a;
     if (humans <= 1) out[0] = pack(merge(kb, pads.length ? this.pad(pads[0], P(0)) : null));
     else if (pads.length >= humans) for (let i = 0; i < humans; i++) out[i] = pack(i === 0 ? merge(this.pad(pads[0], P(0)), kb) : this.pad(pads[i], P(i)));
     else { out[0] = pack(kb); for (let i = 1; i < humans; i++) { const p = pads[i - 1] !== undefined ? this.pad(pads[i - 1], P(i)) : null; out[i] = p ? pack(p) : 0; } }

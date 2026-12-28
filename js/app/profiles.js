@@ -14,9 +14,9 @@ export const actionLabel = id => ACTIONS.find(a => a.id === id)?.label || id;
 
 const KB = {left: 'KeyA', right: 'KeyD', up: 'KeyW', down: 'KeyS', attack: 'KeyJ', special: 'KeyK', jump: 'Space', shield: 'KeyL', grab: 'KeyU', cLeft: 'ArrowLeft', cRight: 'ArrowRight', cUp: 'ArrowUp', cDown: 'ArrowDown'};
 const PAD = {attack: [1], special: [0], jump: [2, 3], shield: [6, 7], grab: [4, 5]};
-const copy = p => ({name: p.name, kb: {...p.kb}, pad: Object.fromEntries(PAD_ACTIONS.map(a => [a, [...p.pad[a]]])), tapJump: p.tapJump});
+const copy = p => ({name: p.name, kb: {...p.kb}, pad: Object.fromEntries(PAD_ACTIONS.map(a => [a, [...p.pad[a]]])), tapJump: p.tapJump, cStick: p.cStick === 'tilt' ? 'tilt' : 'smash'});
 
-export function defaultProfile(name = DEFAULT_NAME) { return copy({name, kb: KB, pad: PAD, tapJump: true}); }
+export function defaultProfile(name = DEFAULT_NAME) { return copy({name, kb: KB, pad: PAD, tapJump: true, cStick: 'smash'}); }
 
 // キーを割り当てる。そのキーを使っていた操作には、こちらの元のキーを渡す（入れ替え）
 export function bindKey(p, action, code) {
@@ -40,6 +40,7 @@ function clean(raw) {
   for (const a of ACTIONS) if (raw.kb && typeof raw.kb[a.id] === 'string') p.kb[a.id] = raw.kb[a.id];
   for (const a of PAD_ACTIONS) if (raw.pad && Array.isArray(raw.pad[a])) p.pad[a] = raw.pad[a].filter(b => Number.isInteger(b) && b >= 0 && b < 20).slice(0, 2);
   if (typeof raw.tapJump === 'boolean') p.tapJump = raw.tapJump;
+  if (raw.cStick === 'tilt') p.cStick = 'tilt';   // 右スティック（とスマッシュ方向のキー）の役割: 'smash' はじきスマッシュ / 'tilt' 強攻撃
   return p;
 }
 

@@ -15,7 +15,7 @@ function padSvg() {
     <g class="gb sh" data-b="5"><rect x="282" y="32" width="118" height="22" rx="10"/><text x="341" y="48"></text></g>
     <path class="body" d="M110 58H350C400 58 425 90 436 150C448 215 446 292 410 320C380 340 352 302 332 260C322 238 306 228 286 228H174C154 228 138 238 128 260C108 302 80 340 50 320C14 292 12 215 24 150C35 90 60 58 110 58Z"/>
     <g class="stick" data-s="0"><circle cx="112" cy="128" r="30"/><circle class="knob" cx="112" cy="128" r="20"/><text x="112" y="85">移動</text></g>
-    <g class="stick" data-s="1"><circle cx="286" cy="192" r="30"/><circle class="knob" cx="286" cy="192" r="20"/><text x="286" y="242">スマッシュ</text></g>
+    <g class="stick" data-s="1"><circle cx="286" cy="192" r="30"/><circle class="knob" cx="286" cy="192" r="20"/><text class="cs" x="286" y="242"></text></g>
     ${[12, 13, 14, 15].map(dp).join('')}
     ${[0, 1, 2, 3].map(face).join('')}
     <g class="gb sm" data-b="8"><rect x="196" y="120" width="24" height="12" rx="6"/></g><g class="gb sm" data-b="9"><rect x="240" y="120" width="24" height="12" rx="6"/></g>
@@ -37,18 +37,21 @@ export function openKeyConfig({root, profiles, controls, slot, onClose}) {
       <p class="kc-msg">${msg || (locked() ? '「標準」は変更できません。名前を入れて「この名前で作る」を押すと、自分用の設定を作れます。' : '変えたい操作の枠を押してから、キーかコントローラーのボタンを押してください。')}</p>
       <div class="kc-body">
         <div class="kc-pad">${padSvg()}<p>押したボタンが光ります。</p>
-          <label class="kc-tap"><input type="checkbox" ${prof.tapJump ? 'checked' : ''} ${locked() ? 'disabled' : ''}> スティックを上にはじいてジャンプ</label></div>
+          <label class="kc-tap"><input type="checkbox" ${prof.tapJump ? 'checked' : ''} ${locked() ? 'disabled' : ''}> スティックを上にはじいてジャンプ</label>
+          <div class="kc-cs"><span>右スティック</span>${[['smash', 'はじきスマッシュ'], ['tilt', '強攻撃']].map(([v, l]) => `<button data-cs="${v}" class="${prof.cStick === v ? 'on' : ''}" ${locked() ? 'disabled' : ''}>${l}</button>`).join('')}<small>倒した方向の技が出ます</small></div></div>
         <table class="kc-table"><tr><th>操作</th><th>キーボード</th><th>コントローラー</th></tr>
-          ${ACTIONS.map(a => `<tr data-row="${a.id}"><td>${a.label}</td><td>${cell('kb', a.id, keyLabel(prof.kb[a.id]))}</td><td>${PAD_ACTIONS.includes(a.id) ? cell('pad', a.id, prof.pad[a.id].map(padLabel).join('・') || '—') : `<span class="fix">${a.id.startsWith('c') ? '右スティック' : '左スティック・十字'}</span>`}</td></tr>`).join('')}
+          ${ACTIONS.map(a => `<tr data-row="${a.id}"><td>${a.id.startsWith('c') && prof.cStick === 'tilt' ? a.label.replace('スマッシュ', '強攻撃 ') : a.label}</td><td>${cell('kb', a.id, keyLabel(prof.kb[a.id]))}</td><td>${PAD_ACTIONS.includes(a.id) ? cell('pad', a.id, prof.pad[a.id].map(padLabel).join('・') || '—') : `<span class="fix">${a.id.startsWith('c') ? '右スティック' : '左スティック・十字'}</span>`}</td></tr>`).join('')}
         </table></div>
       <div class="kc-foot"><button data-do="reset" ${locked() ? 'disabled' : ''}>初期設定に戻す</button><button data-do="close" class="main">決定して戻る</button></div></div>`;
     // 絵の各ボタンに、割り当てた操作を書く
+    box.querySelector('.pad .cs').textContent = prof.cStick === 'tilt' ? '強攻撃' : 'スマッシュ';
     for (const g of box.querySelectorAll('.gb')) { const b = +g.dataset.b, a = PAD_ACTIONS.find(x => prof.pad[x].includes(b)), t = g.querySelector('text'); if (t) t.textContent = a ? SHORT[a] : ''; g.classList.toggle('used', !!a); }
   }
   function commit() { if (!locked()) { const r = profiles.save(prof); if (!r.ok) msg = r.error; } }
   function close() { cancelAnimationFrame(raf); removeEventListener('keydown', onKey, true); removeEventListener('keyup', onKeyUp, true); controls.capture = false; controls.down.clear(); box.remove(); profiles.select(slot, prof.name); onClose(); }
   box.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return; msg = '';
+    if (b.dataset.cs) { prof.cStick = b.dataset.cs; commit(); draw(); return; }
     if (b.dataset.kind) { waiting = waiting && waiting.kind === b.dataset.kind && waiting.action === b.dataset.a ? null : {kind: b.dataset.kind, action: b.dataset.a}; draw(); return; }
     const act = b.dataset.do; waiting = null;
     if (act === 'new') { const name = box.querySelector('.kc-new').value.trim(), n = {...prof, name}; const r = profiles.names().includes(name) ? {ok: false, error: 'その名前はもうあります。'} : profiles.save(n); if (r.ok) prof = profiles.get(name); else msg = r.error; }

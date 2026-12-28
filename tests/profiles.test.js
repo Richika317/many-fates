@@ -51,3 +51,9 @@ test('コントローラーのボタンは、他の操作から外して割り�
   p = bindPad(p, 'attack', 0); assert.deepEqual(p.pad.attack, [2, 0], '同じボタンは増えない');
 });
 test('キーの表示名', () => { assert.equal(keyLabel('KeyJ'), 'J'); assert.equal(keyLabel('Space'), 'スペース'); assert.equal(keyLabel('ArrowLeft'), '←'); assert.equal(keyLabel('Digit3'), '3'); assert.equal(keyLabel('ShiftLeft'), '左Shift'); assert.equal(keyLabel(''), '—'); });
+test('右スティックの役割は最初はスマッシュで、強攻撃に変えて保存できる', () => {
+  const s = store(), p = new Profiles(s); assert.equal(p.get(DEFAULT_NAME).cStick, 'smash');
+  p.save({...defaultProfile('たろう'), cStick: 'tilt'}); assert.equal(new Profiles(s).get('たろう').cStick, 'tilt');
+  assert.equal(bindKey(p.get('たろう'), 'attack', 'KeyH').cStick, 'tilt', '他の変更で消えない');
+  const bad = new Profiles(store({'manyfates.profiles.v1': JSON.stringify({list: [{name: 'x', cStick: 'zzz'}], sel: []})})); assert.equal(bad.get('x').cStick, 'smash');
+});

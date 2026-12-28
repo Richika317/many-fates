@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {LEFT, RIGHT, UP, DOWN, ATTACK, JUMP, RUN, C_RIGHT, C_LEFT, C_UP, C_DOWN} from '../js/sim/input.js';
+import {LEFT, RIGHT, UP, DOWN, ATTACK, JUMP, RUN, C_RIGHT, C_LEFT, C_UP, C_DOWN, CTILT} from '../js/sim/input.js';
 import {MOVES} from '../js/sim/moves.js';
 import {CHARS} from '../js/sim/chars.js';
 import {spawn, run} from './helpers.js';
@@ -83,3 +83,14 @@ test('攻撃中はジャンプも移動もできない', () => {
   const f = spawn(); run(f, 8, RIGHT); run(f, 1, RIGHT | ATTACK); run(f, 5, LEFT | JUMP);
   assert.equal(f.st, 'attack'); assert.equal(f.ground, true); assert.equal(f.face, 1);
 });
+test('右スティックを強攻撃に設定していると、倒した方向の強攻撃が出る', () => {
+  let f = spawn(); run(f, 1, C_RIGHT | CTILT); assert.equal(f.move, 'ftilt'); assert.equal(f.face, 1);
+  f = spawn(); run(f, 1, C_LEFT | CTILT); assert.equal(f.move, 'ftilt'); assert.equal(f.face, -1);
+  f = spawn(); run(f, 1, C_UP | CTILT); assert.equal(f.move, 'utilt');
+  f = spawn(); run(f, 1, C_DOWN | CTILT); assert.equal(f.move, 'dtilt');
+});
+test('強攻撃の設定でも、空中では倒した方向の空中攻撃が出る', () => {
+  let f = airborne(); run(f, 1, C_LEFT | CTILT); assert.equal(f.move, 'bair');
+  f = airborne(); run(f, 1, C_UP | CTILT); assert.equal(f.move, 'uair');
+});
+test('強攻撃の設定は、ボタンでのスマッシュには影響しない', () => { const f = spawn(); run(f, 1, LEFT | ATTACK | CTILT); assert.equal(f.move, 'fsmash'); });

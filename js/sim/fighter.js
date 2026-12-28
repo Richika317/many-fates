@@ -42,7 +42,7 @@ export function pickMove(f, inp, prevInp) {
   const button = I.attack && !P.attack;
   if (!stick && !button) return '';
   if (f.ground) {
-    if (stick) return I.cx !== 0 ? 'fsmash' : I.cy > 0 ? 'usmash' : 'dsmash';
+    if (stick) return I.ctilt ? (I.cx !== 0 ? 'ftilt' : I.cy > 0 ? 'utilt' : 'dtilt') : (I.cx !== 0 ? 'fsmash' : I.cy > 0 ? 'usmash' : 'dsmash');
     if (I.x !== 0 && f.tapX <= SMASH_WINDOW) return 'fsmash';
     if (I.y !== 0 && f.tapY <= SMASH_WINDOW) return I.y > 0 ? 'usmash' : 'dsmash';
     if (f.st === 'dash') return 'dash';
