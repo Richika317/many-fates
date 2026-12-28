@@ -10,6 +10,8 @@ import {CHARS} from '../sim/chars.js';
 import {createMatch, step, result} from '../sim/match.js';
 import {Controls} from './controls.js';
 import {makeLoop} from './loop.js';
+import {Profiles} from './profiles.js';
+import {openKeyConfig} from './keyconfig.js';
 
 const $ = id => document.getElementById(id), ui = $('ui');
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
@@ -18,9 +20,13 @@ const stage = buildStage(view.scene, STAGES.altar), fx = new FxView(view.scene);
 const size = () => { const s = view.resize(); fx.resize(s.h, s.pr); }; addEventListener('resize', size); size();
 
 const cfg = {chars: ['astral', 'elfin'], stocks: 3, p2: 'dummy'};
+const safeStorage = (() => { try { return window.localStorage; } catch { return {getItem: () => null, setItem() {}}; } })();
+const profiles = new Profiles(safeStorage);
+const useProfiles = () => controls.setProfiles([0, 1].map(i => profiles.get(profiles.selected(i))));
+useProfiles();
 let state = null, views = [], mode = 'menu', countdown = 0, paused = false, endT = 0;
 const cache = new Map();   // スロットとキャラごとに、読み込んだ見た目を使い回す
-window.__game = {get state() { return state; }, set state(s) { state = s; }, get mode() { return mode; }, cfg, controls};   // 動作確認用
+window.__game = {get state() { return state; }, set state(s) { state = s; }, get mode() { return mode; }, cfg, controls, profiles};   // 動作確認用
 
 // ---- メニュー ----
 const menu = el('div', 'menu');
@@ -28,7 +34,8 @@ function drawMenu() {
   const opt = (k, v, label) => `<button data-k="${k}" data-v="${v}" class="${String(cfg[k] ?? '') === String(v) ? 'on' : ''}">${label}</button>`;
   const card = i => `<section class="card" style="--c:${SLOT_COLOR[i]}"><div class="who">${i + 1}P${i === 1 && cfg.p2 === 'dummy' ? '<small>動かない相手</small>' : ''}</div>
       <img src="./img/cut_${cfg.chars[i]}.webp" alt=""><div class="name">${CHARS[cfg.chars[i]].name}</div>
-      <div class="pick">${Object.keys(CHARS).map(c => `<button data-c="${i}" data-v="${c}" class="${cfg.chars[i] === c ? 'on' : ''}"><img src="./img/fc_${c}.webp" alt="">${CHARS[c].name}</button>`).join('')}</div></section>`;
+      <div class="pick">${Object.keys(CHARS).map(c => `<button data-c="${i}" data-v="${c}" class="${cfg.chars[i] === c ? 'on' : ''}"><img src="./img/fc_${c}.webp" alt="">${CHARS[c].name}</button>`).join('')}</div>
+      <div class="prof"><span>操作</span><select data-prof="${i}">${profiles.names().map(n => `<option ${n === profiles.selected(i) ? 'selected' : ''}>${n}</option>`).join('')}</select><button data-cfg="${i}">キーコンフィグ</button></div></section>`;
   menu.innerHTML = `<header><p class="kana">メニーフェイツ</p><h1>MANY <i>FATES</i></h1></header>
     <div class="cards">${card(0)}<div class="vs">VS</div>${card(1)}</div>
     <div class="opts">
@@ -44,18 +51,20 @@ function drawMenu() {
       <tr><td>ジャンプ</td><td>スペース</td><td>上・左のボタン／スティック上はじき</td></tr>
       <tr><td>スマッシュ</td><td>矢印キー／方向と J を同時</td><td>右スティック／はじいて攻撃</td></tr>
       <tr><td>床を降りる・急降下</td><td>S</td><td>スティック下</td></tr>
-    </table><p>方向を入れたまま J で強攻撃、空中で J と方向で空中攻撃。必殺技・奥義・シールド・掴みは次の更新で入ります。</p></details>`;
+    </table><p>上は「標準」の配置です。「キーコンフィグ」で名前ごとに変えられます。</p><p>方向を入れたまま J で強攻撃、空中で J と方向で空中攻撃。必殺技・奥義・シールド・掴みは次の更新で入ります。</p></details>`;
   const n = controls.padCount();
   $('padnote').textContent = cfg.p2 === 'human' ? (n >= 2 ? 'コントローラー2台で対戦します。' : n === 1 ? '1P はキーボード、2P はコントローラーで操作します。' : '2人で対戦するにはコントローラーをつないでください（ボタンを押すと認識されます）。') : n ? 'キーボードとコントローラーのどちらでも操作できます。' : '';
 }
 menu.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.cfg !== undefined) { menu.hidden = true; openKeyConfig({root: ui, profiles, controls, slot: +b.dataset.cfg, onClose: () => { useProfiles(); menu.hidden = false; drawMenu(); }}); return; }
   if (b.dataset.c !== undefined) cfg.chars[+b.dataset.c] = b.dataset.v;
   else if (b.dataset.k) cfg[b.dataset.k] = b.dataset.k === 'stocks' ? +b.dataset.v : b.dataset.v;
   else if (b.classList.contains('go')) { start(); return; }
   drawMenu();
 });
-addEventListener('gamepadconnected', () => { if (mode === 'menu') drawMenu(); });
+menu.addEventListener('change', e => { if (e.target.dataset.prof !== undefined) { profiles.select(+e.target.dataset.prof, e.target.value); useProfiles(); } });
+addEventListener('gamepadconnected', () => { if (mode === 'menu' && !menu.hidden) drawMenu(); });
 ui.append(menu); drawMenu();
 
 const overlay = el('div', 'overlay'); overlay.hidden = true; ui.append(overlay);

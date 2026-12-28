@@ -67,3 +67,32 @@ td,th{padding:4px 8px;border-bottom:1px solid rgba(255,255,255,.1);text-align:le
 .pl .st{position:absolute;right:12px;top:-12px;display:flex;gap:5px;padding:3px 8px;background:var(--ink);border:1px solid var(--c);border-radius:999px;transform:none}
 .pl .st i{width:11px;height:11px;background:var(--c);transform:rotate(45deg);box-shadow:0 0 6px var(--c)}
 .pl .st:empty{display:none}
+
+/* ---- 操作設定の選択 ---- */
+.prof{display:flex;align-items:center;gap:6px;margin-top:8px;padding:0 14px;font-size:12px}
+.prof span{color:var(--gold);font-weight:800;letter-spacing:.1em}
+.prof select,.kc select,.kc input{flex:1;min-width:0;padding:6px 8px;border-radius:6px;border:1px solid rgba(255,255,255,.3);background:#1c1a40;color:#fff;font:inherit;pointer-events:auto}
+.prof button{padding:6px 10px;border-radius:6px;border:1px solid var(--gold);background:rgba(243,213,138,.14);color:var(--gold);font-weight:800;font-size:12px}
+
+/* ---- キーコンフィグ ---- */
+.kc{pointer-events:auto;position:absolute;inset:0;display:flex;align-items:flex-start;justify-content:center;padding:2vh 2vw;background:rgba(10,8,26,.9);overflow:auto}
+.kc-in{width:min(1040px,96vw);margin:auto;padding:14px 22px;border-radius:16px;background:linear-gradient(160deg,#211e4c,#15132f);border:2px solid var(--gold);box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.kc h2{margin:0 0 10px;font:italic 900 28px Georgia,"Hiragino Mincho ProN",serif;color:var(--gold)}.kc h2 small{margin-left:8px;font-size:16px;color:#fff}
+.kc-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.kc-top label{font-weight:800;color:var(--gold)}.kc-top select{flex:0 1 180px}.kc-top input{flex:0 1 170px}
+.kc button{padding:8px 12px;border-radius:6px;border:1px solid rgba(243,213,138,.45);background:rgba(255,255,255,.06);color:#fff;font-weight:700;font-size:13px}
+.kc button:disabled{opacity:.4;cursor:default}
+.kc-msg{min-height:1.5em;margin:8px 0;font-size:13px;color:#d0d2ee}
+.kc-body{display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap}
+.kc-pad{flex:1 1 420px;text-align:center}.kc-pad p{margin:2px 0 6px;font-size:12px;color:#a9abd0}.kc-tap{font-size:13px;color:#e8e8fa}
+.pad{width:100%;max-width:560px;height:auto}
+.pad .body{fill:#2b2862;stroke:#6f6bb8;stroke-width:3}
+.pad .gb circle,.pad .gb rect{fill:#3b3880;stroke:#8f8bd6;stroke-width:2.5;transition:fill .05s}
+.pad .gb.used circle,.pad .gb.used rect{stroke:var(--gold)}
+.pad .gb.lit circle,.pad .gb.lit rect{fill:#ffe27a;stroke:#fff;filter:drop-shadow(0 0 10px #ffd84a)}
+.pad text{fill:#fff;font:800 13px system-ui,sans-serif;text-anchor:middle;pointer-events:none}.pad .gb.lit text{fill:#2a1c00}
+.pad .stick>circle:first-child{fill:#1a183e;stroke:#6f6bb8;stroke-width:2.5}.pad .stick .knob{fill:#4a47a0;stroke:#a9a6ee;stroke-width:2.5}
+.pad .stick.lit .knob{fill:#ffe27a;stroke:#fff;filter:drop-shadow(0 0 10px #ffd84a)}.pad .stick text,.pad .cap{fill:#a9abd0;font-size:11px;font-weight:600}
+.kc-table{flex:1 1 400px;margin:0;font-size:13px}.kc-table td{padding:2px 8px}.kc-table tr.lit td:nth-child(2) .bind,.kc-table tr.litpad td:nth-child(3) .bind{background:#ffe27a;color:#2a1c00;border-color:#fff;box-shadow:0 0 12px #ffd84a}
+.kc .bind{width:100%;min-width:110px;padding:4px 8px}.kc .bind.wait{background:#e0342f;border-color:#fff;animation:blink .6s infinite alternate}@keyframes blink{to{opacity:.55}}
+.kc .fix{color:#8f91b8;font-size:12px}
+.kc-foot{display:flex;justify-content:space-between;margin-top:12px}.kc-foot .main{background:linear-gradient(#fbe7ae,#e3b455);color:#2a1c00;border-color:#fff3cf;padding:10px 26px;font-size:15px}
