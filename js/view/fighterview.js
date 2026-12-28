@@ -5,7 +5,7 @@ import {Rig} from '../../ra/rig.js';
 import {SETS} from '../../ra/motion.js';
 import {CHARS} from '../sim/chars.js';
 import {MOVES} from '../sim/moves.js';
-import {intangible} from '../sim/fighter.js';
+import {intangible, GUARD} from '../sim/fighter.js';
 import {POSE_OF, EXTRA, segmentAt} from './poses.js';
 
 const MODEL_H = {astral: 1.574, elfin: 1.611};   // モデルの元の身長
@@ -26,6 +26,12 @@ export class FighterView {
     // 足を床に合わせる仕組みが「モデルの親の高さ = 床の高さ」を前提にしているので、親はシーン直下に 1 つだけ置く
     v.g = new THREE.Group(); v.g.rotation.order = 'ZYX'; v.g.scale.setScalar(v.h / MODEL_H[charId]); v.g.add(k.root);
     v.tag = tag(slot); scene.add(v.tag);
+    // ガードのバリア: ふちが光る球に、ゆっくり回る帯の模様。耐久が減るほど小さくなる
+    v.bubble = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 28), new THREE.ShaderMaterial({transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      uniforms: {c: {value: new THREE.Color(SLOT_COLOR[slot])}, t: {value: 0}, hit: {value: 0}, low: {value: 0}},
+      vertexShader: 'varying vec3 n;varying vec3 v;varying vec3 p;void main(){p=position;n=normalize(normalMatrix*normal);vec4 m=modelViewMatrix*vec4(position,1.);v=normalize(-m.xyz);gl_Position=projectionMatrix*m;}',
+      fragmentShader: 'uniform vec3 c;uniform float t,hit,low;varying vec3 n;varying vec3 v;varying vec3 p;void main(){float f=pow(1.-abs(dot(n,v)),2.2);float a=atan(p.z,p.x)+t*.8;float band=smoothstep(.93,1.,sin(p.y*9.+t*1.5))*.5+smoothstep(.96,1.,sin(a*6.))*.35;vec3 col=mix(c,vec3(1.),f*.7+hit);col=mix(col,vec3(1.,.25,.2),low*(.5+.5*sin(t*14.)));gl_FragColor=vec4(col,clamp(.16+f*.8+band*.5+hit*.5,0.,.95));}'}));
+    v.bubble.visible = false; v.bubble.renderOrder = 5; scene.add(v.bubble); v.bt = 0;
     v.key = ''; v.yaw = slot % 2 ? -YAW : YAW; v.roll = 0; v.last = null; v.flashT = 0;
     scene.add(v.g); return v;
   }
@@ -36,6 +42,9 @@ export class FighterView {
       const segs = POSE_OF[f.char][f.move], i = segmentAt(segs, f.t);
       return {key: f.move + ':' + i, seg: segs[i]};
     }
+    if (f.st === 'shield') return {key: 'shield', seg: {pose: 'guard', rate: 30}};
+    if (f.st === 'break') return {key: 'break', seg: {pose: 'hurt', rate: 30}};
+    if (f.st === 'stun') return {key: 'stun', seg: {pose: 'broken', rate: 8}};
     if (f.st === 'dodge') { const pose = {spot: 'dodgeS', rollF: 'dodgeF', rollB: 'dodgeB', air: 'dodge', airDir: 'dodge'}[f.dk] || 'dodge'; return {key: 'dodge:' + f.dk, seg: {pose, rate: 34}}; }
     const air = !f.ground;
     const pose = f.st === 'hitstun' || f.st === 'tumble' ? 'hurt' : f.st === 'jumpsquat' ? 'land' : f.st === 'land' ? 'land' : f.st === 'dash' ? 'run' : air ? (f.vy > 0 ? 'jump' : 'fall') : 'idle';
@@ -43,7 +52,9 @@ export class FighterView {
   }
   sync(f, dt) {
     const g = this.g;
-    g.visible = this.tag.visible = f.st !== 'dead'; if (!g.visible) { this.key = ''; this.last = null; return; }
+    g.visible = this.tag.visible = f.st !== 'dead'; if (!g.visible) { this.key = ''; this.last = null; this.bubble.visible = false; return; }
+    const b = this.bubble, on = f.st === 'shield'; b.visible = on;
+    if (on) { const r = this.h * (.3 + .32 * f.sh / GUARD.max), u = b.material.uniforms; this.bt += dt; b.scale.setScalar(r); b.position.set(f.x / 1000, f.y / 1000 + this.h * .5, 0); u.t.value = this.bt; u.hit.value = f.hitstun > 0 || f.hitlag > 0 ? .8 : 0; u.low.value = f.sh < GUARD.max * .25 ? 1 : 0; }
     const frozen = f.hitlag > 0, adt = frozen ? 0 : dt;
     const {key, seg} = this.choose(f);
     if (key !== this.key) {
@@ -72,8 +83,8 @@ export class FighterView {
     // 無敵中は点滅、被弾時は白く光る
     this.flashT = Math.max(0, this.flashT - dt);
     // 回避で攻撃が当たらない間は、青白く光る
-    const ghost = intangible(f), sh = this.k.shared; sh.flashC.value.set(f.inv > 0 || ghost ? '#bfe4ff' : '#ffffff');
-    sh.flash.value = this.flashT > 0 ? .7 : ghost ? .5 : f.inv > 0 ? (Math.floor(f.inv / 5) % 2 ? .45 : 0) : 0;
+    const ghost = intangible(f), dizzy = f.st === 'stun', sh = this.k.shared; sh.flashC.value.set(dizzy ? '#ffe27a' : f.inv > 0 || ghost ? '#bfe4ff' : '#ffffff');
+    sh.flash.value = this.flashT > 0 ? .7 : ghost ? .5 : dizzy ? (Math.floor(f.t / 8) % 2 ? .35 : .1) : f.inv > 0 ? (Math.floor(f.inv / 5) % 2 ? .45 : 0) : 0;
   }
-  hide() { this.g.visible = this.tag.visible = false; }
+  hide() { this.g.visible = this.tag.visible = this.bubble.visible = false; }
 }

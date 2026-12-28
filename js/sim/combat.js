@@ -2,7 +2,7 @@
 import {div, clamp, cosd, sind} from './fix.js';
 import {CHARS} from './chars.js';
 import {MOVES} from './moves.js';
-import {intangible} from './fighter.js';
+import {intangible, breakGuard, GUARD} from './fighter.js';
 
 const SPEED = 175;        // 吹っ飛ばしの強さ → 速度（kb × SPEED / 1000 単位/フレーム）
 const STUN_BASE = 8;      // ひるみの最低フレーム
@@ -38,6 +38,15 @@ export function resolveHits(state) {
   for (const {a, v, h, m, hx, hy} of found) {
     const mul = m.charge ? 1000 + div(CHARGE_BONUS * a.charge, m.charge.max) : 1000;
     const dmg = div(h.dmg * mul, 1000);
+    if (v.st === 'shield') {
+      // ガードで受けた: ％は増えず、耐久が減って少し押される。尽きたら割れる
+      const lag = 4 + div(dmg, 30);
+      v.sh -= dmg * GUARD.dmgMul; v.hitstun = 2 + div(dmg, 12); v.vx = (v.x >= a.x ? 1 : -1) * (40 + div(dmg * 6, 10));
+      a.hitlag = lag; v.hitlag = lag; a.hitIds.push(v.slot);
+      state.events.push({k: 'guard', slot: v.slot, x: hx, y: hy, v: dmg});
+      if (v.sh <= 0) { v.hitlag = 0; breakGuard(v, state.events); }
+      continue;
+    }
     v.dmg = v.dmg + dmg > MAX_DMG ? MAX_DMG : v.dmg + dmg;
     const kb = knockback(v.dmg, CHARS[v.char].weight, h, mul), sp = div(kb * SPEED, 1000);
     v.vx = div(sp * cosd(h.angle) * a.face, 1024);
