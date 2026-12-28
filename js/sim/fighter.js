@@ -11,6 +11,8 @@ const LAND_LAG = 3;                        // ふつうの着地の硬直
 const DROP_FRAMES = 12;                    // 床を降りたあと、床を無視するフレーム数
 const SMASH_WINDOW = 3;                    // 方向を入れてからこのフレーム以内の攻撃はスマッシュになる
 const DASH_ATTACK_FRICTION = 5;
+const KB_DECAY = 6;                        // 吹っ飛び中の横速度の減り方
+const TUMBLE_LAND_LAG = 20;                // 吹っ飛び状態で地面に落ちたときの硬直
 
 export function newFighter(slot, charId, spawn, stocks) {
   return {slot, char: charId, x: spawn.x, y: spawn.y, vx: 0, vy: 0, face: spawn.x > 0 ? -1 : 1, ground: true, plat: -1,
@@ -26,7 +28,8 @@ const approach = (v, target, step) => v < target ? (v + step > target ? target :
 function leaveGround(f) { f.ground = false; f.plat = -2; f.t = 0; }
 
 function land(f, plat, y, ev) {
-  const lag = f.st === 'attack' ? (MOVES[f.char][f.move].landLag || LAND_LAG) : LAND_LAG;
+  const lag = f.st === 'attack' ? (MOVES[f.char][f.move].landLag || LAND_LAG) : f.st === 'tumble' ? TUMBLE_LAND_LAG : LAND_LAG;
+  f.hitstun = 0;
   f.ground = true; f.plat = plat; f.y = y; f.vy = 0; f.jumps = 1; f.ff = false; f.dropT = 0;
   f.st = 'land'; f.t = 0; f.lag = lag; f.move = ''; f.hitIds = [];
   if (ev) ev.push({k: 'land', slot: f.slot, x: f.x, y: f.y, v: 0});
@@ -125,9 +128,15 @@ export function stepMovement(f, inp, prevInp, stage, ev) {
     } else if (f.st === 'attack') {
       f.vx = approach(f.vx, 0, f.move === 'dash' ? DASH_ATTACK_FRICTION : c.friction);
       attackControl(f, I, P, c);
+    } else if (f.st === 'hitstun' || f.st === 'tumble') {
+      f.vx = approach(f.vx, 0, c.friction);
+      if (--f.hitstun <= 0) { f.hitstun = 0; f.st = 'idle'; f.t = 0; }
     } else f.vx = approach(f.vx, 0, c.friction);
   } else {
-    if (f.st === 'air') {
+    if (f.st === 'hitstun' || f.st === 'tumble') {
+      f.vx = approach(f.vx, 0, KB_DECAY);
+      if (--f.hitstun <= 0) { f.hitstun = 0; f.st = 'air'; f.t = 0; }
+    } else if (f.st === 'air') {
       const id = pickMove(f, inp, prevInp);
       if (id) startAttack(f, id, I); else airControl(f, I, P, c, ev);
     } else if (f.st === 'attack') { airDrift(f, I, P, c); attackControl(f, I, P, c); }
@@ -140,6 +149,7 @@ export function stepMovement(f, inp, prevInp, stage, ev) {
     if (f.x < s.x0 || f.x > s.x1) {
       // 待機・歩き・ダッシュ中は端から落ちる。それ以外（着地硬直や攻撃）は端で止まる
       if (f.st === 'idle' || f.st === 'walk' || f.st === 'dash') { leaveGround(f); f.st = 'air'; f.jumps = 1; }
+      else if (f.st === 'hitstun' || f.st === 'tumble') { f.ground = false; f.plat = -2; }   // ひるんだまま端から落ちる
       else { f.x = clamp(f.x, s.x0, s.x1); f.vx = 0; }
     }
   } else {
