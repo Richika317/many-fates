@@ -1,0 +1,39 @@
+// 動作確認用: 動きを連続コマにして 1 枚に並べる。node tools/strip.mjs <出力.png> <キャラ> <場面,場面…>
+import {page, browser, errors, adv} from './shot.mjs';
+import fs from 'node:fs';
+const [, , outFile = '/tmp/shots/strip.png', char = 'astral', pick = ''] = process.argv;
+await page.setViewportSize({width: 640, height: 360});
+await page.evaluate(c => { window.__game.cfg.chars = [c, c === 'astral' ? 'elfin' : 'astral']; }, char);
+await page.click('button.go'); await page.waitForFunction(() => window.__game.state !== null, null, {timeout: 120000}); await adv(200);
+await page.evaluate(() => { document.querySelector('.hud').style.display = 'none'; const g = window.__game, orig = g.controls.poll.bind(g.controls); g.controls.poll = (n, h) => { const o = orig(n, h); o[1] = window.__p2 || 0; return o; }; });
+const reset = (x = -2000, foe = 9000) => page.evaluate(([x, foe]) => { const g = window.__game, s = g.state; window.__p2 = 0; Object.assign(s.fighters[0], {x, y: 0, vx: 0, vy: 0, face: 1, ground: true, plat: -1, st: 'idle', move: '', t: 0, dmg: 0, hitlag: 0, hitstun: 0, lag: 0, dk: '', stale: 0, sh: 5000, lastInp: 0, tapX: 99, tapY: 99, airDodged: false});
+  Object.assign(s.fighters[1], {x: foe > 8000 ? 6000 : foe, y: foe > 8000 ? 1900 : 0, plat: foe > 8000 ? 1 : -1, vx: 0, vy: 0, face: -1, ground: true, st: 'idle', move: '', t: 0, dmg: 0, hitlag: 0, hitstun: 0, sh: 5000, inv: 0}); g.state = s; }, [x, foe]);
+const keys = async (down, up = []) => { for (const k of up) await page.keyboard.up(k); for (const k of down) await page.keyboard.down(k); };
+const shots = [];
+async function film(name, cells, stepN, who = 0) {
+  const row = [];
+  for (let i = 0; i < cells; i++) {
+    await page.evaluate(w => { const f = window.__game.state.fighters[w]; window.__game.cam = {x: f.x / 1000, y: f.y / 1000 + .95, d: 6.6}; }, who);
+    await adv(stepN, true); row.push(await page.screenshot({clip: {x: 190, y: 40, width: 260, height: 280}}));
+  }
+  shots.push({name, row});
+}
+const S = {
+  idle: async () => { await reset(); await adv(20, true); await film('idle', 10, 6); },
+  walk: async () => { await reset(); await adv(10, true); await keys(['KeyD']); await film('walk', 12, 4); await keys([], ['KeyD']); },
+  dash: async () => { await reset(-5000); await adv(10, true); await keys(['KeyD']); await adv(2, true); await keys([], ['KeyD']); await adv(2, true); await keys(['KeyD']); await film('dash', 12, 3); await keys([], ['KeyD']); },
+  jump: async () => { await reset(); await adv(10, true); await keys(['Space']); await film('jump', 12, 5); await keys([], ['Space']); },
+  jab: async () => { await reset(); await adv(10, true); await keys(['KeyJ']); await adv(1, true); await keys([], ['KeyJ']); await film('jab1', 9, 2); },
+  ftilt: async () => { await reset(); await keys(['KeyD']); await adv(8, true); await keys(['KeyJ']); await adv(1, true); await keys([], ['KeyJ', 'KeyD']); await film('ftilt', 11, 3); },
+  fsmash: async () => { await reset(); await adv(10, true); await keys(['ArrowRight']); await adv(1, true); await keys([], ['ArrowRight']); await film('fsmash', 12, 4); },
+  roll: async () => { await reset(); await adv(10, true); await keys(['KeyL', 'KeyD']); await film('rollF', 11, 3); await keys([], ['KeyL', 'KeyD']); },
+  spot: async () => { await reset(); await adv(10, true); await keys(['KeyL', 'KeyS']); await film('spot', 9, 3); await keys([], ['KeyL', 'KeyS']); },
+  guard: async () => { await reset(); await adv(10, true); await keys(['KeyL']); await film('guard', 6, 4); await keys([], ['KeyL']); },
+  hurt: async () => { await reset(0, 1100); await adv(10, true); await page.evaluate(() => { window.__p2 = 16; }); await adv(1, true); await page.evaluate(() => { window.__p2 = 0; }); await film('hurt(弱)', 10, 2); },
+  launch: async () => { await reset(0, 1300); await page.evaluate(() => { const s = window.__game.state; s.fighters[0].dmg = 900; window.__game.state = s; window.__p2 = 1024; }); await adv(1, true); await page.evaluate(() => { window.__p2 = 0; }); await adv(14, true); await film('launch', 12, 4); },
+  nair: async () => { await reset(); await keys(['Space']); await adv(14, true); await keys(['KeyJ'], ['Space']); await adv(1, true); await keys([], ['KeyJ']); await film('nair', 11, 3); },
+  airdodge: async () => { await reset(); await keys(['Space']); await adv(16, true); await keys(['KeyL', 'KeyD'], ['Space']); await film('airdodge', 11, 3); await keys([], ['KeyL', 'KeyD']); },
+};
+for (const n of (pick ? pick.split(',') : Object.keys(S))) { await S[n](); await adv(30, false); }
+fs.writeFileSync(outFile + '.json', JSON.stringify(shots.map(s => ({name: s.name, row: s.row.map(b => b.toString('base64'))}))));
+console.log('errors:', errors.filter(e => !/404/.test(e)).slice(0, 5)); await browser.close();

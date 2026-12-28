@@ -59,8 +59,14 @@ export class FighterView {
     const {key, seg} = this.choose(f);
     if (key !== this.key) {
       this.key = key; this.rig.pose(seg.pose, seg.rate || 12);
-      if (seg.clipAt !== undefined) { const f0 = MOVES[f.char][f.move].hits[0].f0; this.speed = THREE.MathUtils.clamp(seg.clipAt / ((f0 + 1) / 60), .5, 3.2); } else this.speed = 1;
+      this.clip = null;
+      if (seg.clipAt !== undefined) {
+        // 振りのクリップは、当たる瞬間が技の発生に合うよう前半の速さを決め、後半は技の終わりまでかけて戻す（途中で固まらないように）
+        const m = MOVES[f.char][f.move], f0 = m.hits[0].f0 + 1, K = this.rig.set[seg.pose].K, end = K[K.length - 1][0];
+        this.clip = {f0, before: THREE.MathUtils.clamp(seg.clipAt / (f0 / 60), .4, 3.2), after: THREE.MathUtils.clamp((end - seg.clipAt) / (Math.max(4, m.total - f0) / 60), .3, 3.2)};
+      }
     }
+    this.speed = this.clip ? (f.t <= this.clip.f0 ? this.clip.before : this.clip.after) : 1;
     // ためている間は振りを止める
     const m = f.st === 'attack' ? MOVES[f.char][f.move] : null, charging = m && m.charge && f.t === m.charge.from && f.charge > 0 && f.charge < m.charge.max;
     this.rig.cs = charging ? 1e-4 : this.speed;
@@ -75,7 +81,8 @@ export class FighterView {
     const hc = this.h / 2, shake = frozen && f.st !== 'attack' ? Math.sin(f.hitlag * 2.4) * .06 : 0;
     g.position.set(f.x / 1000 + Math.sin(this.roll) * hc + shake, f.y / 1000 + hc - Math.cos(this.roll) * hc, 0);
     this.tag.position.set(f.x / 1000, f.y / 1000 + this.h + .5, .2);
-    const sp = Math.abs(f.vx) * .06, free = f.st === 'idle' || f.st === 'walk' || f.st === 'dash';
+    // 歩きは小さな歩幅、ダッシュは全力の走り。足の回転が進む速さと合うよう、歩きは控えめに渡す
+    const sp = f.st === 'dash' ? Math.abs(f.vx) * .06 : Math.min(3.2, Math.abs(f.vx) * .03), free = f.st === 'idle' || f.st === 'walk' || f.st === 'dash';
     const p = this.last || {x: f.x, y: f.y}, i = adt > 0 ? 1 / adt / 1000 : 0, c = THREE.MathUtils.clamp;
     this.rig.update(adt, {speed: free ? sp : 0, air: f.ground ? 0 : -f.vy * .06, free, ground: f.ground,
       vel: {f: c((f.x - p.x) * i * f.face, -12, 15), s: 0, u: c((f.y - p.y) * i, -14, 12)}, turn: 0});
