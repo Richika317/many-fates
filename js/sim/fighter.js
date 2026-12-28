@@ -214,7 +214,7 @@ export function stepMovement(f, inp, prevInp, stage, ev) {
       else { f.vx = approach(f.vx, 0, c.friction); if (f.t >= DODGE.spot.cancel) { const id = pickMove(f, inp, prevInp); if (id) { f.dk = ''; f.lag = 0; startAttack(f, id, I); } } }
       if (f.st === 'dodge' && f.t >= f.lag) { if (f.dk === 'rollF') f.face = -f.face; f.st = 'idle'; f.t = 0; f.dk = ''; f.lag = 0; }
     } else if (f.st === 'attack') {
-      f.vx = approach(f.vx, 0, f.move === 'dash' ? DASH_ATTACK_FRICTION : c.friction);
+      f.vx = approach(f.vx, 0, f.move === 'dash' ? DASH_ATTACK_FRICTION : c.friction * 3);   // 地上の攻撃中は踏ん張って早めに止まる（滑って相手を通り過ぎないように）
       attackControl(f, I, P, c);
     } else if (f.st === 'hitstun' || f.st === 'tumble') {
       f.vx = approach(f.vx, 0, c.friction);

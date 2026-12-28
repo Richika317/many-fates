@@ -24,10 +24,16 @@ test('％が高い相手ほど大きく吹っ飛ぶ', () => {
   assert.ok(lo >= h.kb); assert.ok(hi > lo * 2, `lo=${lo} hi=${hi}`); assert.ok(Number.isInteger(hi));
 });
 test('軽いキャラほど大きく吹っ飛ぶ', () => { const h = MOVES.astral.fsmash.hits[0]; assert.ok(knockback(1000, CHARS.elfin.weight, h, 1000) > knockback(1000, CHARS.astral.weight, h, 1000)); });
-test('吹っ飛びの式は設計どおりの値になる', () => {
-  // kb = 基本 + (％ × ダメージ / 100) × 伸び × 200 / ((重さ + 100) × 100)
-  assert.equal(knockback(1170, 100, {dmg: 170, kb: 480, kbg: 108}, 1000), 480 + Math.trunc(Math.trunc(1170 * 170 / 100) * 108 * 200 / 20000));
-  assert.equal(knockback(1170, 100, {dmg: 170, kb: 480, kbg: 108}, 1000), 2628);
+test('吹っ飛びは「ダメージ・伸び(kbg)・基本値(kb)・相手の重さ・相手の％」から決まる', () => {
+  // KB = ((0.1 + ダメージ × 0.05) × 相手の％ ÷ W × 1.4 + 18) × kbg ÷ 100 + kb、 W = (100 + 重さ) ÷ 200
+  const f = (pct, w, d, kbg, bkb) => ((0.1 + d * 0.05) * pct / ((100 + w) / 200) * 1.4 + 18) * kbg / 100 + bkb;
+  for (const [pct, w, d, kbg, bkb] of [[117, 100, 17, 108, 48], [17, 100, 17, 108, 48], [60, 86, 9.5, 85, 42], [200, 100, 3, 20, 25], [0, 120, 12, 95, 43]]) {
+    const got = knockback(pct * 10, w, {dmg: d * 10, kb: bkb, kbg}, 1000); assert.ok(Math.abs(got - f(pct, w, d, kbg, bkb)) <= 1, `${pct}% w${w}: ${got} vs ${f(pct, w, d, kbg, bkb)}`);
+  }
+});
+test('しゃがんでいる相手は吹っ飛びにくい（0.85 倍）', () => {
+  const run2 = crouch => { let s = duel(1300); s.fighters[1].dmg = 600; if (crouch) s = play(s, 4, 0, 8); s = play(s, 8, RIGHT); s = play(s, 1, RIGHT | ATTACK, crouch ? 8 : 0); for (let i = 0; i < 40 && s.fighters[1].dmg === 600; i++) s = play(s, 1, 0, crouch ? 8 : 0); assert.ok(s.fighters[1].dmg > 600, '当たること'); return Math.hypot(s.fighters[1].vx, s.fighters[1].vy); };
+  const a = run2(false), b = run2(true); assert.ok(b < a * 0.9 && b > a * 0.8, `${b} / ${a}`);
 });
 test('前へ飛ばす技は攻撃側の向きの方向へ飛ばす', () => {
   let s = duel(1500); s.fighters[1].dmg = 800; s = play(s, 1, RIGHT | ATTACK); while (s.fighters[1].dmg === 800) s = play(s, 1);
