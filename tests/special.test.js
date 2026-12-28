@@ -53,9 +53,9 @@ test('グラビティ・スラッシュ: ゆっくり進む重力波を放ち、
   assert.equal(s.projs[0].kind, 'grav'); assert.ok(PROJ.grav.vx < PROJ.fire.vx, '火の玉より遅い');
   let pulled = false; for (let i = 0; i < 60; i++) { s = play(s, 1); if (s.fighters[1].vx < 0) pulled = true; } assert.equal(s.fighters[1].dmg, PROJ.grav.dmg); assert.ok(pulled, '自分の方（左）へ引かれる'); assert.ok(s.fighters[1].x < 3000);
 });
-test('チェイン・アンカー: 投げた剣が相手に当たると、手元へ引き寄せる', () => {
+test('チェイン・アンカー: 投げた剣が相手に当たると、斬り払って吹き飛ばす', () => {
   let s = mk('astral', 'elfin', 2600); s = play(s, 1, SPECIAL | RIGHT); s = play(s, 40); assert.equal(MOVES.astral.sspecial.shoot.f, 15); assert.equal(MOVES.astral.sspecial.total, 47);
-  assert.ok(s.fighters[1].dmg > 0); assert.ok(s.fighters[1].x < 2600, '引き寄せられる x=' + s.fighters[1].x);
+  assert.equal(s.fighters[1].dmg, PROJ.anchor.dmg); assert.ok(s.fighters[1].x > 2600);
 });
 test('チェイン・アンカー: 空中で投げた剣が台の縁に刺さると、鎖を巻き取ってそこへ飛ぶ（復帰）', () => {
   let s = mk('astral', 'elfin', -5000); Object.assign(s.fighters[0], {x: 9300, y: -1500, ground: false, plat: -2, st: 'air', face: -1, jumps: 0, vy: 0});
@@ -64,7 +64,7 @@ test('チェイン・アンカー: 空中で投げた剣が台の縁に刺さる
   let t = mk('astral', 'elfin', -5000); Object.assign(t.fighters[0], {x: 9300, y: -1500, ground: false, plat: -2, st: 'air', face: -1, jumps: 0, vy: 0}); t = play(t, 160, LEFT); assert.equal(t.fighters[0].stocks, 2, '使わなければ届かず落ちる');
 });
 test('ライジング・ボルテックス: 斜め上へ回りながら上がり、何度も当たって最後に吹き飛ばす。上がり始めはひるまない', () => {
-  const m = MOVES.astral.uspecial; assert.equal(m.move.f0, 12); assert.ok(m.hits.length >= 4); assert.deepEqual([m.armor.f0, m.armor.f1], [12, 19]);
+  const m = MOVES.astral.uspecial; assert.equal(m.move.f0, 12); assert.equal(m.hits.length, 4); assert.deepEqual([m.armor.f0, m.armor.f1], [12, 19]);
   let s = mk('astral', 'elfin', 700); s.fighters[1].dmg = 500; s = play(s, 1, SPECIAL | UP); let n = 0; for (let i = 0; i < 50; i++) { s = play(s, 1); n += s.events.filter(e => e.k === 'hit' && e.slot === 1).length; }
   assert.ok(n >= 3, '多段ヒット ' + n); assert.ok(s.fighters[0].x > 300 && s.fighters[0].y > 1500 || s.fighters[0].noUp, '斜め上へ進む');
   // ひるみ耐性: 上昇開始直後に攻撃を受けても技が止まらない
@@ -77,5 +77,5 @@ test('アース・ガード: 構えている間は吹き飛ばされず、受け
   let s = mk('astral', 'astral', 1000); s.fighters[1].face = -1; s = play(s, 5, SPECIAL | DOWN, 0); s = play(s, 1, 0, ATTACK); s = play(s, 10);
   const a = s.fighters[0]; assert.ok(a.dmg > 0); assert.equal(a.move, 'dspecial'); assert.equal(a.x, 0, '動かされない'); assert.ok(a.boost > 0);
   s = play(s, 80); Object.assign(s.fighters[1], {x: 1100, st: 'idle', hitstun: 0, hitlag: 0, vx: 0, vy: 0, y: 0, ground: true, plat: -1}); const before = s.fighters[1].dmg, boost = s.fighters[0].boost;
-  s = play(s, 1, ATTACK); s = play(s, 20); assert.ok(s.fighters[1].dmg - before > MOVES.astral.jab1.hits[0].dmg, '強化されている'); assert.equal(s.fighters[0].boost, 0, '1 回で消える'); assert.ok(boost <= 300);
+  s = play(s, 1, ATTACK); s = play(s, 20); assert.equal(s.fighters[1].dmg - before, MOVES.astral.jab1.hits[0].dmg + boost, '受けたぶんの 1.3 倍が上乗せされる'); assert.equal(boost, Math.trunc(MOVES.astral.jab1.hits[0].dmg * 1.3)); assert.equal(s.fighters[0].boost, 0, '1 回で消える');
 });

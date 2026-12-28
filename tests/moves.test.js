@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {LEFT, RIGHT, UP, DOWN, ATTACK, JUMP, RUN, C_RIGHT, C_LEFT, C_UP, C_DOWN, CTILT} from '../js/sim/input.js';
-import {MOVES} from '../js/sim/moves.js';
+import {MOVES, PROJ} from '../js/sim/moves.js';
 import {CHARS} from '../js/sim/chars.js';
 import {spawn, run} from './helpers.js';
 const IDS = ['jab1', 'jab2', 'jab3', 'dash', 'ftilt', 'utilt', 'dtilt', 'fsmash', 'usmash', 'dsmash', 'nair', 'fair', 'bair', 'uair', 'dair'];
@@ -100,3 +100,14 @@ test('強攻撃の設定でも、空中では倒した方向の空中攻撃が�
   f = airborne(); run(f, 1, C_UP | CTILT); assert.equal(f.move, 'uair');
 });
 test('強攻撃の設定は、ボタンでのスマッシュには影響しない', () => { const f = spawn(); run(f, 1, LEFT | ATTACK | CTILT); assert.equal(f.move, 'fsmash'); });
+test('アストラルの技の数値は設計の表どおり（発生・ダメージ・基本値・伸び・角度）', () => {
+  const m = MOVES.astral, row = (id, i = 0) => { const h = m[id].hits[i]; return [h.f0, h.dmg, h.kb, h.kbg, h.angle]; };
+  assert.deepEqual(row('jab3'), [5, 60, 45, 90, 42]); assert.deepEqual(row('ftilt'), [12, 135, 35, 102, 36]); assert.deepEqual(row('utilt'), [11, 125, 40, 104, 88]);
+  assert.deepEqual(row('dtilt'), [7, 80, 38, 65, 68]); assert.deepEqual(row('dash'), [15, 140, 42, 98, 45]); assert.deepEqual(row('fsmash'), [21, 220, 30, 115, 38]);
+  assert.deepEqual(row('usmash'), [18, 175, 34, 108, 85]); assert.deepEqual(row('dsmash', 0), [13, 140, 36, 103, 32]); assert.deepEqual(row('dsmash', 1), [24, 160, 36, 103, 148]);
+  assert.deepEqual(row('nair', 0), [10, 80, 32, 72, 65]); assert.equal(m.nair.hits[1].dmg, 65); assert.deepEqual(row('fair'), [14, 130, 35, 96, 40]); assert.deepEqual(row('bair'), [10, 140, 36, 105, 145]);
+  assert.deepEqual(row('uair'), [13, 120, 34, 104, 86]); assert.deepEqual(row('dair', 0), [16, 150, 25, 100, 270]); assert.deepEqual(row('dair', 1), [16, 120, 25, 100, 45]);
+  assert.deepEqual([m.ftilt.total, m.utilt.total, m.dtilt.total, m.dash.total, m.fsmash.total, m.usmash.total, m.dsmash.total], [38, 36, 25, 49, 69, 60, 62]);
+  assert.deepEqual([PROJ.grav.dmg, PROJ.grav.kb, PROJ.grav.kbg, PROJ.grav.angle], [75, 28, 50, 150]); assert.deepEqual([PROJ.anchor.dmg, PROJ.anchor.kb, PROJ.anchor.kbg, PROJ.anchor.angle], [100, 40, 88, 45]);
+  const u = m.uspecial.hits; assert.deepEqual(u.map(h => h.dmg), [30, 30, 30, 70]); assert.deepEqual([u[3].kb, u[3].kbg, u[3].angle], [44, 106, 50]);
+});

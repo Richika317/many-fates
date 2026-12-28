@@ -41,7 +41,7 @@ export function land(state, a, v, h, mul, dir, hx, hy, proj = false) {
   // ひるまない時間中: ダメージだけ受けて、技は続く。構え（guard）なら受けたぶんを次の斬撃の強化にためる
   const am = v.st === 'attack' ? MOVES[v.char][v.move] : null;
   if (am && am.armor && v.t >= am.armor.f0 && v.t <= am.armor.f1) {
-    if (am.guard) v.boost = v.boost + dmg > 300 ? 300 : v.boost + dmg;
+    if (am.guard) { const add = div(dmg * 13, 10); v.boost = v.boost + add > 400 ? 400 : v.boost + add; }
     if (!proj) a.hitlag = lag; v.hitlag = lag; state.events.push({k: 'hit', slot: v.slot, x: hx, y: hy, v: dmg}); return;
   }
   if (h.drag) { v.vx = a.vx; v.vy = a.vy; v.ground = false; v.plat = -2; v.hitstun = 7; v.st = 'hitstun'; v.t = 0; v.move = ''; v.hitIds = []; v.dk = ''; v.lag = 0; if (!proj) a.hitlag = 2; v.hitlag = 2; state.events.push({k: 'hit', slot: v.slot, x: hx, y: hy, v: dmg}); return; }
@@ -86,8 +86,9 @@ export function resolveHits(state) {
   }
   for (const {a, v, h, m, hx, hy, key} of found) {
     // 同じ技を続けて当てるほど弱くなる。1 回の振りにつき記録は 1 つ
-    if (a.rep === undefined || a.repT !== a.move + ':' + state.frame) { const n = a.q.filter(x => x === a.move).length; a.rep = 1000 - REPEAT_STEP * n < REPEAT_MIN ? REPEAT_MIN : 1000 - REPEAT_STEP * n; a.repT = a.move + ':' + state.frame; a.rep = div(a.rep * (1000 + a.boost * 3), 1000); a.boost = 0; if (a.hitIds.length === 0) { a.q.push(a.move); if (a.q.length > REPEAT_MEMORY) a.q.shift(); } }
-    const mul = div((m.charge ? 1000 + div(CHARGE_BONUS * a.charge, m.charge.max) : 1000) * a.rep, 1000);
+    if (a.rep === undefined || a.repT !== a.move + ':' + state.frame) { const n = a.q.filter(x => x === a.move).length; a.rep = 1000 - REPEAT_STEP * n < REPEAT_MIN ? REPEAT_MIN : 1000 - REPEAT_STEP * n; a.repT = a.move + ':' + state.frame; a.bonus = a.boost; a.boost = 0; if (a.hitIds.length === 0) { a.q.push(a.move); if (a.q.length > REPEAT_MEMORY) a.q.shift(); } }
+    // アース・ガードでためたぶん（受けたダメージの 1.3 倍）を、この 1 回の斬撃に上乗せする
+    const mul = div(div((m.charge ? 1000 + div(CHARGE_BONUS * a.charge, m.charge.max) : 1000) * a.rep, 1000) * (h.dmg + (a.bonus || 0)), h.dmg);
     a.hitIds.push(key);
     // 反撃の構え中に攻撃された: 構えた側は無傷で、攻撃した側が受ける
     const cm = v.st === 'attack' ? MOVES[v.char][v.move].counter : null;
@@ -99,5 +100,5 @@ export function resolveHits(state) {
     }
     land(state, a, v, h, mul, a.face, hx, hy);
   }
-  for (const f of fs) { delete f.rep; delete f.repT; }
+  for (const f of fs) { delete f.rep; delete f.repT; delete f.bonus; }
 }
