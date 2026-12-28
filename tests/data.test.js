@@ -1,0 +1,24 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {STAGES} from '../js/sim/stage.js';
+import {CHARS} from '../js/sim/chars.js';
+const KEYS = ['walk', 'dash', 'airSpeed', 'airAccel', 'jumpSquat', 'jumpV', 'shortV', 'airJumpV', 'gravity', 'fallMax', 'fastFall', 'weight', 'height', 'width', 'friction'];
+test('2 キャラが基本性能を整数ですべて持つ', () => {
+  for (const id of ['astral', 'elfin']) for (const k of KEYS) assert.ok(Number.isInteger(CHARS[id][k]) && CHARS[id][k] > 0, `${id}.${k}`);
+});
+test('キャラの性能は設計の値どおり', () => {
+  assert.equal(CHARS.astral.walk, 110); assert.equal(CHARS.astral.weight, 100); assert.equal(CHARS.astral.jumpV, 330); assert.equal(CHARS.astral.fastFall, 350);
+  assert.equal(CHARS.elfin.walk, 100); assert.equal(CHARS.elfin.weight, 86); assert.equal(CHARS.elfin.gravity, 12); assert.equal(CHARS.elfin.airJumpV, 330);
+});
+test('天空の祭壇は地面と床3枚を持ち、すべて撃墜ラインの内側にある', () => {
+  const s = STAGES.altar, b = s.blast;
+  assert.equal(s.name, '天空の祭壇'); assert.equal(s.platforms.length, 3); assert.equal(s.ground.y, 0);
+  for (const p of [s.ground, ...s.platforms]) { assert.ok(p.x0 < p.x1); assert.ok(p.x0 > b.x0 && p.x1 < b.x1 && p.y > b.y0 && p.y < b.y1); }
+  for (const p of s.platforms) assert.ok(p.y > 0 && p.x0 >= s.ground.x0 && p.x1 <= s.ground.x1);
+});
+test('初期位置は 4 つあり、地面の上にある', () => {
+  const s = STAGES.altar;
+  assert.equal(s.spawns.length, 4);
+  for (const p of s.spawns) { assert.equal(p.y, s.ground.y); assert.ok(p.x > s.ground.x0 && p.x < s.ground.x1); }
+  assert.ok(s.respawn.y > 5000 && s.respawn.y < s.blast.y1);
+});
