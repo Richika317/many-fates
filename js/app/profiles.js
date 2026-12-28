@@ -5,7 +5,7 @@ const STORE_KEY = 'manyfates.profiles.v1', MAX_NAME = 12, MAX_PROFILES = 20;
 // キーボードで割り当てられる操作
 export const ACTIONS = [
   {id: 'left', label: '左へ移動'}, {id: 'right', label: '右へ移動'}, {id: 'up', label: '上'}, {id: 'down', label: '下・床を降りる'},
-  {id: 'attack', label: '攻撃'}, {id: 'special', label: '必殺技'}, {id: 'jump', label: 'ジャンプ'}, {id: 'shield', label: 'シールド'}, {id: 'grab', label: '掴み'},
+  {id: 'attack', label: '攻撃'}, {id: 'special', label: '必殺技'}, {id: 'jump', label: 'ジャンプ'}, {id: 'shield', label: 'ガード'}, {id: 'grab', label: 'つかみ'},
   {id: 'cLeft', label: 'スマッシュ左'}, {id: 'cRight', label: 'スマッシュ右'}, {id: 'cUp', label: 'スマッシュ上'}, {id: 'cDown', label: 'スマッシュ下'},
 ];
 // コントローラーのボタンに割り当てられる操作（移動は左スティックと十字、スマッシュは右スティックで固定）

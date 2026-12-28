@@ -2,22 +2,23 @@
 import {ACTIONS, PAD_ACTIONS, DEFAULT_NAME, defaultProfile, bindKey, bindPad, keyLabel, padLabel, actionLabel} from './profiles.js';
 
 // コントローラーの絵（このゲーム用に描いた一般的な形）。番号はブラウザの標準配置
-const BTN = {0: [470, 196], 1: [506, 160], 2: [434, 160], 3: [470, 124], 12: [226, 176], 13: [226, 232], 14: [198, 204], 15: [254, 204]};
-const SHORT = {attack: '攻撃', special: '必殺', jump: '跳', shield: '盾', grab: '掴'};
+const BTN = {0: [348, 162], 1: [381, 129], 2: [315, 129], 3: [348, 96], 12: [168, 173], 13: [168, 219], 14: [145, 196], 15: [191, 196]};
+const SHORT = {attack: '攻撃', special: '必殺技', jump: 'ジャンプ', shield: 'ガード', grab: 'つかみ'};
+// 形: 幅を詰めた本体に長めのグリップ。左スティックが上、十字が下、右スティックが下、ボタンが上の配置
 function padSvg() {
-  const face = i => `<g class="gb" data-b="${i}"><circle cx="${BTN[i][0]}" cy="${BTN[i][1]}" r="19"/><text x="${BTN[i][0]}" y="${BTN[i][1] + 5}"></text></g>`;
-  const dp = i => `<g class="gb dp" data-b="${i}"><rect x="${BTN[i][0] - 13}" y="${BTN[i][1] - 13}" width="26" height="26" rx="5"/></g>`;
-  return `<svg viewBox="0 0 640 330" class="pad" aria-label="コントローラー">
-    <g class="gb sh" data-b="6"><rect x="96" y="6" width="120" height="26" rx="10"/><text x="156" y="25"></text></g>
-    <g class="gb sh" data-b="7"><rect x="424" y="6" width="120" height="26" rx="10"/><text x="484" y="25"></text></g>
-    <g class="gb sh" data-b="4"><rect x="84" y="38" width="150" height="24" rx="11"/><text x="159" y="56"></text></g>
-    <g class="gb sh" data-b="5"><rect x="406" y="38" width="150" height="24" rx="11"/><text x="481" y="56"></text></g>
-    <path class="body" d="M150 62h340c62 0 98 44 112 118 12 62 14 110-22 132-34 20-70-18-104-70-12-18-26-26-46-26H210c-20 0-34 8-46 26-34 52-70 90-104 70-36-22-34-70-22-132C52 106 88 62 150 62z"/>
-    <g class="stick" data-s="0"><circle cx="150" cy="140" r="34"/><circle class="knob" cx="150" cy="140" r="22"/><text x="150" y="196">移動</text></g>
-    <g class="stick" data-s="1"><circle cx="396" cy="224" r="34"/><circle class="knob" cx="396" cy="224" r="22"/><text x="396" y="280">スマッシュ</text></g>
-    ${[12, 13, 14, 15].map(dp).join('')}<text class="cap" x="226" y="268">移動</text>
+  const face = i => `<g class="gb" data-b="${i}"><circle cx="${BTN[i][0]}" cy="${BTN[i][1]}" r="19"/><text x="${BTN[i][0]}" y="${BTN[i][1] + 3.5}"></text></g>`;
+  const dp = i => `<g class="gb dp" data-b="${i}"><rect x="${BTN[i][0] - 11}" y="${BTN[i][1] - 11}" width="22" height="22" rx="4"/></g>`;
+  return `<svg viewBox="0 0 460 344" class="pad" aria-label="コントローラー">
+    <g class="gb sh" data-b="6"><rect x="74" y="4" width="88" height="24" rx="9"/><text x="118" y="21"></text></g>
+    <g class="gb sh" data-b="7"><rect x="298" y="4" width="88" height="24" rx="9"/><text x="342" y="21"></text></g>
+    <g class="gb sh" data-b="4"><rect x="60" y="32" width="118" height="22" rx="10"/><text x="119" y="48"></text></g>
+    <g class="gb sh" data-b="5"><rect x="282" y="32" width="118" height="22" rx="10"/><text x="341" y="48"></text></g>
+    <path class="body" d="M110 58H350C400 58 425 90 436 150C448 215 446 292 410 320C380 340 352 302 332 260C322 238 306 228 286 228H174C154 228 138 238 128 260C108 302 80 340 50 320C14 292 12 215 24 150C35 90 60 58 110 58Z"/>
+    <g class="stick" data-s="0"><circle cx="112" cy="128" r="30"/><circle class="knob" cx="112" cy="128" r="20"/><text x="112" y="85">移動</text></g>
+    <g class="stick" data-s="1"><circle cx="286" cy="192" r="30"/><circle class="knob" cx="286" cy="192" r="20"/><text x="286" y="242">スマッシュ</text></g>
+    ${[12, 13, 14, 15].map(dp).join('')}
     ${[0, 1, 2, 3].map(face).join('')}
-    <g class="gb sm" data-b="8"><rect x="276" y="128" width="30" height="14" rx="7"/></g><g class="gb sm" data-b="9"><rect x="334" y="128" width="30" height="14" rx="7"/></g>
+    <g class="gb sm" data-b="8"><rect x="196" y="120" width="24" height="12" rx="6"/></g><g class="gb sm" data-b="9"><rect x="240" y="120" width="24" height="12" rx="6"/></g>
   </svg>`;
 }
 
