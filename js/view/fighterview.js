@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import {makeGirl} from '../../ra/girl.js';
 import {Rig} from '../../ra/rig.js';
+import {Trail} from '../../ra/fx.js';
 import {SETS} from '../../ra/motion.js';
 import {CHARS} from '../sim/chars.js';
 import {MOVES} from '../sim/moves.js';
@@ -31,6 +32,7 @@ export class FighterView {
       uniforms: {c: {value: new THREE.Color(SLOT_COLOR[slot])}, t: {value: 0}, hit: {value: 0}, low: {value: 0}},
       vertexShader: 'varying vec3 n;varying vec3 v;varying vec3 p;void main(){p=position;n=normalize(normalMatrix*normal);vec4 m=modelViewMatrix*vec4(position,1.);v=normalize(-m.xyz);gl_Position=projectionMatrix*m;}',
       fragmentShader: 'uniform vec3 c;uniform float t,hit,low;varying vec3 n;varying vec3 v;varying vec3 p;void main(){float f=pow(1.-abs(dot(n,v)),2.2);float a=atan(p.z,p.x)+t*.8;float band=smoothstep(.93,1.,sin(p.y*9.+t*1.5))*.5+smoothstep(.96,1.,sin(a*6.))*.35;vec3 col=mix(c,vec3(1.),f*.7+hit);col=mix(col,vec3(1.,.25,.2),low*(.5+.5*sin(t*14.)));gl_FragColor=vec4(col,clamp(.16+f*.8+band*.5+hit*.5,0.,.95));}'}));
+    v.trail = new Trail(scene, charId === 'elfin' ? '#d9ffb0' : '#ffd98a');   // 武器の光の跡（10の試練と同じもの）
     v.bubble.visible = false; v.bubble.renderOrder = 5; scene.add(v.bubble); v.bt = 0;
     v.key = ''; v.yaw = slot % 2 ? -YAW : YAW; v.roll = 0; v.last = null; v.flashT = 0;
     scene.add(v.g); return v;
@@ -84,8 +86,13 @@ export class FighterView {
     // 歩きは小さな歩幅、ダッシュは全力の走り。足の回転が進む速さと合うよう、歩きは控えめに渡す
     const sp = f.st === 'dash' ? Math.abs(f.vx) * .06 : Math.min(3.2, Math.abs(f.vx) * .03), free = f.st === 'idle' || f.st === 'walk' || f.st === 'dash';
     const p = this.last || {x: f.x, y: f.y}, i = adt > 0 ? 1 / adt / 1000 : 0, c = THREE.MathUtils.clamp;
-    this.rig.update(adt, {speed: free ? sp : 0, air: f.ground ? 0 : -f.vy * .06, free, ground: f.ground,
-      vel: {f: c((f.x - p.x) * i * f.face, -12, 15), s: 0, u: c((f.y - p.y) * i, -14, 12)}, turn: 0});
+    const opt = {speed: free ? sp : 0, air: f.ground ? 0 : -f.vy * .06, free, ground: f.ground,
+      vel: {f: c((f.x - p.x) * i * f.face, -12, 15), s: 0, u: c((f.y - p.y) * i, -14, 12)}, turn: 0};
+    // 振っている間は武器の先に光の跡を引く。速い振りでも跡がなめらかになるよう、1 フレームを細かく刻む
+    const mv = f.st === 'attack' ? MOVES[f.char][f.move] : null, swing = !!mv && mv.hits.some(h => f.t >= h.f0 - 6 && f.t <= h.f1 + 2);
+    const w = this.k.nodes.weaponR, tip = () => [w.localToWorld(new THREE.Vector3(0, 0, .25)), w.localToWorld(new THREE.Vector3(0, -.03, 1.12))];
+    if (swing && adt > 0) { const n = 4; for (let q = 1; q <= n; q++) { this.rig.update(adt / n, opt); g.updateMatrixWorld(true); if (q < n) this.trail.push(1, ...tip(), adt / n); } this.trail.update(1, ...tip(), adt / n); }
+    else { this.rig.update(adt, opt); g.updateMatrixWorld(true); this.trail.update(0, ...tip(), dt); }
     this.last = {x: f.x, y: f.y};
     // 無敵中は点滅、被弾時は白く光る
     this.flashT = Math.max(0, this.flashT - dt);

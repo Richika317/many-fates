@@ -75,6 +75,7 @@ test('回避で攻撃をすり抜け、当たらない時間が切れた後は�
 test('攻撃を受けると、空中回避がもう一度使えるようになる', () => {
   let s = createMatch({stage: 'altar', stocks: 3, players: [{char: 'astral'}, {char: 'elfin'}]}); s.fighters[0].x = 0; s.fighters[0].face = 1;
   Object.assign(s.fighters[1], {x: 1100, y: 600, ground: false, plat: -2, st: 'air', airDodged: true, vy: 0});
-  s = step(s, [ATTACK, 0]); for (let i = 0; i < 8; i++) s = step(s, [0, 0]);
+  Object.assign(s.fighters[1], {y: 0, ground: true, plat: -1, st: 'idle'});   // 当たるまで位置が変わらないよう地上に置く
+  s = step(s, [ATTACK, 0]); for (let i = 0; i < MOVES.astral.jab1.hits[0].f1 + 2; i++) s = step(s, [0, 0]);
   assert.ok(s.fighters[1].dmg > 0); assert.equal(s.fighters[1].airDodged, false);
 });
