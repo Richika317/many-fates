@@ -22,3 +22,11 @@ test('初期位置は 4 つあり、地面の上にある', () => {
   for (const p of s.spawns) { assert.equal(p.y, s.ground.y); assert.ok(p.x > s.ground.x0 && p.x < s.ground.x1); }
   assert.ok(s.respawn.y > 5000 && s.respawn.y < s.blast.y1);
 });
+test('ステージはキャラの身長の 8 倍ほどの幅で、床は大ジャンプで届く高さにある', () => {
+  const s = STAGES.altar, w = s.ground.x1 - s.ground.x0;
+  assert.ok(w >= 12000 && w <= 14000, 'w=' + w);
+  const apex = c => Math.trunc(c.jumpV * c.jumpV / (2 * c.gravity));
+  assert.ok(s.platforms[0].y < apex(CHARS.astral) - 800 && s.platforms[1].y === s.platforms[0].y);
+  assert.ok(s.platforms[2].y > apex(CHARS.astral) && s.platforms[2].y < apex(CHARS.elfin), '上の床はアストラルの大ジャンプでは届かず、エルフィンなら届く');
+  assert.ok(s.blast.x1 - s.ground.x1 >= 8000 && s.blast.x1 - s.ground.x1 <= 10000);
+});

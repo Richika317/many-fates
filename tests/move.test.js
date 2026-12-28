@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import {LEFT, RIGHT, DOWN, JUMP, RUN} from '../js/sim/input.js';
 import {CHARS} from '../js/sim/chars.js';
 import {spawn, run, rng, altar} from './helpers.js';
-const A = CHARS.astral;
+const A = CHARS.astral, P0 = altar.platforms[0], PX = (P0.x0 + P0.x1) / 2;
 test('生成直後は地面に立って待機している', () => {
-  const f = spawn('astral', -4500, 0);
-  assert.equal(f.st, 'idle'); assert.equal(f.ground, true); assert.equal(f.plat, -1); assert.equal(f.x, -4500); assert.equal(f.y, 0);
+  const f = spawn('astral', -3000, 0);
+  assert.equal(f.st, 'idle'); assert.equal(f.ground, true); assert.equal(f.plat, -1); assert.equal(f.x, -3000); assert.equal(f.y, 0);
   assert.equal(f.dmg, 0); assert.equal(f.stocks, 3); assert.equal(f.face, 1); assert.equal(f.char, 'astral');
 });
 test('右を押し続けると歩き、速度は walk を超えない', () => {
@@ -15,7 +15,7 @@ test('右を押し続けると歩き、速度は walk を超えない', () => {
   assert.ok(f.x > 3000, 'x=' + f.x); assert.equal(max, A.walk); assert.equal(f.st, 'walk'); assert.equal(f.face, 1);
 });
 test('左を押すと左を向いて左へ進む', () => { const f = run(spawn(), 30, LEFT); assert.ok(f.x < 0); assert.equal(f.face, -1); });
-test('方向と RUN でダッシュし、dash の速度に達する', () => { const f = run(spawn('astral', -5000), 30, RIGHT | RUN); assert.equal(f.vx, A.dash); assert.equal(f.st, 'dash'); });
+test('方向と RUN でダッシュし、dash の速度に達する', () => { const f = run(spawn('astral', -4000), 30, RIGHT | RUN); assert.equal(f.vx, A.dash); assert.equal(f.st, 'dash'); });
 test('入力をやめると止まって待機に戻る', () => { const f = run(run(spawn(), 30, RIGHT), 30, 0); assert.equal(f.vx, 0); assert.equal(f.st, 'idle'); });
 test('ジャンプは jumpSquat フレーム後に離陸し、同じ地面に着地して待機に戻る', () => {
   const f = spawn();
@@ -43,14 +43,14 @@ test('落下中に下を弾くと急降下する', () => {
 });
 test('上昇中に下を押しても急降下しない', () => { const f = spawn(); run(f, A.jumpSquat + 1, JUMP); run(f, 2, DOWN); assert.ok(f.vy > 0); });
 test('すり抜け床は下から通り抜けて上に着地でき、下を弾くと降りられる', () => {
-  const f = spawn('astral', -4500, 0); run(f, A.jumpSquat + 1, JUMP);
-  let passed = false; for (let i = 0; i < 200; i++) { run(f, 1, JUMP); if (!f.ground && f.y > 2600) passed = true; }
-  assert.ok(passed, '床より上まで上がる'); assert.equal(f.y, 2600); assert.equal(f.plat, 0); assert.equal(f.ground, true); assert.equal(f.st, 'idle');
+  const f = spawn('astral', PX, 0); run(f, A.jumpSquat + 1, JUMP);
+  let passed = false; for (let i = 0; i < 200; i++) { run(f, 1, JUMP); if (!f.ground && f.y > P0.y) passed = true; }
+  assert.ok(passed, '床より上まで上がる'); assert.equal(f.y, P0.y); assert.equal(f.plat, 0); assert.equal(f.ground, true); assert.equal(f.st, 'idle');
   run(f, 1, DOWN); assert.equal(f.ground, false, '床から降りる');
   run(f, 200, 0); assert.equal(f.y, 0); assert.equal(f.plat, -1);
 });
 test('下を押したまま落ちると床をすり抜ける', () => {
-  const f = spawn('astral', -4500, 0); run(f, A.jumpSquat + 1, JUMP); while (f.vy > 0) run(f, 1, JUMP);
+  const f = spawn('astral', PX, 0); run(f, A.jumpSquat + 1, JUMP); while (f.vy > 0) run(f, 1, JUMP);
   run(f, 200, DOWN); assert.equal(f.y, 0); assert.equal(f.plat, -1);
 });
 test('地面の端から歩いて出ると空中になる', () => {

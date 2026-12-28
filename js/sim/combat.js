@@ -3,7 +3,7 @@ import {div, clamp, cosd, sind} from './fix.js';
 import {CHARS} from './chars.js';
 import {MOVES} from './moves.js';
 
-const SPEED = 230;        // 吹っ飛ばしの強さ → 速度（kb × SPEED / 1000 単位/フレーム）
+const SPEED = 175;        // 吹っ飛ばしの強さ → 速度（kb × SPEED / 1000 単位/フレーム）
 const STUN_BASE = 8;      // ひるみの最低フレーム
 const STUN = 28;          // ひるみ = STUN_BASE + kb × STUN / 1000
 const TUMBLE_KB = 800;    // これ以上で「吹っ飛び」状態になる

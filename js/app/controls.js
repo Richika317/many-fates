@@ -1,0 +1,66 @@
+// キーボードとコントローラーの状態を、対戦の計算に渡す「入力の整数」に変える
+// ダッシュ（RUN）とスティックのはじきジャンプは、ここで判定して計算側へ伝える
+import {pack} from '../sim/input.js';
+
+export const KEYS = {left: 'KeyA', right: 'KeyD', up: 'KeyW', down: 'KeyS', attack: 'KeyJ', special: 'KeyK', jump: 'Space', shield: 'KeyL', grab: 'KeyU', cLeft: 'ArrowLeft', cRight: 'ArrowRight', cUp: 'ArrowUp', cDown: 'ArrowDown'};
+// コントローラー（標準配置）: 0=下 1=右 2=左 3=上 のボタン、4/5=バンパー、6/7=トリガー
+const PAD = {attack: [1], special: [0], jump: [2, 3], shield: [6, 7], grab: [4, 5]};
+const TILT = .5, FLICK_FROM = .3, FLICK_TO = .8, FLICK_FRAMES = 5, DOUBLE_TAP = 14;
+
+// 方向 1 本ぶんの「はじき/二度押し」の記録
+const axisState = () => ({prev: 0, lastTap: -99, run: false, lowAt: -99});
+
+export class Controls {
+  constructor(target = window) {
+    this.down = new Set(); this.frame = 0; this.kb = axisState(); this.pads = new Map(); this.lost = false;
+    target.addEventListener('keydown', e => { if (Object.values(KEYS).includes(e.code)) e.preventDefault(); this.down.add(e.code); });
+    target.addEventListener('keyup', e => this.down.delete(e.code));
+    target.addEventListener('blur', () => this.down.clear());
+    target.addEventListener('gamepaddisconnected', e => { this.pads.delete(e.gamepad.index); this.lost = true; });
+  }
+  // つながっているコントローラーの番号（つないだ順）
+  padList() { const out = []; for (const g of navigator.getGamepads ? navigator.getGamepads() : []) if (g && g.connected) out.push(g.index); return out; }
+  keyboard() {
+    const d = c => this.down.has(c), x = (d(KEYS.right) ? 1 : 0) - (d(KEYS.left) ? 1 : 0), s = this.kb;
+    // 同じ方向を短い間に 2 回押すとダッシュ。押している間は続く
+    if (x !== 0 && x !== s.prev) { s.run = this.frame - s.lastTap <= DOUBLE_TAP && s.dir === x; s.lastTap = this.frame; s.dir = x; }
+    if (x === 0) s.run = false;
+    s.prev = x;
+    return {x, y: (d(KEYS.up) ? 1 : 0) - (d(KEYS.down) ? 1 : 0), attack: d(KEYS.attack), special: d(KEYS.special), jump: d(KEYS.jump), shield: d(KEYS.shield), grab: d(KEYS.grab),
+      cx: (d(KEYS.cRight) ? 1 : 0) - (d(KEYS.cLeft) ? 1 : 0), cy: (d(KEYS.cUp) ? 1 : 0) - (d(KEYS.cDown) ? 1 : 0), run: s.run};
+  }
+  pad(index) {
+    const g = (navigator.getGamepads ? navigator.getGamepads() : [])[index]; if (!g) return null;
+    let s = this.pads.get(index); if (!s) { s = {x: axisState(), jumpAt: -99, py: 0}; this.pads.set(index, s); }
+    const b = l => l.some(i => g.buttons[i] && g.buttons[i].pressed), ax = i => g.axes[i] || 0;
+    const dx = (b([15]) ? 1 : 0) - (b([14]) ? 1 : 0), dy = (b([12]) ? 1 : 0) - (b([13]) ? 1 : 0);
+    const sx = ax(0), sy = -ax(1), x = dx || (sx > TILT ? 1 : sx < -TILT ? -1 : 0), y = dy || (sy > TILT ? 1 : sy < -TILT ? -1 : 0), a = s.x;
+    // スティックを素早く倒す（はじく）とダッシュ。十字キーは二度押し
+    if (Math.abs(sx) < FLICK_FROM) a.lowAt = this.frame;
+    if (x !== 0 && x !== a.prev) { a.run = dx ? (this.frame - a.lastTap <= DOUBLE_TAP && a.dir === x) : (Math.abs(sx) >= FLICK_TO || this.frame - a.lowAt <= FLICK_FRAMES); a.lastTap = this.frame; a.dir = x; }
+    if (!dx && x !== 0 && !a.run && Math.abs(sx) >= FLICK_TO && this.frame - a.lowAt <= FLICK_FRAMES) a.run = true;
+    if (x === 0) a.run = false;
+    a.prev = x;
+    // スティック上をはじくとジャンプ
+    if (sy >= FLICK_TO && s.py < FLICK_TO && this.frame - (s.lowY ?? -99) <= FLICK_FRAMES) s.jumpAt = this.frame;
+    if (Math.abs(sy) < FLICK_FROM) s.lowY = this.frame;
+    s.py = sy;
+    const cx = ax(2), cy = -ax(3);
+    return {x, y, attack: b(PAD.attack), special: b(PAD.special), jump: b(PAD.jump) || this.frame - s.jumpAt < 3, shield: b(PAD.shield), grab: b(PAD.grab),
+      cx: cx > TILT ? 1 : cx < -TILT ? -1 : 0, cy: cy > TILT ? 1 : cy < -TILT ? -1 : 0, run: a.run};
+  }
+  // スロットごとの入力整数。humans: 人が操作するスロット数（残りは 0 = 動かない）
+  // 1 人: キーボードと 1 台目のコントローラーの両方で操作できる。2 人以上: コントローラーが足りる分はコントローラー、足りなければ 1P がキーボード
+  poll(slots, humans) {
+    this.frame++;
+    const pads = this.padList(), kb = this.keyboard(), out = new Array(slots).fill(0);
+    const merge = (a, b) => b ? {x: a.x || b.x, y: a.y || b.y, attack: a.attack || b.attack, special: a.special || b.special, jump: a.jump || b.jump, shield: a.shield || b.shield, grab: a.grab || b.grab, cx: a.cx || b.cx, cy: a.cy || b.cy, run: a.run || b.run} : a;
+    if (humans <= 1) out[0] = pack(merge(kb, pads.length ? this.pad(pads[0]) : null));
+    else if (pads.length >= humans) for (let i = 0; i < humans; i++) out[i] = pack(i === 0 ? merge(this.pad(pads[0]), kb) : this.pad(pads[i]));
+    else { out[0] = pack(kb); for (let i = 1; i < humans; i++) { const p = pads[i - 1] !== undefined ? this.pad(pads[i - 1]) : null; out[i] = p ? pack(p) : 0; } }
+    return out;
+  }
+  padCount() { return this.padList().length; }
+  takeLost() { const l = this.lost; this.lost = false; return l; }
+  anyStart() { for (const i of this.padList()) { const g = navigator.getGamepads()[i]; if (g.buttons[9]?.pressed || g.buttons[1]?.pressed) return true; } return this.down.has('Enter') || this.down.has('Space'); }
+}

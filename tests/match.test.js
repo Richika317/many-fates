@@ -8,7 +8,7 @@ const out = f => { f.x = STAGES.altar.blast.x1 + 500; f.ground = false; f.plat =
 test('試合は初期位置・8分・指定のストックで始まる', () => {
   const s = mk(3);
   assert.equal(s.timer, 28800); assert.equal(s.frame, 0); assert.equal(s.over, false); assert.equal(result(s), null);
-  assert.deepEqual(s.fighters.map(f => [f.x, f.y, f.stocks, f.char]), [[-4500, 0, 3, 'astral'], [4500, 0, 3, 'elfin']]);
+  assert.deepEqual(s.fighters.map(f => [f.x, f.y, f.stocks, f.char]), [[-3200, 0, 3, 'astral'], [3200, 0, 3, 'elfin']]);
   assert.equal(s.fighters[0].face, 1); assert.equal(s.fighters[1].face, -1);
   assert.equal(mk(2, 4).fighters.length, 4);
 });
@@ -20,7 +20,7 @@ test('撃墜ラインの外に出るとストックが 1 減り、％とゲー�
 });
 test('上下の撃墜ラインでも撃墜になる', () => {
   let s = mk(3); s.fighters[0].y = STAGES.altar.blast.y1 + 500; s.fighters[0].ground = false; s.fighters[0].st = 'air'; s = play(s, 1); assert.equal(s.fighters[0].stocks, 2);
-  let t = mk(3); t.fighters[0].x = 20000; t.fighters[0].y = STAGES.altar.blast.y0 + 100; t.fighters[0].ground = false; t.fighters[0].st = 'air'; t = play(t, 30); assert.equal(t.fighters[0].stocks, 2);
+  let t = mk(3); t.fighters[0].x = STAGES.altar.ground.x1 + 3000; t.fighters[0].y = STAGES.altar.blast.y0 + 100; t.fighters[0].ground = false; t.fighters[0].st = 'air'; t = play(t, 30); assert.equal(t.fighters[0].stocks, 2);
 });
 test('撃墜から 60 フレーム後に上から復帰し、120 フレーム無敵になる', () => {
   let s = mk(3); out(s.fighters[1]); s = play(s, 1); s = play(s, 59); assert.equal(s.fighters[1].st, 'dead');

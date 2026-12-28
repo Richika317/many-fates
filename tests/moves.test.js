@@ -55,7 +55,7 @@ test('スマッシュ方向の入力だけでスマッシュが出る', () => {
   f = spawn(); run(f, 1, C_UP); assert.equal(f.move, 'usmash');
   f = spawn(); run(f, 1, C_DOWN); assert.equal(f.move, 'dsmash');
 });
-test('ダッシュ中に攻撃するとダッシュ攻撃', () => { const f = spawn('astral', -5000); run(f, 20, RIGHT | RUN); run(f, 1, RIGHT | RUN | ATTACK); assert.equal(f.move, 'dash'); });
+test('ダッシュ中に攻撃するとダッシュ攻撃', () => { const f = spawn('astral', -4000); run(f, 20, RIGHT | RUN); run(f, 1, RIGHT | RUN | ATTACK); assert.equal(f.move, 'dash'); });
 test('空中では方向に応じた空中攻撃が出る', () => {
   let f = airborne(); run(f, 1, ATTACK); assert.equal(f.move, 'nair');
   f = airborne(); run(f, 1, RIGHT | ATTACK); assert.equal(f.move, 'fair'); assert.equal(f.face, 1, '空中では向きが変わらない');
