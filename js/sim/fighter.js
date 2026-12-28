@@ -17,11 +17,11 @@ const TUMBLE_LAND_LAG = 20;                // 吹っ飛び状態で地面に落�
 
 // 回避: total 全体フレーム、i0〜i1 フレーム目は攻撃が当たらない
 export const DODGE = {
-  spot: {total: 26, i0: 3, i1: 17},     // その場回避
-  rollF: {total: 30, i0: 4, i1: 15},    // 前方回避（終わると振り向く）
-  rollB: {total: 34, i0: 5, i1: 16},    // 後方回避
-  air: {total: 50, i0: 3, i1: 29},      // 空中回避（その場）
-  airDir: {total: 72, i0: 3, i1: 21},   // 空中回避（方向つき。進むぶん隙が大きい）
+  spot: {total: 21, i0: 3, i1: 15, cancel: 17},   // その場回避。cancel フレーム目以降は攻撃で打ち切れる
+  rollF: {total: 27, i0: 4, i1: 15},    // 前方回避（終わると振り向く）
+  rollB: {total: 31, i0: 5, i1: 16},    // 後方回避
+  air: {total: 40, i0: 3, i1: 27},      // 空中回避（その場。それまでの勢いを保つ）
+  airDir: {total: 56, i0: 3, i1: 21},   // 空中回避（方向つき。進むぶん隙が大きい）
 };
 // ガード: 体を包むバリア。max 耐久の上限、drain 出している間に毎フレーム減る量、regen 出していない間に毎フレーム戻る量、
 // dmgMul 受けた技のダメージ × この値だけ耐久が減る、minHold 最低限出るフレーム、release 解くときの隙、
@@ -29,8 +29,8 @@ export const DODGE = {
 export const GUARD = {max: 5000, drain: 14, regen: 7, dmgMul: 12, minHold: 4, release: 8, pop: 300, stun: 240, after: 1500};
 const ROLL_SPEED = 160, ROLL_FROM = 4, ROLL_TO = 19;   // 前後回避で進む速さと、進むフレームの範囲
 const AIR_DODGE_SPEED = 300, AIR_DODGE_MOVE = 18;       // 方向つき空中回避の初速と、進むフレーム数（その間は落ちない）
-const AIR_DODGE_LAND_LAG = 11;                          // 空中回避中に着地したときの硬直
-const STALE_MAX = 5, STALE_LAG = 3, STALE_HOLD = 240, STALE_STEP = 120;   // 続けて使うと 1 回ごとに隙 +3F・当たらない時間 -1F。時間をおくと戻る
+const AIR_DODGE_LAND_LAG = 9;                           // 空中回避中に着地したときの硬直
+const STALE_MAX = 5, STALE_LAG = 2, STALE_HOLD = 240, STALE_STEP = 120;   // 続けて使うと 1 回ごとに隙 +3F・当たらない時間 -1F。時間をおくと戻る
 const MIN_INTANGIBLE = 3;
 // 今、攻撃が当たらない状態か
 export const intangible = f => f.st === 'dodge' && f.t >= f.di0 && f.t <= f.di1;
@@ -39,7 +39,7 @@ export function newFighter(slot, charId, spawn, stocks) {
   return {slot, char: charId, x: spawn.x, y: spawn.y, vx: 0, vy: 0, face: spawn.x > 0 ? -1 : 1, ground: true, plat: -1,
     st: 'idle', t: 0, jumps: 1, dmg: 0, stocks, inv: 0, hitlag: 0, hitstun: 0, move: '', hitIds: [], gauge: 0,
     dropT: 0, lag: 0, ff: false, charge: 0, tapX: 99, tapY: 99,
-    dk: '', di0: 0, di1: 0, ddx: 0, ddy: 0, airDodged: false, stale: 0, staleT: 0, sh: GUARD.max, lastInp: 0};
+    dk: '', di0: 0, di1: 0, ddx: 0, ddy: 0, airDodged: false, stale: 0, staleT: 0, dmx: 0, sh: GUARD.max, lastInp: 0};
 }
 
 // 今立っている面（地面か床）
@@ -119,12 +119,15 @@ function pickDodge(f, I, P) {
 function startDodge(f, kind, I, ev) {
   const d = DODGE[kind], s = f.stale;
   f.st = 'dodge'; f.dk = kind; f.t = 0; f.move = ''; f.hitIds = []; f.charge = 0; f.ff = false;
-  f.lag = d.total + STALE_LAG * s; f.di0 = d.i0; f.di1 = d.i1 - s < d.i0 + MIN_INTANGIBLE - 1 ? d.i0 + MIN_INTANGIBLE - 1 : d.i1 - s;
+  const airborne = kind === 'air' || kind === 'airDir';
+  f.lag = d.total + (airborne ? 0 : STALE_LAG * s);   // 空中回避は続けて使っても隙は増えない
+  f.di0 = d.i0; f.di1 = d.i1 - s < d.i0 + MIN_INTANGIBLE - 1 ? d.i0 + MIN_INTANGIBLE - 1 : d.i1 - s;
   f.stale = s < STALE_MAX ? s + 1 : STALE_MAX; f.staleT = STALE_HOLD;
-  f.ddx = I.x; f.ddy = I.y;
-  if (kind === 'air') { f.airDodged = true; f.vx = div(f.vx, 2); if (f.vy > 0) f.vy = div(f.vy, 2); }
-  else if (kind === 'airDir') f.airDodged = true;
-  else f.vx = 0;
+  f.ddx = I.x; f.ddy = I.y; f.dmx = 0;
+  if (airborne) f.airDodged = true;
+  if (kind === 'airDir') f.dmx = div(f.vx * 3, 5);   // それまでの横の勢いを上乗せして持ち越す
+  else if (kind === 'rollF' || kind === 'rollB') f.vx = 0;
+  // その場回避（地上・空中）は、それまでの勢いをそのまま保つ
   if (ev) ev.push({k: 'dodge', slot: f.slot, x: f.x, y: f.y, v: 0});
 }
 
@@ -207,8 +210,9 @@ export function stepMovement(f, inp, prevInp, stage, ev) {
     } else if (f.st === 'dodge') {
       // 前後回避は決まった間だけ進む。前方回避は終わると振り向く
       const roll = f.dk === 'rollF' || f.dk === 'rollB';
-      f.vx = roll && f.t >= ROLL_FROM && f.t < ROLL_TO ? f.ddx * ROLL_SPEED : 0;
-      if (f.t >= f.lag) { if (f.dk === 'rollF') f.face = -f.face; f.st = 'idle'; f.t = 0; f.dk = ''; f.lag = 0; f.vx = 0; }
+      if (roll) f.vx = f.t >= ROLL_FROM && f.t < ROLL_TO ? f.ddx * ROLL_SPEED : approach(f.vx, 0, 40);
+      else { f.vx = approach(f.vx, 0, c.friction); if (f.t >= DODGE.spot.cancel) { const id = pickMove(f, inp, prevInp); if (id) { f.dk = ''; f.lag = 0; startAttack(f, id, I); } } }
+      if (f.st === 'dodge' && f.t >= f.lag) { if (f.dk === 'rollF') f.face = -f.face; f.st = 'idle'; f.t = 0; f.dk = ''; f.lag = 0; }
     } else if (f.st === 'attack') {
       f.vx = approach(f.vx, 0, f.move === 'dash' ? DASH_ATTACK_FRICTION : c.friction);
       attackControl(f, I, P, c);
@@ -227,7 +231,7 @@ export function stepMovement(f, inp, prevInp, stage, ev) {
       if (f.dk === 'airDir' && f.t <= AIR_DODGE_MOVE) {
         // 入れた方向へ進み、だんだん遅くなる。斜めは縦横を縮めて速さをそろえる。この間は落ちない
         const sp = div(AIR_DODGE_SPEED * (AIR_DODGE_MOVE - f.t + 1), AIR_DODGE_MOVE), k = f.ddx !== 0 && f.ddy !== 0 ? 724 : 1024;
-        f.vx = div(f.ddx * sp * k, 1024); f.vy = div(f.ddy * sp * k, 1024); noGravity = true;
+        f.vx = div(f.ddx * sp * k, 1024) + f.dmx; f.vy = div(f.ddy * sp * k, 1024); noGravity = true;
       } else f.vx = approach(f.vx, 0, AIR_FRICTION);
       if (f.t >= f.lag) { f.st = 'air'; f.t = 0; f.dk = ''; f.lag = 0; }
     } else if (f.st === 'attack') { airDrift(f, I, P, c); attackControl(f, I, P, c); }

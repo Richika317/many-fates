@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {LEFT, RIGHT, UP, DOWN, ATTACK, JUMP, SHIELD} from '../js/sim/input.js';
+import {LEFT, RIGHT, UP, DOWN, ATTACK, JUMP, SHIELD, RUN} from '../js/sim/input.js';
 import {CHARS} from '../js/sim/chars.js';
 import {MOVES} from '../js/sim/moves.js';
 import {intangible, DODGE} from '../js/sim/fighter.js';
@@ -49,7 +49,7 @@ test('方向を入れた空中回避はその方向へ進む。斜めは速さ�
 test('空中回避中に着地すると、長めの着地硬直になる', () => {
   const f = air(); while (f.vy > -60) run(f, 1, 0); while (f.y > 900) run(f, 1, 0);
   run(f, 1, SHIELD | DOWN); assert.equal(f.dk, 'airDir'); while (!f.ground) run(f, 1, 0);
-  assert.equal(f.st, 'land'); assert.equal(f.lag, 11); assert.equal(f.dk, '');
+  assert.equal(f.st, 'land'); assert.equal(f.lag, 9); assert.equal(f.dk, '');
 });
 test('回避を続けて使うと、隙が増えて当たらない時間が減る。時間をおくと元に戻る', () => {
   const f = spawn(); run(f, 1, SHIELD | DOWN); const lag1 = f.lag, inv1 = f.di1 - f.di0; run(f, lag1, 0);
@@ -78,4 +78,24 @@ test('攻撃を受けると、空中回避がもう一度使えるようにな�
   Object.assign(s.fighters[1], {y: 0, ground: true, plat: -1, st: 'idle'});   // 当たるまで位置が変わらないよう地上に置く
   s = step(s, [ATTACK, 0]); for (let i = 0; i < MOVES.astral.jab1.hits[0].f1 + 2; i++) s = step(s, [0, 0]);
   assert.ok(s.fighters[1].dmg > 0); assert.equal(s.fighters[1].airDodged, false);
+});
+test('回避の隙は短め: その場回避は約 1/3 秒、前後回避は 0.5 秒以内、空中回避は 1 秒以内に終わる', () => {
+  assert.ok(DODGE.spot.total <= 22); assert.ok(DODGE.rollF.total <= 28 && DODGE.rollB.total <= 32); assert.ok(DODGE.air.total <= 42 && DODGE.airDir.total <= 58);
+});
+test('その場の空中回避は、それまでの勢いを保ったまま動く', () => {
+  const f = spawn(); run(f, A.jumpSquat + 1, JUMP | RIGHT); run(f, 10, JUMP | RIGHT); const vx = f.vx, vy = f.vy; assert.ok(vx > 100);
+  run(f, 1, SHIELD); assert.equal(f.dk, 'air'); assert.equal(f.vx, vx); assert.equal(f.vy, vy - A.gravity);
+  run(f, 5, 0); assert.ok(f.vx >= vx - 15, '横の勢いが残る vx=' + f.vx);
+});
+test('方向つきの空中回避は、それまでの横の勢いに上乗せされる', () => {
+  const go = pre => { const f = spawn(); run(f, A.jumpSquat + 1, JUMP | pre); run(f, 10, JUMP | pre); const x0 = f.x; run(f, 1, SHIELD | RIGHT); run(f, 14, 0); return f.x - x0; };
+  assert.ok(go(RIGHT) > go(0) + 400, '勢いがあるほうが遠くへ進む'); assert.ok(go(LEFT) < go(0) - 400, '逆向きの勢いがあると進みにくい');
+});
+test('ダッシュからその場回避をすると、慣性で少し滑る', () => { const f = run(spawn('astral', -4000), 20, RIGHT | RUN), x0 = f.x; run(f, 1, SHIELD | DOWN); assert.equal(f.dk, 'spot'); run(f, 12, 0); assert.ok(f.x > x0 + 600, '滑った距離 ' + (f.x - x0)); });
+test('その場回避は終わり際を攻撃で打ち切れる', () => {
+  const f = spawn(); run(f, 1, SHIELD | DOWN); run(f, DODGE.spot.cancel - 2, 0); run(f, 1, ATTACK); assert.equal(f.st, 'dodge', 'まだ早い');
+  const g = spawn(); run(g, 1, SHIELD | DOWN); run(g, DODGE.spot.cancel, 0); run(g, 1, ATTACK); assert.equal(g.st, 'attack');
+});
+test('空中回避は続けて使っても隙は増えず、当たらない時間だけが減る', () => {
+  const f = spawn(); f.stale = 3; run(f, A.jumpSquat + 1, JUMP); run(f, 6, JUMP); run(f, 1, SHIELD); assert.equal(f.lag, DODGE.air.total); assert.ok(f.di1 < DODGE.air.i1);
 });
