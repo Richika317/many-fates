@@ -20,7 +20,7 @@ export function clone(s) {
 }
 
 // 状態の指紋（32bit）。通信で全員の状態が同じか照合するのに使う
-const NUM = ['x', 'y', 'vx', 'vy', 'face', 'plat', 't', 'jumps', 'dmg', 'stocks', 'inv', 'hitlag', 'hitstun', 'gauge', 'dropT', 'lag', 'charge', 'tapX', 'tapY', 'lastInp', 'di0', 'di1', 'ddx', 'ddy', 'stale', 'staleT', 'sh', 'dmx'];
+const NUM = ['x', 'y', 'vx', 'vy', 'face', 'plat', 't', 'jumps', 'dmg', 'stocks', 'inv', 'hitlag', 'hitstun', 'gauge', 'dropT', 'lag', 'charge', 'tapX', 'tapY', 'lastInp', 'di0', 'di1', 'ddx', 'ddy', 'stale', 'staleT', 'sh', 'dmx', 'pull', 'pvx', 'pvy', 'boost'];
 export function hash(s) {
   let h = 2166136261;
   const mix = n => { h = Math.imul(h ^ (n & 0xffff), 16777619); h = Math.imul(h ^ ((n >> 16) & 0xffff), 16777619); };
@@ -42,7 +42,7 @@ export const result = s => s.res;
 function knockOut(f, s) {
   s.events.push({k: 'ko', slot: f.slot, x: f.x, y: f.y, v: 0});
   f.stocks--; f.dmg = 0; f.gauge = 0;
-  f.st = 'dead'; f.t = 0; f.vx = 0; f.vy = 0; f.move = ''; f.hitIds = []; f.hitstun = 0; f.hitlag = 0; f.charge = 0; f.lag = 0; f.ff = false; f.dk = ''; f.airDodged = false; f.stale = 0; f.staleT = 0; f.sh = GUARD.max; f.q = []; f.noUp = false; f.shot = false;
+  f.st = 'dead'; f.t = 0; f.vx = 0; f.vy = 0; f.move = ''; f.hitIds = []; f.hitstun = 0; f.hitlag = 0; f.charge = 0; f.lag = 0; f.ff = false; f.dk = ''; f.airDodged = false; f.stale = 0; f.staleT = 0; f.sh = GUARD.max; f.q = []; f.noUp = false; f.shot = false; f.pull = 0; f.boost = 0;
   f.ground = false; f.plat = -2;
 }
 
@@ -70,8 +70,16 @@ function stepProjectiles(s, blast) {
   }
   const keep = [];
   for (const p of s.projs) {
-    const d = PROJ[p.kind]; p.x += p.dir * d.vx; p.t++;
+    const d = PROJ[p.kind]; p.x += p.dir * d.vx; p.y += d.vy || 0; p.t++;
     let gone = p.t >= d.life || p.x < blast.x0 || p.x > blast.x1;
+    // 鎖つきの剣が台の縁に届いたら、空中にいる持ち主をそこへ引っぱる
+    const o = s.fighters[p.owner], g = STAGES[s.stageId].ground;
+    const nearL = p.x >= g.x0 - 300 && p.x <= g.x0 + 900 && o.x < g.x0, nearR = p.x <= g.x1 + 300 && p.x >= g.x1 - 900 && o.x > g.x1;   // 台の外にいて、剣が近い側の縁に届いたとき
+    if (d.tether && !gone && !o.ground && o.st !== 'dead' && (nearL || nearR) && p.y >= g.y - 1500 && p.y <= g.y + 700) {
+      const tx = p.x < g.x0 + 200 ? g.x0 + 200 : p.x > g.x1 - 200 ? g.x1 - 200 : p.x, ty = g.y + 700, n = 26;
+      o.pull = n; o.pvx = Math.trunc((tx - o.x) / n); o.pvy = Math.trunc((ty - o.y) / n); o.st = 'air'; o.move = ''; o.t = 0; o.hitIds = []; o.ff = false;
+      s.events.push({k: 'tether', slot: o.slot, x: p.x, y: p.y, v: 0}); gone = true;
+    }
     for (const v of s.fighters) {
       if (gone || v.slot === p.owner || !hittable(v) || p.hit.includes(v.slot) || !touches(v, p.x, p.y, d.r)) continue;
       p.hit.push(v.slot);

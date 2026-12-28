@@ -25,12 +25,14 @@ export const MOVES = {
     bair: {total: 38, hits: [h(10, 13, -1450, 1000, 900, 130, 138, 46, 98)], landLag: 11},
     uair: {total: 40, hits: [h(8, 20, 0, 2200, 950, 95, 85, 44, 88)], landLag: 9},
     dair: {total: 48, hits: [h(12, 16, 200, -300, 800, 140, 280, 40, 88)], landLag: 14},
-    // 必殺技。shoot: f フレーム目に飛び道具を出す。move: f0〜f1 の間、決まった速さで進む（その間は落ちない）。
+    // 必殺技。multi: 判定ごとに別々に当たる（多段）。drag: 当たった相手を自分と同じ速さで連れていく。armor: f0〜f1 の間はひるまない。
+    // shoot: f フレーム目に飛び道具を出す。move: f0〜f1 の間、決まった速さで進む（その間は落ちない）。
     // up: 上必殺技（着地するまで 1 回だけ、使うと空中ジャンプも使い切る）。counter: f0〜f1 の間に攻撃されると反撃する
-    nspecial: {total: 40, hits: [], shoot: {f: 14, kind: 'beam'}},                                             // 剣気を飛ばす
-    sspecial: {total: 46, hits: [h(12, 22, 900, 900, 800, 90, 40, 45, 80)], move: {f0: 10, f1: 22, vx: 230, vy: 0}},   // 突進斬り
-    uspecial: {total: 44, hits: [h(6, 20, 400, 1400, 900, 70, 80, 50, 70)], move: {f0: 5, f1: 20, vx: 40, vy: 300}, up: true, landLag: 14},   // 斬り上げて上昇
-    dspecial: {total: 56, hits: [], counter: {f0: 9, f1: 30}},                                                 // 盾を構えて反撃
+    nspecial: {total: 41, hits: [], shoot: {f: 13, kind: 'grav'}},      // グラビティ・スラッシュ: ゆっくり進む重力波。当たった相手を少し引き寄せる
+    sspecial: {total: 47, hits: [], shoot: {f: 15, kind: 'anchor'}, move: {f0: 1, f1: 15, vx: 0, vy: 0}},    // チェイン・アンカー: 鎖つきの剣を斜め上へ投げる。相手は引き寄せ、台の縁に刺されば巻き取って飛ぶ
+    uspecial: {total: 52, multi: true, hits: [{...h(12, 14, 300, 1200, 900, 15, 80, 20, 0), drag: true}, {...h(16, 18, 300, 1200, 900, 15, 80, 20, 0), drag: true}, {...h(20, 22, 300, 1200, 900, 15, 80, 20, 0), drag: true}, {...h(24, 26, 300, 1200, 900, 15, 80, 20, 0), drag: true}, h(30, 33, 500, 1300, 1050, 70, 60, 55, 95)],
+      move: {f0: 12, f1: 30, vx: 110, vy: 270}, armor: {f0: 12, f1: 19}, up: true, landLag: 18},   // ライジング・ボルテックス: 回りながら斜め上へ。何度も当たり、最後に吹き飛ばす。上がり始めはひるまない
+    dspecial: {total: 46, hits: [], armor: {f0: 6, f1: 25}, guard: true},   // アース・ガード: 構えている間は吹き飛ばされず、受けたダメージのぶん次の斬撃が 1 回だけ強くなる
   },
   // エルフィン（杖）: 判定が短く、出が速く、一撃は軽い
   elfin: {
@@ -59,7 +61,9 @@ export const MOVES = {
 // 飛び道具。vx: 進む速さ、life: 消えるまでのフレーム、r: 大きさ、y: 出る高さ、off: 出る位置（前方）、
 // stay: 当たっても消えず、同じ相手には 1 回だけ当たる
 export const PROJ = {
-  beam: {vx: 240, life: 22, r: 450, y: 1000, off: 900, dmg: 60, angle: 50, kb: 30, kbg: 60},
+  // angle が 90 を超えるものは、撃った人の方へ引き寄せる向き。tether: 台の縁に届くと、撃った人をそこへ引っぱる
+  grav: {vx: 70, vy: 0, life: 80, r: 500, y: 1000, off: 900, dmg: 60, angle: 150, kb: 34, kbg: 20},
+  anchor: {vx: 230, vy: 60, life: 18, r: 380, y: 1100, off: 700, dmg: 40, angle: 160, kb: 62, kbg: 0, tether: true},
   fire: {vx: 150, life: 70, r: 380, y: 1000, off: 800, dmg: 55, angle: 55, kb: 28, kbg: 55},
   ice: {vx: 130, life: 55, r: 420, y: 350, off: 800, dmg: 70, angle: 80, kb: 40, kbg: 60},
   wall: {vx: 0, life: 90, r: 750, y: 900, off: 1500, dmg: 60, angle: 60, kb: 45, kbg: 50, stay: true},

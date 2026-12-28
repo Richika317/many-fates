@@ -39,7 +39,7 @@ export function newFighter(slot, charId, spawn, stocks) {
   return {slot, char: charId, x: spawn.x, y: spawn.y, vx: 0, vy: 0, face: spawn.x > 0 ? -1 : 1, ground: true, plat: -1,
     st: 'idle', t: 0, jumps: 1, dmg: 0, stocks, inv: 0, hitlag: 0, hitstun: 0, move: '', hitIds: [], gauge: 0,
     dropT: 0, lag: 0, ff: false, charge: 0, tapX: 99, tapY: 99,
-    dk: '', di0: 0, di1: 0, ddx: 0, ddy: 0, airDodged: false, stale: 0, staleT: 0, dmx: 0, sh: GUARD.max, q: [], shot: false, noUp: false, lastInp: 0};
+    dk: '', di0: 0, di1: 0, ddx: 0, ddy: 0, airDodged: false, stale: 0, staleT: 0, dmx: 0, sh: GUARD.max, q: [], shot: false, noUp: false, pull: 0, pvx: 0, pvy: 0, boost: 0, lastInp: 0};
 }
 
 // 今立っている面（地面か床）
@@ -233,7 +233,8 @@ export function stepMovement(f, inp, prevInp, stage, ev) {
       if (--f.hitstun <= 0) { f.hitstun = 0; f.st = 'idle'; f.t = 0; }
     } else f.vx = approach(f.vx, 0, c.friction);
   } else {
-    if (f.st === 'hitstun' || f.st === 'tumble') {
+    if (f.pull > 0) { f.pull--; f.vx = f.pvx; f.vy = f.pvy; noGravity = true; }   // 鎖を巻き取って引っぱられている
+    else if (f.st === 'hitstun' || f.st === 'tumble') {
       f.vx = approach(f.vx, 0, KB_DECAY);
       if (--f.hitstun <= 0) { f.hitstun = 0; f.st = 'air'; f.t = 0; }
     } else if (f.st === 'air') {

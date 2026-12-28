@@ -9,6 +9,8 @@ const glow = (c, o = .85) => new THREE.MeshBasicMaterial({color: c, transparent:
 // 飛び道具の見た目（種類ごとの形）
 const SHAPES = {
   beam: () => { const g = new THREE.Group(); const a = new THREE.Mesh(new THREE.TorusGeometry(.75, .09, 6, 20, Math.PI * .9), glow('#ffe9a8')); a.rotation.z = -Math.PI * .45; const b = new THREE.Mesh(new THREE.TorusGeometry(.6, .2, 6, 20, Math.PI * .8), glow('#ffb84a', .4)); b.rotation.z = -Math.PI * .4; g.add(a, b); return g; },
+  grav: () => { const g = new THREE.Group(); const a = new THREE.Mesh(new THREE.TorusGeometry(.6, .1, 6, 24, Math.PI), glow('#c79bff')); a.rotation.z = -Math.PI / 2; g.add(a, new THREE.Mesh(new THREE.SphereGeometry(.42, 14, 10), glow('#7a3cff', .45))); return g; },
+  anchor: () => { const g = new THREE.Group(); const b = new THREE.Mesh(new THREE.BoxGeometry(1.1, .09, .03), glow('#fff2c0')); b.rotation.z = .55; g.add(b, new THREE.Mesh(new THREE.SphereGeometry(.14, 8, 6), glow('#ffd98a'))); return g; },
   fire: () => { const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.SphereGeometry(.3, 14, 10), glow('#fff2c0')), new THREE.Mesh(new THREE.SphereGeometry(.46, 14, 10), glow('#ff7a2a', .5))); return g; },
   ice: () => { const g = new THREE.Group(); for (let i = 0; i < 4; i++) { const m = new THREE.Mesh(new THREE.ConeGeometry(.16, .5 + (i % 2) * .35, 5), glow('#bfeaff', .8)); m.position.set(-.45 + i * .3, (i % 2) * .12, 0); m.rotation.z = -.3 + i * .15; g.add(m); } return g; },
   wall: () => { const g = new THREE.Group(); const m = new THREE.Mesh(new THREE.PlaneGeometry(.5, 2.2), glow('#fff3c0', .55)); m.rotation.y = Math.PI / 2 - .5; const r = new THREE.Mesh(new THREE.RingGeometry(.6, .7, 32), glow('#ffe27a', .8)); r.rotation.x = -Math.PI / 2; r.position.y = -.85; g.add(m, r); return g; },
@@ -44,6 +46,7 @@ export class FxView {
     else if (e.k === 'break') { p.y += .9; for (let i = 0; i < 3; i++) fx.burst(36, p, {c: i ? '#ffffff' : SLOT_COLOR[e.slot], v: 9 + i * 5, up: 1, life: .7, size: .5, g: -3}); fx.glow?.(p, {r: 4, c: '#ffffff', life: .4}); this.shake = .8; au.sfx('gshat', {v: 1}); }
     else if (e.k === 'shoot') { fx.glow?.(p, {r: 1, c: '#fff2c0', life: .18}); au.sfx('cast', {v: .6}); }
     else if (e.k === 'counter') { fx.burst(22, p, {c: '#ffe27a', v: 8, up: 1, life: .4, size: .4, g: -2}); fx.glow?.(p, {r: 2.4, c: '#ffffff', life: .25}); this.shake = Math.max(this.shake, .4); au.sfx('jguard', {v: .9}); }
+    else if (e.k === 'tether') { fx.burst(14, p, {c: '#ffe27a', v: 5, up: 1, life: .35, size: .3, g: -2}); au.sfx('dash', {v: .7}); }
     else if (e.k === 'dodge') { p.y += .8; fx.burst(8, p, {c: '#bfe4ff', v: 3, up: .3, life: .3, size: .26, g: 0}); au.sfx('dodge', {v: .5}); }
     else if (e.k === 'jump') { p.z = 0; fx.burst(e.v ? 10 : 5, p, {c: e.v ? '#bfe4ff' : '#e8e2f4', v: 2.5, up: .2, life: .28, size: .22, g: -2}); au.sfx('jump', {v: .4}); }
   }

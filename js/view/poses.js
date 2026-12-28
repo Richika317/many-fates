@@ -55,9 +55,9 @@ export const POSE_OF = {
     bair: clip(38, 'k2h', .12, {back: true}),
     uair: three(7, 22, 40, ['upW', 'upS', 'upF'], [30, 50, 12]),
     dair: clip(48, 'k4h', .115),
-    nspecial: three(10, 20, 40, ['a1w', 'a1s', 'a1f']),
-    sspecial: three(9, 24, 46, ['rush0', 'rush', 'a1f']),
-    uspecial: three(4, 22, 44, ['upW', 'upS', 'upF'], [40, 50, 10]),
+    nspecial: three(9, 20, 41, ['a1w', 'a1s', 'a1f']),
+    sspecial: three(12, 24, 47, ['a1w', 'a1s', 'a1f'], [20, 44, 10]),
+    uspecial: [{until: 11, pose: 'upW', rate: 30}, {until: 30, pose: 'upS', rate: 44, spin: 1400}, {until: 36, pose: 'a1s', rate: 44}, {until: 52, pose: 'fall', rate: 10}],
     dspecial: [{until: 32, pose: 'shield', rate: 30}, {until: 56, pose: 'idle', rate: 10}],
   },
   elfin: {

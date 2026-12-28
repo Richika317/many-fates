@@ -38,6 +38,13 @@ export function land(state, a, v, h, mul, dir, hx, hy, proj = false) {
     return;
   }
   v.dmg = v.dmg + dmg > MAX_DMG ? MAX_DMG : v.dmg + dmg;
+  // ひるまない時間中: ダメージだけ受けて、技は続く。構え（guard）なら受けたぶんを次の斬撃の強化にためる
+  const am = v.st === 'attack' ? MOVES[v.char][v.move] : null;
+  if (am && am.armor && v.t >= am.armor.f0 && v.t <= am.armor.f1) {
+    if (am.guard) v.boost = v.boost + dmg > 300 ? 300 : v.boost + dmg;
+    if (!proj) a.hitlag = lag; v.hitlag = lag; state.events.push({k: 'hit', slot: v.slot, x: hx, y: hy, v: dmg}); return;
+  }
+  if (h.drag) { v.vx = a.vx; v.vy = a.vy; v.ground = false; v.plat = -2; v.hitstun = 7; v.st = 'hitstun'; v.t = 0; v.move = ''; v.hitIds = []; v.dk = ''; v.lag = 0; if (!proj) a.hitlag = 2; v.hitlag = 2; state.events.push({k: 'hit', slot: v.slot, x: hx, y: hy, v: dmg}); return; }
   let kb = knockback(v.dmg, CHARS[v.char].weight, h, mul); if (v.st === 'crouch') kb = div(kb * CROUCH_KB, 100);
   const heat = a.dmg <= HEAT_FROM ? 0 : a.dmg >= HEAT_TO ? HEAT_TO - HEAT_FROM : a.dmg - HEAT_FROM; kb = div(kb * (1000 + div(HEAT_MAX * 10 * heat, HEAT_TO - HEAT_FROM)), 1000);
   const sp = div(kb * SPEED, 100);
@@ -70,17 +77,18 @@ export function resolveHits(state) {
       if (a.t < h.f0 || a.t > h.f1) continue;
       const hx = a.x + h.x * a.face, hy = a.y + h.y;
       for (const v of fs) {
-        if (v === a || !hittable(v) || a.hitIds.includes(v.slot)) continue;
+        const key = m.multi ? v.slot + 10 * (m.hits.indexOf(h) + 1) : v.slot;   // 多段の技は判定ごとに 1 回ずつ当たる
+        if (v === a || !hittable(v) || a.hitIds.includes(key)) continue;
         if (found.some(e => e.a === a && e.v === v)) continue;
-        if (touches(v, hx, hy, h.r)) found.push({a, v, h, m, hx, hy});
+        if (touches(v, hx, hy, h.r)) found.push({a, v, h, m, hx, hy, key});
       }
     }
   }
-  for (const {a, v, h, m, hx, hy} of found) {
+  for (const {a, v, h, m, hx, hy, key} of found) {
     // 同じ技を続けて当てるほど弱くなる。1 回の振りにつき記録は 1 つ
-    if (a.rep === undefined || a.repT !== a.move + ':' + state.frame) { const n = a.q.filter(x => x === a.move).length; a.rep = 1000 - REPEAT_STEP * n < REPEAT_MIN ? REPEAT_MIN : 1000 - REPEAT_STEP * n; a.repT = a.move + ':' + state.frame; if (a.hitIds.length === 0) { a.q.push(a.move); if (a.q.length > REPEAT_MEMORY) a.q.shift(); } }
+    if (a.rep === undefined || a.repT !== a.move + ':' + state.frame) { const n = a.q.filter(x => x === a.move).length; a.rep = 1000 - REPEAT_STEP * n < REPEAT_MIN ? REPEAT_MIN : 1000 - REPEAT_STEP * n; a.repT = a.move + ':' + state.frame; a.rep = div(a.rep * (1000 + a.boost * 3), 1000); a.boost = 0; if (a.hitIds.length === 0) { a.q.push(a.move); if (a.q.length > REPEAT_MEMORY) a.q.shift(); } }
     const mul = div((m.charge ? 1000 + div(CHARGE_BONUS * a.charge, m.charge.max) : 1000) * a.rep, 1000);
-    a.hitIds.push(v.slot);
+    a.hitIds.push(key);
     // 反撃の構え中に攻撃された: 構えた側は無傷で、攻撃した側が受ける
     const cm = v.st === 'attack' ? MOVES[v.char][v.move].counter : null;
     if (cm && v.t >= cm.f0 && v.t <= cm.f1) {
