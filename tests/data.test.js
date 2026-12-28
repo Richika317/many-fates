@@ -7,7 +7,7 @@ test('2 キャラが基本性能を整数ですべて持つ', () => {
   for (const id of ['astral', 'elfin']) for (const k of KEYS) assert.ok(Number.isInteger(CHARS[id][k]) && CHARS[id][k] > 0, `${id}.${k}`);
 });
 test('キャラの性能は設計の値どおり', () => {
-  assert.equal(CHARS.astral.walk, 110); assert.equal(CHARS.astral.weight, 100); assert.equal(CHARS.astral.jumpV, 330); assert.equal(CHARS.astral.fastFall, 350);
+  assert.equal(CHARS.astral.walk, 110); assert.equal(CHARS.astral.weight, 107); assert.equal(CHARS.astral.jumpSquat, 3); assert.equal(CHARS.astral.jumpV, 330); assert.equal(CHARS.astral.fastFall, 350);
   assert.equal(CHARS.elfin.walk, 100); assert.equal(CHARS.elfin.weight, 86); assert.equal(CHARS.elfin.gravity, 12); assert.equal(CHARS.elfin.airJumpV, 330);
 });
 test('天空の祭壇は地面と床3枚を持ち、すべて撃墜ラインの内側にある', () => {

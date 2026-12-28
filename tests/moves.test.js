@@ -26,6 +26,11 @@ test('空中攻撃は着地硬直を持ち、スマッシュはため設定を�
     assert.equal(MOVES[c].jab1.cancel.to, 'jab2'); assert.equal(MOVES[c].jab2.cancel.to, 'jab3');
   }
 });
+test('アストラルの空中攻撃は着地の隙が短め（通常 8F、上 9F）で、通常空中攻撃は出始めの方が強い', () => {
+  const m = MOVES.astral; assert.equal(m.nair.landLag, 8); assert.equal(m.uair.landLag, 9); assert.equal(m.fair.landLag, 14); assert.equal(m.bair.landLag, 11); assert.equal(m.dair.landLag, 14);
+  assert.equal(m.nair.hits.length, 2); assert.ok(m.nair.hits[0].dmg > m.nair.hits[1].dmg); assert.equal(m.nair.hits[0].f0, 10); assert.equal(m.nair.hits[1].f1, 22);
+  assert.deepEqual([m.jab1.hits[0].f0, m.jab2.hits[0].f0, m.jab3.hits[0].f0], [4, 3, 5]); assert.deepEqual([m.jab1.hits[0].dmg, m.jab2.hits[0].dmg, m.jab3.hits[0].dmg], [30, 30, 60]);
+});
 test('アストラルの方が判定が長く、エルフィンの方が発生が速い', () => {
   for (const id of ['ftilt', 'fsmash', 'fair']) { assert.ok(MOVES.astral[id].hits[0].x > MOVES.elfin[id].hits[0].x); assert.ok(MOVES.astral[id].hits[0].f0 > MOVES.elfin[id].hits[0].f0); }
 });
