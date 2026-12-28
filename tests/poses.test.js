@@ -4,7 +4,7 @@ import {MOVES} from '../js/sim/moves.js';
 import {SETS} from '../ra/motion.js';
 import {POSE_OF, EXTRA, segmentAt} from '../js/view/poses.js';
 const CHARS = ['astral', 'elfin'];
-test('2 キャラの全 15 技にポーズの並びがある', () => { for (const c of CHARS) assert.deepEqual(Object.keys(POSE_OF[c]).sort(), Object.keys(MOVES[c]).sort()); });
+test('2 キャラの全技にポーズの並びがある', () => { for (const c of CHARS) assert.deepEqual(Object.keys(POSE_OF[c]).sort(), Object.keys(MOVES[c]).sort()); });
 test('各技のポーズの並びは時間順で、最後が技の全体フレーム以上まで続く', () => {
   for (const c of CHARS) for (const [id, segs] of Object.entries(POSE_OF[c])) {
     assert.ok(segs.length > 0, `${c}.${id}`);

@@ -7,7 +7,8 @@ import {spawn, run} from './helpers.js';
 const IDS = ['jab1', 'jab2', 'jab3', 'dash', 'ftilt', 'utilt', 'dtilt', 'fsmash', 'usmash', 'dsmash', 'nair', 'fair', 'bair', 'uair', 'dair'];
 const AIR = ['nair', 'fair', 'bair', 'uair', 'dair'];
 const airborne = (char = 'astral') => { const f = spawn(char); run(f, CHARS[char].jumpSquat + 1, JUMP); run(f, 6, JUMP); return f; };
-test('2 キャラが 15 技すべてを持つ', () => { for (const c of ['astral', 'elfin']) assert.deepEqual(Object.keys(MOVES[c]).sort(), [...IDS].sort()); });
+const SP = ['nspecial', 'sspecial', 'uspecial', 'dspecial'];
+test('2 キャラが通常技 15 種と必殺技 4 種を持つ', () => { for (const c of ['astral', 'elfin']) assert.deepEqual(Object.keys(MOVES[c]).sort(), [...IDS, ...SP].sort()); });
 test('すべての判定のフレームと数値が正しい範囲にある', () => {
   for (const c of ['astral', 'elfin']) for (const id of IDS) {
     const m = MOVES[c][id]; assert.ok(Number.isInteger(m.total) && m.total > 0 && m.hits.length > 0, `${c}.${id}`);

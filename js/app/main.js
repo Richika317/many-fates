@@ -38,6 +38,7 @@ const KEY_HELP = `<details><summary>操作方法（標準の配置）</summary><
       <tr><td>移動</td><td>A D でダッシュ、左Shift を押しながらで歩き</td><td>左スティック（倒し具合で歩く速さが変わり、はじくとダッシュ）</td></tr>
       <tr><td>攻撃</td><td>J（方向を入れたままで強攻撃、空中で空中攻撃）</td><td>右のボタン</td></tr>
       <tr><td>ジャンプ</td><td>スペース</td><td>上・左のボタン／スティック上はじき</td></tr>
+      <tr><td>必殺技</td><td>K。方向なし・横・上・下で 4 種類</td><td>下のボタン</td></tr>
       <tr><td>スマッシュ</td><td>矢印キー／方向と J を同時</td><td>右スティック／はじいて攻撃</td></tr>
       <tr><td>ガード・回避</td><td>L。押しながら 左右・下 で回避、空中で L</td><td>ガードのボタンと左スティック</td></tr>
       <tr><td>床を降りる・急降下</td><td>S</td><td>スティック下</td></tr>
@@ -156,6 +157,7 @@ function renderFn(dt) {
     view.frameCamera(state.fighters, dt); hud.update(state);
     const dc = window.__game.cam; if (dc) { view.camera.position.set(dc.x, dc.y + dc.d * .06, dc.d); view.camera.lookAt(dc.x, dc.y, 0); }   // 動作確認用の固定カメラ
   } else { view.frameCamera([], dt); if (screen === 'title' && mode === 'menu') { const t = performance.now() / 1000; view.camera.position.set(Math.sin(t * .15) * 5, 3.2 + Math.sin(t * .1), 19); view.camera.lookAt(0, 2.2, 0); } }
+  fx.syncProjs(mode === 'menu' ? null : state, performance.now() / 1000);
   fx.update(dt, view.camera);
   view.render();
 }

@@ -12,7 +12,7 @@ export const MOVES = {
   astral: {
     jab1: {total: 30, hits: [h(10, 12, 1100, 1000, 650, 30, 70, 25, 20)], cancel: {f: 18, to: 'jab2'}},
     jab2: {total: 28, hits: [h(7, 9, 1200, 1000, 700, 30, 65, 26, 20)], cancel: {f: 17, to: 'jab3'}},
-    jab3: {total: 36, hits: [h(9, 12, 1400, 1000, 800, 50, 45, 42, 90)]},
+    jab3: {total: 36, hits: [h(9, 12, 1400, 1000, 800, 50, 42, 62, 100)]},
     dash: {total: 38, hits: [h(8, 14, 1300, 800, 800, 90, 55, 52, 70)]},
     ftilt: {total: 32, hits: [h(8, 11, 1500, 1000, 850, 95, 38, 42, 85)]},
     utilt: {total: 30, hits: [h(7, 12, 300, 2100, 900, 80, 88, 48, 80)]},
@@ -25,12 +25,18 @@ export const MOVES = {
     bair: {total: 34, hits: [h(7, 10, -1400, 1000, 850, 120, 138, 43, 95)], landLag: 10},
     uair: {total: 34, hits: [h(6, 11, 0, 2200, 900, 90, 85, 42, 85)], landLag: 8},
     dair: {total: 44, hits: [h(8, 12, 200, -200, 800, 130, 280, 38, 85)], landLag: 15},
+    // 必殺技。shoot: f フレーム目に飛び道具を出す。move: f0〜f1 の間、決まった速さで進む（その間は落ちない）。
+    // up: 上必殺技（着地するまで 1 回だけ、使うと空中ジャンプも使い切る）。counter: f0〜f1 の間に攻撃されると反撃する
+    nspecial: {total: 40, hits: [], shoot: {f: 14, kind: 'beam'}},                                             // 剣気を飛ばす
+    sspecial: {total: 46, hits: [h(12, 22, 900, 900, 800, 90, 40, 45, 80)], move: {f0: 10, f1: 22, vx: 230, vy: 0}},   // 突進斬り
+    uspecial: {total: 44, hits: [h(6, 20, 400, 1400, 900, 70, 80, 50, 70)], move: {f0: 5, f1: 20, vx: 40, vy: 300}, up: true, landLag: 14},   // 斬り上げて上昇
+    dspecial: {total: 50, hits: [], counter: {f0: 5, f1: 28}},                                                 // 盾を構えて反撃
   },
   // エルフィン（杖）: 判定が短く、出が速く、一撃は軽い
   elfin: {
     jab1: {total: 26, hits: [h(10, 11, 900, 1000, 550, 25, 72, 24, 20)], cancel: {f: 16, to: 'jab2'}},
     jab2: {total: 30, hits: [h(14, 15, 950, 1000, 580, 25, 66, 25, 20)], cancel: {f: 20, to: 'jab3'}},
-    jab3: {total: 30, hits: [h(10, 12, 1100, 1000, 700, 40, 48, 40, 88)]},
+    jab3: {total: 30, hits: [h(10, 12, 1100, 1000, 700, 40, 45, 58, 98)]},
     dash: {total: 34, hits: [h(10, 14, 1000, 800, 700, 75, 60, 48, 65)]},
     ftilt: {total: 27, hits: [h(6, 9, 1200, 1000, 700, 80, 36, 40, 84)]},
     utilt: {total: 26, hits: [h(5, 10, 200, 2000, 800, 65, 86, 44, 78)]},
@@ -43,5 +49,18 @@ export const MOVES = {
     bair: {total: 32, hits: [h(8, 10, -1150, 1000, 750, 100, 140, 41, 92)], landLag: 9},
     uair: {total: 30, hits: [h(5, 9, 0, 2050, 800, 75, 84, 40, 82)], landLag: 7},
     dair: {total: 42, hits: [h(9, 12, 150, -150, 700, 110, 275, 36, 82)], landLag: 13},
+    nspecial: {total: 36, hits: [], shoot: {f: 12, kind: 'fire'}},                                             // 小さな火の玉
+    sspecial: {total: 44, hits: [], shoot: {f: 16, kind: 'ice'}},                                              // 氷を走らせる
+    uspecial: {total: 40, hits: [h(4, 10, 0, 900, 800, 30, 90, 30, 40)], move: {f0: 4, f1: 26, vx: 0, vy: 250}, up: true, landLag: 12},   // 光に包まれて浮上
+    dspecial: {total: 42, hits: [], shoot: {f: 14, kind: 'wall'}},                                             // 光の壁を立てる
   },
+};
+
+// 飛び道具。vx: 進む速さ、life: 消えるまでのフレーム、r: 大きさ、y: 出る高さ、off: 出る位置（前方）、
+// stay: 当たっても消えず、同じ相手には 1 回だけ当たる
+export const PROJ = {
+  beam: {vx: 240, life: 22, r: 450, y: 1000, off: 900, dmg: 60, angle: 50, kb: 30, kbg: 60},
+  fire: {vx: 150, life: 70, r: 380, y: 1000, off: 800, dmg: 55, angle: 55, kb: 28, kbg: 55},
+  ice: {vx: 130, life: 55, r: 420, y: 350, off: 800, dmg: 70, angle: 80, kb: 40, kbg: 60},
+  wall: {vx: 0, life: 90, r: 750, y: 900, off: 1500, dmg: 60, angle: 60, kb: 45, kbg: 50, stay: true},
 };

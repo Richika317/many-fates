@@ -39,7 +39,7 @@ export function newFighter(slot, charId, spawn, stocks) {
   return {slot, char: charId, x: spawn.x, y: spawn.y, vx: 0, vy: 0, face: spawn.x > 0 ? -1 : 1, ground: true, plat: -1,
     st: 'idle', t: 0, jumps: 1, dmg: 0, stocks, inv: 0, hitlag: 0, hitstun: 0, move: '', hitIds: [], gauge: 0,
     dropT: 0, lag: 0, ff: false, charge: 0, tapX: 99, tapY: 99,
-    dk: '', di0: 0, di1: 0, ddx: 0, ddy: 0, airDodged: false, stale: 0, staleT: 0, dmx: 0, sh: GUARD.max, q: [], lastInp: 0};
+    dk: '', di0: 0, di1: 0, ddx: 0, ddy: 0, airDodged: false, stale: 0, staleT: 0, dmx: 0, sh: GUARD.max, q: [], shot: false, noUp: false, lastInp: 0};
 }
 
 // 今立っている面（地面か床）
@@ -51,7 +51,7 @@ function leaveGround(f) { f.ground = false; f.plat = -2; f.t = 0; }
 
 function land(f, plat, y, ev) {
   const lag = f.st === 'attack' ? (MOVES[f.char][f.move].landLag || LAND_LAG) : f.st === 'tumble' ? TUMBLE_LAND_LAG : f.st === 'dodge' ? AIR_DODGE_LAND_LAG : LAND_LAG;
-  f.hitstun = 0; f.dk = ''; f.airDodged = false;
+  f.hitstun = 0; f.dk = ''; f.airDodged = false; f.noUp = false;
   const broken = f.st === 'break';
   f.ground = true; f.plat = plat; f.y = y; f.vy = 0; f.jumps = 1; f.ff = false; f.dropT = 0;
   f.st = broken ? 'stun' : 'land'; f.t = 0; f.lag = broken ? GUARD.stun : lag; f.move = ''; f.hitIds = [];
@@ -61,6 +61,7 @@ function land(f, plat, y, ev) {
 // 入力と今の状態から、出す技を決める。出さないなら ''
 export function pickMove(f, inp, prevInp) {
   const I = unpack(inp), P = unpack(prevInp);
+  if (I.special && !P.special) { const id = I.y > 0 ? 'uspecial' : I.y < 0 ? 'dspecial' : I.x !== 0 ? 'sspecial' : 'nspecial'; return id === 'uspecial' && f.noUp ? '' : id; }
   const stick = (I.cx !== 0 && P.cx === 0) || (I.cy !== 0 && P.cy === 0);   // スマッシュ方向を新しく入れた
   const button = I.attack && !P.attack;
   if (!stick && !button) return '';
@@ -77,7 +78,9 @@ export function pickMove(f, inp, prevInp) {
 
 function startAttack(f, id, I) {
   if (f.ground) { const d = I.cx !== 0 ? I.cx : I.x; if (d !== 0 && (id === 'fsmash' || id === 'ftilt')) f.face = d; }
-  f.st = 'attack'; f.move = id; f.t = 0; f.hitIds = []; f.charge = 0;
+  if (id === 'sspecial' && I.x !== 0) f.face = I.x;
+  if (MOVES[f.char][id].up) { f.noUp = true; f.jumps = 0; f.ff = false; }
+  f.st = 'attack'; f.move = id; f.t = 0; f.hitIds = []; f.charge = 0; f.shot = false;
 }
 
 // 攻撃中の進行。ため・つなぎ・終了を扱う
@@ -88,6 +91,14 @@ function attackControl(f, I, P, c) {
   if (m.charge && f.t === m.charge.from && held && f.charge < m.charge.max) f.charge++;   // ためている間は進めない
   else f.t++;
   if (f.t >= m.total) { f.st = f.ground ? 'idle' : 'air'; f.t = 0; f.move = ''; f.hitIds = []; }
+}
+
+// 必殺技の「決まった速さで進む」区間。進んでいる間は true（落ちない）
+function specialMove(f) {
+  if (f.st !== 'attack') return false;
+  const mv = MOVES[f.char][f.move].move; if (!mv || f.t < mv.f0 || f.t > mv.f1) return false;
+  f.vx = f.face * mv.vx; f.vy = mv.vy; if (mv.vy > 0 && f.ground) { f.ground = false; f.plat = -2; }
+  return true;
 }
 
 // 空中での横移動と急降下（空中攻撃中も使う）
@@ -216,6 +227,7 @@ export function stepMovement(f, inp, prevInp, stage, ev) {
     } else if (f.st === 'attack') {
       f.vx = approach(f.vx, 0, f.move === 'dash' ? DASH_ATTACK_FRICTION : c.friction * 3);   // 地上の攻撃中は踏ん張って早めに止まる（滑って相手を通り過ぎないように）
       attackControl(f, I, P, c);
+      noGravity = specialMove(f) || noGravity;
     } else if (f.st === 'hitstun' || f.st === 'tumble') {
       f.vx = approach(f.vx, 0, c.friction);
       if (--f.hitstun <= 0) { f.hitstun = 0; f.st = 'idle'; f.t = 0; }
@@ -234,7 +246,7 @@ export function stepMovement(f, inp, prevInp, stage, ev) {
         f.vx = div(f.ddx * sp * k, 1024) + f.dmx; f.vy = div(f.ddy * sp * k, 1024); noGravity = true;
       } else f.vx = approach(f.vx, 0, AIR_FRICTION);
       if (f.t >= f.lag) { f.st = 'air'; f.t = 0; f.dk = ''; f.lag = 0; }
-    } else if (f.st === 'attack') { airDrift(f, I, P, c); attackControl(f, I, P, c); }
+    } else if (f.st === 'attack') { airDrift(f, I, P, c); attackControl(f, I, P, c); noGravity = specialMove(f) || noGravity; }
   }
 
   const px = f.x, py = f.y;

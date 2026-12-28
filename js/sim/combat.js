@@ -26,6 +26,40 @@ export function knockback(dmgAfter, weight, hit, chargeMul) {
   return div(div(g * hit.kbg, 100) + hit.kb * 1000, 1000);
 }
 
+// 1 回ぶんの「当たった」を反映する。a: 当てた側（飛び道具なら撃った人、ヒットストップは受けない）、dir: 飛ばす向き
+export function land(state, a, v, h, mul, dir, hx, hy, proj = false) {
+  const dmg = div(h.dmg * mul, 1000), lag = 4 + div(dmg, 30);
+  if (v.st === 'shield') {
+    // ガードで受けた: ％は増えず、耐久が減って少し押される。尽きたら割れる
+    v.sh -= dmg * GUARD.dmgMul; v.hitstun = 2 + div(dmg, 12); v.vx = dir * (40 + div(dmg * 6, 10));
+    if (!proj) a.hitlag = lag; v.hitlag = lag;
+    state.events.push({k: 'guard', slot: v.slot, x: hx, y: hy, v: dmg});
+    if (v.sh <= 0) { v.hitlag = 0; breakGuard(v, state.events); }
+    return;
+  }
+  v.dmg = v.dmg + dmg > MAX_DMG ? MAX_DMG : v.dmg + dmg;
+  let kb = knockback(v.dmg, CHARS[v.char].weight, h, mul); if (v.st === 'crouch') kb = div(kb * CROUCH_KB, 100);
+  const heat = a.dmg <= HEAT_FROM ? 0 : a.dmg >= HEAT_TO ? HEAT_TO - HEAT_FROM : a.dmg - HEAT_FROM; kb = div(kb * (1000 + div(HEAT_MAX * 10 * heat, HEAT_TO - HEAT_FROM)), 1000);
+  const sp = div(kb * SPEED, 100);
+  v.vx = div(sp * cosd(h.angle) * dir, 1024);
+  v.vy = div(sp * sind(h.angle), 1024);
+  if (v.ground && v.vy < 0) v.vy = div(-v.vy * 4, 5);   // 地上で下向きに打たれたら跳ね返る
+  if (v.vy > 0) { v.ground = false; v.plat = -2; }
+  v.hitstun = div(kb * STUN, 10) < STUN_MIN ? STUN_MIN : div(kb * STUN, 10);
+  v.st = kb >= TUMBLE_KB ? 'tumble' : 'hitstun';
+  v.t = 0; v.move = ''; v.hitIds = []; v.charge = 0; v.ff = false; v.lag = 0; v.dk = ''; v.airDodged = false; v.noUp = false;
+  if (!proj) a.hitlag = lag; v.hitlag = lag;
+  state.events.push({k: 'hit', slot: v.slot, x: hx, y: hy, v: dmg});
+}
+
+// 相手の体（縦長のカプセル。しゃがむと低くなる）に、中心 (hx, hy)・半径 r の円が触れているか
+export function touches(v, hx, hy, r0) {
+  const c = CHARS[v.char], top = v.st === 'crouch' ? div(c.height * 6, 10) : c.height;
+  const dx = hx - v.x, dy = hy - clamp(hy, v.y + c.width, v.y + top - c.width), r = r0 + c.width;
+  return dx * dx + dy * dy <= r * r;
+}
+export const hittable = v => v.st !== 'dead' && v.inv === 0 && !intangible(v);
+
 // そのフレームに当たった組をすべて集めてから、まとめて反映する（相打ちを公平にするため）
 export function resolveHits(state) {
   const fs = state.fighters, found = [];
@@ -36,12 +70,9 @@ export function resolveHits(state) {
       if (a.t < h.f0 || a.t > h.f1) continue;
       const hx = a.x + h.x * a.face, hy = a.y + h.y;
       for (const v of fs) {
-        if (v === a || v.st === 'dead' || v.inv > 0 || intangible(v) || a.hitIds.includes(v.slot)) continue;
+        if (v === a || !hittable(v) || a.hitIds.includes(v.slot)) continue;
         if (found.some(e => e.a === a && e.v === v)) continue;
-        // やられ判定は縦長のカプセル（足元から頭まで）
-        const c = CHARS[v.char], top = v.st === 'crouch' ? div(c.height * 6, 10) : c.height;   // しゃがむと低くなる
-        const dx = hx - v.x, dy = hy - clamp(hy, v.y + c.width, v.y + top - c.width), r = h.r + c.width;
-        if (dx * dx + dy * dy <= r * r) found.push({a, v, h, m, hx, hy});
+        if (touches(v, hx, hy, h.r)) found.push({a, v, h, m, hx, hy});
       }
     }
   }
@@ -49,31 +80,16 @@ export function resolveHits(state) {
     // 同じ技を続けて当てるほど弱くなる。1 回の振りにつき記録は 1 つ
     if (a.rep === undefined || a.repT !== a.move + ':' + state.frame) { const n = a.q.filter(x => x === a.move).length; a.rep = 1000 - REPEAT_STEP * n < REPEAT_MIN ? REPEAT_MIN : 1000 - REPEAT_STEP * n; a.repT = a.move + ':' + state.frame; if (a.hitIds.length === 0) { a.q.push(a.move); if (a.q.length > REPEAT_MEMORY) a.q.shift(); } }
     const mul = div((m.charge ? 1000 + div(CHARGE_BONUS * a.charge, m.charge.max) : 1000) * a.rep, 1000);
-    const dmg = div(h.dmg * mul, 1000);
-    if (v.st === 'shield') {
-      // ガードで受けた: ％は増えず、耐久が減って少し押される。尽きたら割れる
-      const lag = 4 + div(dmg, 30);
-      v.sh -= dmg * GUARD.dmgMul; v.hitstun = 2 + div(dmg, 12); v.vx = (v.x >= a.x ? 1 : -1) * (40 + div(dmg * 6, 10));
-      a.hitlag = lag; v.hitlag = lag; a.hitIds.push(v.slot);
-      state.events.push({k: 'guard', slot: v.slot, x: hx, y: hy, v: dmg});
-      if (v.sh <= 0) { v.hitlag = 0; breakGuard(v, state.events); }
+    a.hitIds.push(v.slot);
+    // 反撃の構え中に攻撃された: 構えた側は無傷で、攻撃した側が受ける
+    const cm = v.st === 'attack' ? MOVES[v.char][v.move].counter : null;
+    if (cm && v.t >= cm.f0 && v.t <= cm.f1) {
+      const back = div(h.dmg * mul * 13, 10000), dir = a.x >= v.x ? 1 : -1; v.face = dir; v.inv = 20;
+      state.events.push({k: 'counter', slot: v.slot, x: v.x, y: v.y + 1000, v: 0});
+      land(state, v, a, {dmg: back < 80 ? 80 : back, angle: 45, kb: 45, kbg: 85}, 1000, dir, a.x, a.y + 1000);
       continue;
     }
-    v.dmg = v.dmg + dmg > MAX_DMG ? MAX_DMG : v.dmg + dmg;
-    let kb = knockback(v.dmg, CHARS[v.char].weight, h, mul); if (v.st === 'crouch') kb = div(kb * CROUCH_KB, 100);
-    const heat = a.dmg <= HEAT_FROM ? 0 : a.dmg >= HEAT_TO ? HEAT_TO - HEAT_FROM : a.dmg - HEAT_FROM; kb = div(kb * (1000 + div(HEAT_MAX * 10 * heat, HEAT_TO - HEAT_FROM)), 1000);
-    const sp = div(kb * SPEED, 100);
-    v.vx = div(sp * cosd(h.angle) * a.face, 1024);
-    v.vy = div(sp * sind(h.angle), 1024);
-    if (v.ground && v.vy < 0) v.vy = div(-v.vy * 4, 5);   // 地上で下向きに打たれたら跳ね返る
-    if (v.vy > 0) { v.ground = false; v.plat = -2; }
-    v.hitstun = div(kb * STUN, 10) < STUN_MIN ? STUN_MIN : div(kb * STUN, 10);
-    v.st = kb >= TUMBLE_KB ? 'tumble' : 'hitstun';
-    v.t = 0; v.move = ''; v.hitIds = []; v.charge = 0; v.ff = false; v.lag = 0; v.dk = ''; v.airDodged = false;
-    const lag = 4 + div(dmg, 30);
-    a.hitlag = lag; v.hitlag = lag;
-    a.hitIds.push(v.slot);
-    state.events.push({k: 'hit', slot: v.slot, x: hx, y: hy, v: dmg});
+    land(state, a, v, h, mul, a.face, hx, hy);
   }
   for (const f of fs) { delete f.rep; delete f.repT; }
 }

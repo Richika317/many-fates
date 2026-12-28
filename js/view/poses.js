@@ -55,6 +55,10 @@ export const POSE_OF = {
     bair: clip(34, 'k2h', .12, {back: true}),
     uair: three(4, 13, 34, ['upW', 'upS', 'upF'], [36, 50, 12]),
     dair: clip(44, 'k4h', .115),
+    nspecial: three(10, 20, 40, ['a1w', 'a1s', 'a1f']),
+    sspecial: three(9, 24, 46, ['rush0', 'rush', 'a1f']),
+    uspecial: three(4, 22, 44, ['upW', 'upS', 'upF'], [40, 50, 10]),
+    dspecial: [{until: 30, pose: 'shield', rate: 30}, {until: 50, pose: 'idle', rate: 10}],
   },
   elfin: {
     jab1: clip(26, 'e1', .172), jab2: clip(30, 'e2', .24), jab3: clip(30, 'e3', .165),
@@ -70,6 +74,10 @@ export const POSE_OF = {
     bair: clip(32, 'e2h', .14, {back: true}),
     uair: three(3, 11, 30, ['upW', 'upS', 'upF'], [36, 50, 12]),
     dair: clip(42, 'e4h', .155),
+    nspecial: [{until: 10, pose: 'upW', rate: 26}, {until: 22, pose: 'cast', rate: 40}, {until: 36, pose: 'idle', rate: 10}],
+    sspecial: [{until: 14, pose: 'lowW', rate: 26}, {until: 28, pose: 'lowS', rate: 40}, {until: 44, pose: 'idle', rate: 10}],
+    uspecial: [{until: 28, pose: 'upS', rate: 30}, {until: 40, pose: 'fall', rate: 10}],
+    dspecial: [{until: 12, pose: 'upW', rate: 26}, {until: 28, pose: 'cast', rate: 40}, {until: 42, pose: 'idle', rate: 10}],
   },
 };
 
