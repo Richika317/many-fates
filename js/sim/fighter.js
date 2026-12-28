@@ -27,7 +27,7 @@ export const DODGE = {
 // dmgMul 受けた技のダメージ × この値だけ耐久が減る、minHold 最低限出るフレーム、release 解くときの隙、
 // pop 割れたときに打ち上がる速さ、stun 割れて着地したあと動けないフレーム、after 動けるようになったときの耐久
 export const GUARD = {max: 5000, drain: 14, regen: 7, dmgMul: 12, minHold: 4, release: 8, pop: 300, stun: 240, after: 1500};
-const ROLL_SPEED = 160, ROLL_FROM = 4, ROLL_TO = 19;   // 前後回避で進む速さと、進むフレームの範囲
+const ROLL_SPEED = 110, ROLL_FROM = 4, ROLL_TO = 19;   // 前後回避で進む速さと、進むフレームの範囲
 const AIR_DODGE_SPEED = 300, AIR_DODGE_MOVE = 18;       // 方向つき空中回避の初速と、進むフレーム数（その間は落ちない）
 const AIR_DODGE_LAND_LAG = 9;                           // 空中回避中に着地したときの硬直
 const STALE_MAX = 5, STALE_LAG = 2, STALE_HOLD = 240, STALE_STEP = 120;   // 続けて使うと 1 回ごとに隙 +3F・当たらない時間 -1F。時間をおくと戻る
@@ -136,7 +136,7 @@ function startDodge(f, kind, I, ev) {
   f.stale = s < STALE_MAX ? s + 1 : STALE_MAX; f.staleT = STALE_HOLD;
   f.ddx = I.x; f.ddy = I.y; f.dmx = 0;
   if (airborne) f.airDodged = true;
-  if (kind === 'airDir') f.dmx = div(f.vx * 3, 5);   // それまでの横の勢いを上乗せして持ち越す
+  if (kind === 'airDir') f.dmx = f.vx;   // それまでの横の勢いを、そのまま上乗せして持ち越す
   else if (kind === 'rollF' || kind === 'rollB') f.vx = 0;
   // その場回避（地上・空中）は、それまでの勢いをそのまま保つ
   if (ev) ev.push({k: 'dodge', slot: f.slot, x: f.x, y: f.y, v: 0});
@@ -243,7 +243,8 @@ export function stepMovement(f, inp, prevInp, stage, ev) {
     } else if (f.st === 'dodge') {
       if (f.dk === 'airDir' && f.t <= AIR_DODGE_MOVE) {
         // 入れた方向へ進み、だんだん遅くなる。斜めは縦横を縮めて速さをそろえる。この間は落ちない
-        const sp = div(AIR_DODGE_SPEED * (AIR_DODGE_MOVE - f.t + 1), AIR_DODGE_MOVE), k = f.ddx !== 0 && f.ddy !== 0 ? 724 : 1024;
+        // 速さは少しずつ落ちるが、最後まで 4 割は残る（進み終わったあとも勢いで流れる）
+        const sp = div(AIR_DODGE_SPEED * (4 * AIR_DODGE_MOVE + 6 * (AIR_DODGE_MOVE - f.t + 1)), 10 * AIR_DODGE_MOVE), k = f.ddx !== 0 && f.ddy !== 0 ? 724 : 1024;
         f.vx = div(f.ddx * sp * k, 1024) + f.dmx; f.vy = div(f.ddy * sp * k, 1024); noGravity = true;
       } else f.vx = approach(f.vx, 0, AIR_FRICTION);
       if (f.t >= f.lag) { f.st = 'air'; f.t = 0; f.dk = ''; f.lag = 0; }

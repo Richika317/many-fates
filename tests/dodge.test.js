@@ -22,12 +22,12 @@ test('その場回避は決まった間だけ攻撃が当たらない', () => {
 test('ガードと前で前方回避: 前へ移動し、終わると振り向く', () => {
   const f = spawn('astral', 0); f.face = 1; run(f, 1, SHIELD | RIGHT);
   assert.equal(f.dk, 'rollF'); run(f, DODGE.rollF.total, 0);
-  assert.equal(f.st, 'idle'); assert.ok(f.x > 2000 && f.x < 3000, 'x=' + f.x); assert.equal(f.face, -1);
+  assert.equal(f.st, 'idle'); assert.ok(f.x > 1400 && f.x < 1900, 'x=' + f.x); assert.equal(f.face, -1);
 });
 test('ガードと後ろで後方回避: 後ろへ移動し、向きはそのまま。前方回避より隙が大きい', () => {
   const f = spawn('astral', 0); f.face = 1; run(f, 1, SHIELD | LEFT);
   assert.equal(f.dk, 'rollB'); run(f, DODGE.rollB.total, 0);
-  assert.equal(f.st, 'idle'); assert.ok(f.x < -2000 && f.x > -3000, 'x=' + f.x); assert.equal(f.face, 1); assert.ok(DODGE.rollB.total > DODGE.rollF.total);
+  assert.equal(f.st, 'idle'); assert.ok(f.x < -1400 && f.x > -1900, 'x=' + f.x); assert.equal(f.face, 1); assert.ok(DODGE.rollB.total > DODGE.rollF.total);
 });
 test('前後回避は台の端で止まり、落ちない', () => { const f = spawn('astral', altar.ground.x1 - 300); f.face = 1; run(f, 1, SHIELD | RIGHT); run(f, 40, 0); assert.equal(f.ground, true); assert.equal(f.x, altar.ground.x1); });
 test('床の上でガードと下を入れると、床を降りずにその場回避になる', () => {
@@ -98,4 +98,8 @@ test('その場回避は終わり際を攻撃で打ち切れる', () => {
 });
 test('空中回避は続けて使っても隙は増えず、当たらない時間だけが減る', () => {
   const f = spawn(); f.stale = 3; run(f, A.jumpSquat + 1, JUMP); run(f, 6, JUMP); run(f, 1, SHIELD); assert.equal(f.lag, DODGE.air.total); assert.ok(f.di1 < DODGE.air.i1);
+});
+test('方向つきの空中回避は、進み終わったあとも勢いが残って流れる', () => {
+  const f = spawn(); run(f, A.jumpSquat + 1, JUMP); run(f, 8, JUMP); run(f, 1, SHIELD | RIGHT); run(f, 19, 0);
+  assert.ok(f.vx >= 90, '進み終わった直後の横の速さ ' + f.vx); const x = f.x; run(f, 10, 0); assert.ok(f.x - x >= 600, 'その後も流れる ' + (f.x - x));
 });
