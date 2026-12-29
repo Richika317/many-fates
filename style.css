@@ -237,3 +237,34 @@ td,th{padding:4px 8px;border-bottom:1px solid rgba(255,255,255,.1);text-align:le
 @keyframes rrow{from{opacity:0;transform:translateX(60px)}}
 .rk{width:44px;text-align:center;font:italic 900 40px/1 Georgia,serif;color:#b9bbdc}.rrow.win .rk{color:var(--gold);font-size:52px;text-shadow:0 3px 0 #14132c}
 .rbtn{animation:rrow .4s .95s both}
+
+/* ==== 4 人まで・CPU ==== */
+.rules button{min-width:34px}
+.tile .marks{position:absolute;top:4px;left:4px;right:4px;display:flex;gap:3px;flex-wrap:wrap}.tile .marks i{position:static!important;padding:1px 6px;font-size:11px}
+.tile.pa{border-color:var(--c);box-shadow:0 0 16px var(--c)}
+.panels.n3,.panels.n4{gap:10px;width:min(1240px,97vw)}
+.panels.n3 .panel,.panels.n4 .panel{height:clamp(150px,30vh,250px)}
+.panels.n3 .pinfo,.panels.n4 .pinfo{width:66%;padding:10px 10px}
+.panels.n4 .panel .cut{width:50%;left:-10%}
+.panels.n3 .pinfo .who,.panels.n4 .pinfo .who{font-size:26px;flex-wrap:wrap;gap:6px}
+.panels.n3 .pname,.panels.n4 .pname{font-size:clamp(16px,2.6vh,22px)}
+.kind button{border-radius:999px;border:1px solid rgba(255,255,255,.35);background:rgba(0,0,0,.4);color:#dcdcf2;font-weight:800}
+.kind button.on{background:var(--c);color:#14132c;border-color:#fff}
+.lv{display:flex;align-items:center;gap:6px;margin-top:10px;font-size:12px;flex-wrap:wrap}
+.lv span{color:var(--gold);font-weight:800;letter-spacing:.1em}
+.lv b{min-width:58px;text-align:center;font:italic 900 22px Georgia,serif;color:#fff}
+.lv button{width:30px;height:30px;border-radius:50%;border:1px solid var(--gold);background:rgba(243,213,138,.14);color:var(--gold);font-size:12px}
+.lv input{flex:1 1 100%;min-width:0;accent-color:var(--gold);pointer-events:auto}
+.hud .bar.n3{gap:clamp(10px,3vw,60px)}.hud .bar.n4{gap:clamp(6px,1.4vw,26px)}
+.bar.n4 .pl{min-width:214px;height:80px;padding-right:12px}.bar.n4 .pl .face{width:68px;height:68px}.bar.n4 .pl .dmg{font-size:46px}.bar.n4 .pl .dmg small{font-size:18px}.bar.n4 .pl .st i{width:18px;height:18px}
+.bar.n3 .pl{min-width:236px}
+.pl .nm b{white-space:nowrap}
+/* 試合前: 3〜4 人は縦の帯で並べる */
+.splash.n3 .sp,.splash.n4 .sp{position:absolute;top:0;bottom:0;clip-path:polygon(14% 0,100% 0,86% 100%,0 100%)}
+.splash.n3 .sp{width:42%}.splash.n3 .sp0{left:-4%}.splash.n3 .sp1{left:29%;right:auto}.splash.n3 .sp2{left:62%}
+.splash.n4 .sp{width:33%}.splash.n4 .sp0{left:-4%}.splash.n4 .sp1{left:21%;right:auto}.splash.n4 .sp2{left:46%}.splash.n4 .sp3{left:71%}
+.splash.n3 .sp1 img,.splash.n4 .sp1 img{transform:none}
+.splash.n3 .spn,.splash.n4 .spn{left:16%!important;right:auto!important;text-align:left!important;font-size:clamp(18px,3.6vh,34px)}
+.splash.n3 .spn b,.splash.n4 .spn b{font-size:clamp(14px,2.6vh,24px)}
+.splash.n3 .spv,.splash.n4 .spv{top:38%;font-size:clamp(70px,18vh,170px)}
+.splash.in .sp2{animation:spr .42s .08s cubic-bezier(.2,1.2,.4,1) both}.splash.in .sp3{animation:spr .42s .16s cubic-bezier(.2,1.2,.4,1) both}

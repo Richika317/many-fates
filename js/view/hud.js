@@ -9,14 +9,14 @@ export const dmgColor = d => { const p = d / 10; return p < 40 ? '#ffffff' : p <
 
 export class Hud {
   constructor(root) { this.root = root; this.box = el('div', 'hud'); this.box.hidden = true; root.append(this.box); this.ps = []; }
-  start(state) {
+  start(state, labels = []) {
     this.box.innerHTML = ''; this.box.hidden = false;
     this.clock = el('div', 'clock'); this.big = el('div', 'big'); this.bar = el('div', 'bar');
-    this.box.append(this.clock, this.big, this.bar);
+    this.box.append(this.clock, this.big, this.bar); this.bar.className = 'bar n' + state.fighters.length;
     this.ps = state.fighters.map(f => {
       const p = el('div', 'pl'); p.style.setProperty('--c', SLOT_COLOR[f.slot]);
       const face = el('img', 'face'); face.src = `./img/fc_${f.char}.webp`; face.alt = '';
-      const info = el('div', 'info'), name = el('div', 'nm', `<b>${f.slot + 1}P</b>${CHARS[f.char].name}`), dmg = el('div', 'dmg'), st = el('div', 'st');
+      const info = el('div', 'info'), name = el('div', 'nm', `<b>${labels[f.slot] || f.slot + 1 + 'P'}</b>${CHARS[f.char].name}`), dmg = el('div', 'dmg'), st = el('div', 'st');
       info.append(dmg, name); p.append(face, info, st); this.bar.append(p); return {p, dmg, st, last: -1, stocks: -1, char: f.char};
     });
     this.update(state);

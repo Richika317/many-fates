@@ -9,6 +9,7 @@ import {STAGES} from '../sim/stage.js';
 import {CHARS} from '../sim/chars.js';
 import {createMatch, step, result} from '../sim/match.js';
 import {Controls} from './controls.js';
+import {Cpu} from './ai.js';
 import {makeLoop} from './loop.js';
 import {Profiles} from './profiles.js';
 import {openKeyConfig} from './keyconfig.js';
@@ -21,11 +22,15 @@ const showStage = id => { for (const k in stages) stages[k].group.visible = k ==
 const fx = new FxView(view.scene);
 const size = () => { const s = view.resize(); fx.resize(s.h, s.pr); }; addEventListener('resize', size); size();
 
-const cfg = {chars: ['astral', 'elfin'], stocks: 3, p2: 'dummy', stage: 'altar'};
+// 参加する人数（2〜4）と、枠ごとの設定。kind: human = 人が操作 / cpu = コンピューター、lv: CPU の強さ 1〜9
+const cfg = {count: 2, slots: [{kind: 'human', char: 'astral', lv: 3}, {kind: 'cpu', char: 'elfin', lv: 3}, {kind: 'cpu', char: 'astral', lv: 3}, {kind: 'cpu', char: 'elfin', lv: 3}], stocks: 3, stage: 'altar',
+  get chars() { return this.slots.slice(0, this.count).map(s => s.char); }, set chars(list) { list.forEach((c, i) => { this.slots[i].char = c; }); }};
+const players = () => cfg.slots.slice(0, cfg.count);
+let cpus = [];
 showStage(cfg.stage);
 const safeStorage = (() => { try { return window.localStorage; } catch { return {getItem: () => null, setItem() {}}; } })();
 const profiles = new Profiles(safeStorage);
-const useProfiles = () => controls.setProfiles([0, 1].map(i => profiles.get(profiles.selected(i))));
+const useProfiles = () => controls.setProfiles([0, 1, 2, 3].map(i => profiles.get(profiles.selected(i))));
 useProfiles();
 let state = null, views = [], mode = 'menu', countdown = 0, paused = false, endT = 0, screen = 'title', active = 0, stats = [];
 const cache = new Map();   // スロットとキャラごとに、読み込んだ見た目を使い回す
@@ -73,21 +78,24 @@ function drawMenu() {
     return;
   }
   if (screen === 'chars') {
+    const P = players();
     const opt = (k, v, label) => `<button data-k="${k}" data-v="${v}" class="${String(cfg[k]) === String(v) ? 'on' : ''}">${label}</button>`;
-    const tile = c => `<button class="tile ${cfg.chars.map((x, i) => x === c ? 'p' + i : '').join(' ')}" data-pick="${c}"><img src="./img/fc_${c}.webp" alt=""><b>${CHARS[c].name}</b>${cfg.chars.map((x, i) => x === c ? `<i style="background:${SLOT_COLOR[i]}">${i + 1}P</i>` : '').join('')}</button>`;
-    const panel = i => `<section class="panel ${active === i ? 'act' : ''}" data-panel="${i}" style="--c:${SLOT_COLOR[i]}"><img class="cut" src="./img/cut_${cfg.chars[i]}.webp" alt="">
-        <div class="pinfo"><div class="who">${i + 1}P${i === 1 ? `<span class="kind">${opt('p2', 'human', 'プレイヤー')}${opt('p2', 'dummy', '動かない相手')}</span>` : ''}</div><div class="pname">${CHARS[cfg.chars[i]].name}</div>
-        <div class="prof"><span>操作</span><select data-prof="${i}">${profiles.names().map(n => `<option ${n === profiles.selected(i) ? 'selected' : ''}>${n}</option>`).join('')}</select><button data-cfg="${i}">キーコンフィグ</button></div></div></section>`;
-    menu.innerHTML = `<header class="bar"><button class="back" data-go="title">もどる</button><h2>ファイターを選ぶ</h2><div class="rules"><span>ストック</span>${opt('stocks', 2, '2')}${opt('stocks', 3, '3')}<span class="fixed">制限時間 8分</span></div></header>
+    const tile = c => `<button class="tile ${P.some((x, i) => x.char === c && i === active) ? 'pa' : ''}" data-pick="${c}" style="--c:${SLOT_COLOR[active]}"><img src="./img/fc_${c}.webp" alt=""><b>${CHARS[c].name}</b><span class="marks">${P.map((x, i) => x.char === c ? `<i style="background:${SLOT_COLOR[i]}">${x.kind === 'cpu' ? 'CPU' : i + 1 + 'P'}</i>` : '').join('')}</span></button>`;
+    const panel = (p, i) => `<section class="panel ${active === i ? 'act' : ''} ${p.kind}" data-panel="${i}" style="--c:${SLOT_COLOR[i]}"><img class="cut" src="./img/cut_${p.char}.webp" alt="">
+        <div class="pinfo"><div class="who">${p.kind === 'cpu' ? 'CPU' : i + 1 + 'P'}<span class="kind"><button data-kind="${i}:human" class="${p.kind === 'human' ? 'on' : ''}">プレイヤー</button><button data-kind="${i}:cpu" class="${p.kind === 'cpu' ? 'on' : ''}">CPU</button></span></div><div class="pname">${CHARS[p.char].name}</div>
+        ${p.kind === 'cpu' ? `<div class="lv"><span>つよさ</span><button data-lv="${i}:-1" aria-label="弱くする">◀</button><b>Lv.${p.lv}</b><button data-lv="${i}:1" aria-label="強くする">▶</button><input type="range" min="1" max="9" value="${p.lv}" data-lvr="${i}" aria-label="CPU のつよさ"></div>`
+          : `<div class="prof"><span>操作</span><select data-prof="${i}">${profiles.names().map(n => `<option ${n === profiles.selected(i) ? 'selected' : ''}>${n}</option>`).join('')}</select><button data-cfg="${i}">キーコンフィグ</button></div>`}</div></section>`;
+    menu.innerHTML = `<header class="bar"><button class="back" data-go="home">もどる</button><h2>ファイターを選ぶ</h2><div class="rules"><span>人数</span>${opt('count', 2, '2')}${opt('count', 3, '3')}${opt('count', 4, '4')}<span>ストック</span>${opt('stocks', 2, '2')}${opt('stocks', 3, '3')}<span class="fixed">制限時間 8分</span></div></header>
       <div class="roster">${Object.keys(CHARS).map(tile).join('')}${'<div class="tile lock"><b>？</b></div>'.repeat(6)}</div>
       <p class="note" id="padnote"></p>
-      <div class="panels">${panel(0)}${panel(1)}</div>
+      <div class="panels n${cfg.count}">${P.map(panel).join('')}</div>
       <footer class="foot">${KEY_HELP}<button class="next" data-go="stage">ステージ選択へ</button></footer>`;
-    const n = controls.padCount();
-    $('padnote').textContent = (active === 0 ? '1P' : '2P') + ' のファイターを選んでいます。下の枠を押すと選ぶ人が切り替わります。' + (cfg.p2 === 'human' && n === 0 ? ' 2人で対戦するにはコントローラーをつないでください。' : '');
+    const n = controls.padCount(), humans = P.filter(p => p.kind === 'human').length;
+    $('padnote').textContent = (P[active].kind === 'cpu' ? 'CPU' : active + 1 + 'P') + ' のファイターを選んでいます。下の枠を押すと選ぶ枠が切り替わります。'
+      + (humans === 0 ? ' 全員 CPU なので、観戦になります。' : humans > 1 && n < humans - 1 ? ` プレイヤー ${humans} 人で遊ぶには、コントローラーがあと ${humans - 1 - n} 台必要です。` : '');
     return;
   }
-  menu.innerHTML = `<header class="bar"><button class="back" data-go="chars">もどる</button><h2>ステージを選ぶ</h2><div class="rules"><span>${CHARS[cfg.chars[0]].name}</span><em>VS</em><span>${CHARS[cfg.chars[1]].name}</span></div></header>
+  menu.innerHTML = `<header class="bar"><button class="back" data-go="chars">もどる</button><h2>ステージを選ぶ</h2><div class="rules">${players().map((p, i) => `<span style="color:${SLOT_COLOR[i]}">${CHARS[p.char].name}</span>`).join('<em>VS</em>')}</div></header>
     <div class="stages">${Object.keys(STAGES).map(id => `<button class="stg ${cfg.stage === id ? 'on' : ''}" data-stage="${id}">${thumb(id)}<b>${STAGES[id].name}</b><small>${STAGE_NOTE[id] || ''}</small></button>`).join('')}</div>
     <footer class="foot"><span></span><button class="next go" data-go="fight">対戦開始</button></footer>`;
 }
@@ -98,12 +106,15 @@ menu.addEventListener('click', e => {
   if (b.dataset.go) { go(b.dataset.go); return; }
   if (b.dataset.help) { showOverlay(`<div class="help"><h3>あそびかた</h3><p>相手を攻撃して％をためると、よく吹っ飛ぶようになります。画面の外まで飛ばすと撃墜。ストックがなくなった方の負けです。</p>${KEY_HELP.replace('<details>', '<details open>')}<button data-a="x">とじる</button></div>`, () => { overlay.hidden = true; }); return; }
   if (b.dataset.cfg !== undefined) { menu.hidden = true; openKeyConfig({root: ui, profiles, controls, slot: +b.dataset.cfg, onClose: () => { useProfiles(); menu.hidden = false; drawMenu(); }}); return; }
-  if (b.dataset.pick) { cfg.chars[active] = b.dataset.pick; if (active === 0) active = 1; }
+  if (b.dataset.pick) { cfg.slots[active].char = b.dataset.pick; active = (active + 1) % cfg.count; }
+  else if (b.dataset.kind) { const [i, k] = b.dataset.kind.split(':'); cfg.slots[+i].kind = k; active = +i; }
+  else if (b.dataset.lv) { const [i, d] = b.dataset.lv.split(':'); cfg.slots[+i].lv = Math.max(1, Math.min(9, cfg.slots[+i].lv + +d)); active = +i; }
   else if (b.dataset.stage) { cfg.stage = b.dataset.stage; showStage(cfg.stage); }
-  else if (b.dataset.k) cfg[b.dataset.k] = b.dataset.k === 'stocks' ? +b.dataset.v : b.dataset.v;
+  else if (b.dataset.k) { cfg[b.dataset.k] = +b.dataset.v; if (active >= cfg.count) active = 0; }
   drawMenu();
 });
 menu.addEventListener('change', e => { if (e.target.dataset.prof !== undefined) { profiles.select(+e.target.dataset.prof, e.target.value); useProfiles(); } });
+menu.addEventListener('input', e => { const i = e.target.dataset.lvr; if (i !== undefined) { cfg.slots[+i].lv = +e.target.value; e.target.parentNode.querySelector('b').textContent = 'Lv.' + e.target.value; } });
 addEventListener('keydown', e => { if (mode === 'menu' && screen === 'title' && !menu.hidden && !e.repeat) go('home'); });
 addEventListener('gamepadconnected', () => { if (mode === 'menu' && !menu.hidden) drawMenu(); });
 ui.append(menu); drawMenu();
@@ -122,10 +133,10 @@ async function start() {
   try {
     for (const v of views) v.hide();
     views = [];
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < cfg.count; i++) {
       const key = i + ':' + cfg.chars[i];
       if (!cache.has(key)) cache.set(key, await FighterView.create(view.scene, cfg.chars[i], i));
-      views.push(cache.get(key));
+      views.push(cache.get(key)); cache.get(key).setLabel(i, cfg.slots[i].kind === 'cpu' ? 'CPU' : i + 1 + 'P');
     }
   } catch (e) {
     console.error(e); mode = 'menu';
@@ -134,11 +145,14 @@ async function start() {
   }
   overlay.hidden = true;
   showStage(cfg.stage); stats = cfg.chars.map(() => ({taken: 0, falls: 0}));
+  cpus = players().map((p, i) => p.kind === 'cpu' ? new Cpu(p.lv, (Math.random() * 1e9 | 0) + i) : null);
   state = createMatch({stage: cfg.stage, stocks: cfg.stocks, players: cfg.chars.map(c => ({char: c}))});
-  fx.views = views; fx.clear(); fx.warm(view.renderer, view.camera); view.snap(); hud.start(state); hud.box.classList.remove('fin');
+  fx.views = views; fx.clear(); fx.warm(view.renderer, view.camera); view.snap(); hud.start(state, players().map((p, i) => p.kind === 'cpu' ? 'CPU Lv.' + p.lv : i + 1 + 'P')); hud.box.classList.remove('fin');
   // 試合前: 対戦する 2 人とステージ名を見せてから、カウントに入る
-  const side = i => `<div class="sp sp${i}" style="--c:${SLOT_COLOR[i]}"><img src="./img/cut_${cfg.chars[i]}.webp" alt=""><div class="spn"><b>${i + 1}P</b>${CHARS[cfg.chars[i]].name}</div></div>`;
-  splash.innerHTML = `${side(0)}${side(1)}<div class="spv">VS</div><div class="sps">${STAGES[cfg.stage].name}</div>`; splash.hidden = false; splash.classList.remove('out'); void splash.offsetWidth; splash.classList.add('in');
+  const who = i => cfg.slots[i].kind === 'cpu' ? 'CPU Lv.' + cfg.slots[i].lv : i + 1 + 'P';
+  const side = i => `<div class="sp sp${i}" style="--c:${SLOT_COLOR[i]}"><img src="./img/cut_${cfg.chars[i]}.webp" alt=""><div class="spn"><b>${who(i)}</b>${CHARS[cfg.chars[i]].name}</div></div>`;
+  splash.className = 'splash n' + cfg.count;
+  splash.innerHTML = `${players().map((_, i) => side(i)).join('')}<div class="spv">VS</div><div class="sps">${STAGES[cfg.stage].name}</div>`; splash.hidden = false; splash.classList.remove('out'); void splash.offsetWidth; splash.classList.add('in');
   hud.box.classList.add('pre'); au.sfx('ready', {v: .7});
   mode = 'count'; countdown = INTRO + COUNT; paused = false; loop.reset();
 }
@@ -147,10 +161,10 @@ function toMenu(to = 'chars') { mode = 'menu'; overlay.hidden = true; splash.hid
 function finish() {
   const r = result(state), win = r.type === 'win' ? r.slot : -1, why = state.timer <= 0 ? 'TIME UP' : 'GAME SET';
   const order = [...state.fighters].sort((a, b) => (b.slot === win) - (a.slot === win) || b.stocks - a.stocks || a.dmg - b.dmg), rank = f => win < 0 ? '-' : order.indexOf(f) + 1;
-  const row = f => `<div class="rrow ${f.slot === win ? 'win' : ''}" style="--c:${SLOT_COLOR[f.slot]}"><span class="rk">${rank(f)}</span><img src="./img/fc_${f.char}.webp" alt=""><div class="rn"><b>${f.slot + 1}P</b>${CHARS[f.char].name}</div>
+  const row = f => `<div class="rrow ${f.slot === win ? 'win' : ''}" style="--c:${SLOT_COLOR[f.slot]}"><span class="rk">${rank(f)}</span><img src="./img/fc_${f.char}.webp" alt=""><div class="rn"><b>${cfg.slots[f.slot].kind === 'cpu' ? 'CPU Lv.' + cfg.slots[f.slot].lv : f.slot + 1 + 'P'}</b>${CHARS[f.char].name}</div>
       <dl><dt>残りストック</dt><dd>${f.stocks}</dd><dt>撃墜された回数</dt><dd>${stats[f.slot].falls}</dd><dt>受けたダメージ</dt><dd>${(stats[f.slot].taken / 10).toFixed(1)}%</dd></dl></div>`;
   showOverlay(`<div class="res" style="--c:${win >= 0 ? SLOT_COLOR[win] : '#f3d58a'}"><div class="rbg"></div><div class="rword">${win >= 0 ? 'WINNER' : 'DRAW'}</div>${win >= 0 ? `<img class="rcut" src="./img/cut_${state.fighters[win].char}.webp" alt="">` : ''}
-      <div class="rmain"><p class="why">${why}</p><h2>${win >= 0 ? `<small>${win + 1}P WIN!</small>${CHARS[state.fighters[win].char].name}` : '引き分け'}</h2>
+      <div class="rmain"><p class="why">${why}</p><h2>${win >= 0 ? `<small>${cfg.slots[win].kind === 'cpu' ? 'CPU' : win + 1 + 'P'} WIN!</small>${CHARS[state.fighters[win].char].name}` : '引き分け'}</h2>
       <div class="rrows">${order.map(row).join('')}</div>
       <div class="rbtn"><button data-a="again">もう一度</button><button data-a="chars">ファイター選択へ</button><button data-a="stage">ステージ選択へ</button></div></div></div>`, a => { if (a === 'again') start(); else toMenu(a); });
   hud.say(''); hud.hide();
@@ -169,8 +183,11 @@ function stepFn() {
   }
   if (mode === 'end') { if (--endT <= 0) finish(); return; }
   if (mode !== 'fight' || paused) return;
-  if (controls.takeLost()) { paused = true; showOverlay('<h2>コントローラーが外れました</h2><p>つなぎ直してから再開してください。</p><button data-a="go">再開</button><button data-a="menu">設定に戻る</button>', a => { if (a === 'go') { paused = false; overlay.hidden = true; loop.reset(); } else toMenu(); }); return; }
-  state = step(state, controls.poll(state.fighters.length, cfg.p2 === 'human' ? 2 : 1));
+  if (controls.takeLost() && players().some(p => p.kind === 'human')) { paused = true; showOverlay('<h2>コントローラーが外れました</h2><p>つなぎ直してから再開してください。</p><button data-a="go">再開</button><button data-a="menu">設定に戻る</button>', a => { if (a === 'go') { paused = false; overlay.hidden = true; loop.reset(); } else toMenu(); }); return; }
+  // 人の入力と CPU の入力を、枠ごとに合わせる
+  const inp = controls.poll(state.fighters.length, players().map(p => p.kind === 'human'));
+  cpus.forEach((c, i) => { if (c) inp[i] = c.think(state, i); });
+  state = step(state, inp);
   fx.consume(state);
   for (const e of state.events) {
     if (e.k === 'hit') { stats[e.slot].taken += e.v; hud.hurt(e.slot, e.v); }

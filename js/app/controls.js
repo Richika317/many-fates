@@ -51,15 +51,18 @@ export class Controls {
     return {x, y, attack: b(PAD.attack), special: b(PAD.special), jump: b(PAD.jump) || this.frame - s.jumpAt < 3 || !!s.upHeld, shield: b(PAD.shield), grab: b(PAD.grab),
       cx: cx > TILT ? 1 : cx < -TILT ? -1 : 0, cy: cy > TILT ? 1 : cy < -TILT ? -1 : 0, run: a.run, ctilt: prof.cStick === 'tilt', lv: dx ? 3 : Math.abs(sx) < .5 ? 1 : Math.abs(sx) < FLICK_TO ? 2 : 3};
   }
-  // スロットごとの入力整数。humans: 人が操作するスロット数（残りは 0 = 動かない）
-  // 1 人: キーボードと 1 台目のコントローラーの両方で操作できる。2 人以上: コントローラーが足りる分はコントローラー、足りなければ 1P がキーボード
+  // スロットごとの入力整数。humans: 人が操作するスロット数（先頭から）、または スロットごとに「人が操作するか」の配列。人でないスロットは 0
+  // 1 人: キーボードと 1 台目のコントローラーの両方で操作できる。2 人以上: コントローラーが足りる分はコントローラー、足りなければ最初の人がキーボード
   poll(slots, humans) {
     this.frame++;
-    const pads = this.padList(), P = i => this.profs[i] || this.profs[0], kb = this.keyboard(P(0)), out = new Array(slots).fill(0);
+    const pads = this.padList(), P = i => this.profs[i] || this.profs[0], out = new Array(slots).fill(0);
+    const who = []; for (let i = 0; i < slots; i++) if (Array.isArray(humans) ? humans[i] : i < humans) who.push(i);
+    if (!who.length) return out;
+    const kb = this.keyboard(P(who[0]));
     const merge = (a, b) => b ? {x: a.x || b.x, y: a.y || b.y, attack: a.attack || b.attack, special: a.special || b.special, jump: a.jump || b.jump, shield: a.shield || b.shield, grab: a.grab || b.grab, cx: a.cx || b.cx, cy: a.cy || b.cy, run: a.run || b.run, ctilt: a.ctilt || b.ctilt, lv: b.x ? b.lv : a.lv} : a;
-    if (humans <= 1) out[0] = pack(merge(kb, pads.length ? this.pad(pads[0], P(0)) : null));
-    else if (pads.length >= humans) for (let i = 0; i < humans; i++) out[i] = pack(i === 0 ? merge(this.pad(pads[0], P(0)), kb) : this.pad(pads[i], P(i)));
-    else { out[0] = pack(kb); for (let i = 1; i < humans; i++) { const p = pads[i - 1] !== undefined ? this.pad(pads[i - 1], P(i)) : null; out[i] = p ? pack(p) : 0; } }
+    if (who.length === 1) out[who[0]] = pack(merge(kb, pads.length ? this.pad(pads[0], P(who[0])) : null));
+    else if (pads.length >= who.length) who.forEach((slot, k) => { out[slot] = pack(k === 0 ? merge(this.pad(pads[0], P(slot)), kb) : this.pad(pads[k], P(slot))); });
+    else { out[who[0]] = pack(kb); for (let k = 1; k < who.length; k++) { const p = pads[k - 1] !== undefined ? this.pad(pads[k - 1], P(who[k])) : null; out[who[k]] = p ? pack(p) : 0; } }
     return out;
   }
   padCount() { return this.padList().length; }

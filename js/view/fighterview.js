@@ -13,9 +13,13 @@ const MODEL_H = {astral: 1.574, elfin: 1.611};   // モデルの元の身長
 const YAW = 1.2;                                  // 横向きから少しだけ手前へ向ける（ラジアン）
 export const SLOT_COLOR = ['#ff5a5a', '#4f8dff', '#ffc93c', '#4fd07a'];
 
+// 頭の上の札（「1P」や「CPU」）を描く
+function drawTag(c, slot, text) {
+  const g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height);
+  g.font = `900 ${text.length > 2 ? 34 : 40}px system-ui,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 8; g.strokeStyle = '#1a1830'; g.strokeText(text, 64, 34); g.fillStyle = SLOT_COLOR[slot]; g.fillText(text, 64, 34);
+}
 function tag(slot) {
-  const c = document.createElement('canvas'); c.width = 128; c.height = 64; const g = c.getContext('2d');
-  g.font = '900 40px system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 8; g.strokeStyle = '#1a1830'; g.strokeText((slot + 1) + 'P', 64, 34); g.fillStyle = SLOT_COLOR[slot]; g.fillText((slot + 1) + 'P', 64, 34);
+  const c = document.createElement('canvas'); c.width = 128; c.height = 64; drawTag(c, slot, (slot + 1) + 'P');
   const s = new THREE.Sprite(new THREE.SpriteMaterial({map: new THREE.CanvasTexture(c), depthTest: false, transparent: true})); s.scale.set(.9, .45, 1); s.renderOrder = 10; return s;
 }
 
@@ -118,5 +122,7 @@ export class FighterView {
     const ghost = intangible(f), dizzy = f.st === 'stun', sh = this.k.shared; sh.flashC.value.set(dizzy ? '#ffe27a' : f.inv > 0 || ghost ? '#bfe4ff' : '#ffffff');
     sh.flash.value = this.flashT > 0 ? .7 : ghost ? .5 : dizzy ? (Math.floor(f.t / 8) % 2 ? .35 : .1) : f.inv > 0 ? (Math.floor(f.inv / 5) % 2 ? .45 : 0) : 0;
   }
+  // 札の文字を変える（CPU のときなど）
+  setLabel(slot, text) { if (this.label === text) return; this.label = text; drawTag(this.tag.material.map.image, slot, text); this.tag.material.map.needsUpdate = true; }
   hide() { this.g.visible = this.tag.visible = this.bubble.visible = false; }
 }
