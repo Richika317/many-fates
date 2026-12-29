@@ -90,7 +90,7 @@ export const hittable = v => v.st !== 'dead' && v.inv === 0 && !intangible(v);
 function release(a, v) {
   a.partner = -1; v.partner = -1;
   // つかみ抜け: 両方に同じ長さの硬直。放されたほうは、しばらくつかまれない
-  if (v.st === 'held') { v.st = 'hitstun'; v.t = 0; v.hitstun = a.st === 'hold' ? GRABS.releaseLag : 10; v.vx = a.face * 70; v.vy = 0; v.gi = GRABS.immune; if (!v.ground) { v.vy = 110; v.jumps = 1; } }
+  if (v.st === 'held') { v.st = 'hitstun'; v.t = 0; v.hitstun = a.st === 'hold' ? GRABS.releaseLag : 12; v.vx = a.face * 70; v.vy = 0; v.gi = GRABS.immune; if (!v.ground) { v.vy = 110; v.jumps = 1; } }
   if (a.st === 'hold') { a.st = 'land'; a.t = 0; a.lag = GRABS.releaseLag; a.vx = -a.face * 40; }
 }
 // つかみの進行: つかむ → つかみ攻撃 / 投げ / 時間切れで放す。inputs は今の入力、prev は 1 フレーム前の入力
@@ -99,8 +99,9 @@ export function resolveGrabs(state, inputs, prev) {
   // どちらかが役を外れていたら（攻撃された・撃墜されたなど）関係を解く
   for (const f of fs) {
     if (f.partner < 0) continue;
-    const p = fs[f.partner], ok = p.partner === f.slot && ((f.st === 'hold' && p.st === 'held') || (f.st === 'held' && p.st === 'hold'));
-    if (!ok) { if (f.st === 'hold') release(f, p); else if (p.st === 'hold') release(p, f); else { if (p.partner === f.slot) release(p, f); else release(f, f); } }
+    const holding = s => s === 'hold' || s === 'throw';
+    const p = fs[f.partner], ok = p.partner === f.slot && ((holding(f.st) && p.st === 'held') || (f.st === 'held' && holding(p.st)));
+    if (!ok) { if (holding(f.st)) release(f, p); else if (holding(p.st)) release(p, f); else { if (p.partner === f.slot) release(p, f); else release(f, f); } }
   }
   const want = new Map();
   for (const a of fs) {
@@ -139,15 +140,14 @@ export function resolveGrabs(state, inputs, prev) {
     const fresh = (x !== 0 && x !== px) || (y !== 0 && y !== py);
     if ((x !== 0 || y !== 0) && a.t >= 2 && (fresh || a.t >= 14)) {
       const id = y > 0 ? 'u' : y < 0 ? 'd' : x === a.face ? 'f' : 'b';
-      if (id === 'b') { a.face = -a.face; v.x = a.x + a.face * GRABS.offset; }
-      a.partner = -1; v.partner = -1; a.st = 'throw'; a.t = 0; a.lag = GRABS.throwLag; v.st = 'hitstun'; v.gi = GRABS.immune;
-      state.events.push({k: 'throw', slot: a.slot, x: v.x, y: v.y + 1000, v: 0});
-      land(state, a, v, THROWS[id], 1000, a.face, v.x, v.y + 1000);
+      // 投げの動きに入る。相手が手を離れるのは THROWS[id].at フレーム目（後ろ投げはその瞬間に振り向く）
+      a.st = 'throw'; a.t = 0; a.dk = 't' + id; a.lag = THROWS[id].total;
     } else if ((inp & 16) && !(old & 16) && a.pc === 0) {
       v.dmg = v.dmg + GRABS.pummel > MAX_DMG ? MAX_DMG : v.dmg + GRABS.pummel; a.pc = GRABS.pummelGap;
       state.events.push({k: 'hit', slot: v.slot, x: v.x, y: v.y + 1000, v: GRABS.pummel});
     } else if (a.t >= a.lag) release(a, v);
   }
+  stepThrows(state);
 }
 
 // ベクトル変更: turn 角度の変わる最大（度）、minAngle これより浅い吹っ飛びには効かない、lsiBelow 変更後の角度がこれ未満なら速さも変わる（上で up/1000 倍、下で down/1000 倍）
@@ -179,6 +179,21 @@ export function hitlagFrame(f, inp, prev, ground) {
   if (f.hitlag > 0) { if ((x !== 0 || y !== 0) && (x !== px || y !== py) && f.sdT === 0) { nudge(f, x, y, SDI.shift, ground); f.sdT = SDI.gap; } return; }
   if (x !== 0 || y !== 0) nudge(f, x, y, SDI.auto, ground);
   applyDI(f, inp);
+}
+
+// 投げの進行: 離す瞬間まで相手を手元に保ち、その瞬間に飛ばす（resolveGrabs の最後に呼ぶ）
+function stepThrows(state) {
+  const fs = state.fighters;
+  for (const a of fs) {
+    if (a.st !== 'throw' || a.partner < 0) continue;
+    const v = fs[a.partner], id = a.dk.slice(1), T = THROWS[id];
+    v.x = a.x + a.face * GRABS.offset; v.y = a.y; v.ground = a.ground; v.plat = a.plat; v.face = -a.face; v.vx = 0; v.vy = 0;
+    if (a.hitlag > 0 || a.t < T.at) continue;
+    if (id === 'b') { a.face = -a.face; v.x = a.x + a.face * GRABS.offset; }
+    a.partner = -1; v.partner = -1; v.st = 'hitstun'; v.gi = GRABS.immune;
+    state.events.push({k: 'throw', slot: a.slot, x: v.x, y: v.y + 1000, v: 0});
+    land(state, a, v, T, 1000, a.face, v.x, v.y + 1000);
+  }
 }
 
 // そのフレームに当たった組をすべて集めてから、まとめて反映する（相打ちを公平にするため）

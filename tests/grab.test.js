@@ -43,12 +43,20 @@ test('つかんでいる間に攻撃で、つかみ攻撃（少しずつダメ�
   s = play(s, GRABS.pummelGap, 0); s = play(s, 1, ATTACK); assert.equal(s.fighters[1].dmg, GRABS.pummel * 2); assert.equal(s.fighters[1].st, 'held');
 });
 test('方向を入れると、その向きへ投げる（前・後ろ・上・下）', () => {
-  const thrown = dir => { let s = held(); s = play(s, 8, 0); s = play(s, 1, dir); const v = s.fighters[1]; return {s, v}; };
+  // 方向を入れると投げの動きに入り、決まったフレーム（at）で相手が手を離れる
+  const thrown = dir => { let s = held(); s = play(s, 8, 0); s = play(s, 1, dir); const id = s.fighters[0].dk.slice(1); assert.equal(s.fighters[0].st, 'throw'); assert.equal(s.fighters[1].st, 'held', '離すまではつかんだまま'); assert.equal(s.fighters[1].dmg, 0);
+    s = play(s, THROWS[id].at, 0); const v = s.fighters[1]; return {s, v}; };
   let r = thrown(RIGHT); assert.equal(r.v.dmg, THROWS.f.dmg); assert.ok(r.v.vx > 0 && r.v.vy > 0); assert.equal(r.s.fighters[0].st, 'throw'); assert.equal(r.v.partner, -1);
   r = thrown(LEFT); assert.equal(r.v.dmg, THROWS.b.dmg); assert.ok(r.v.vx < 0);
   r = thrown(UP); assert.equal(r.v.dmg, THROWS.u.dmg); assert.ok(r.v.vy > Math.abs(r.v.vx) * 3);
   r = thrown(DOWN); assert.equal(r.v.dmg, THROWS.d.dmg); assert.ok(r.v.vy > 0, '地面に叩きつけて浮かせる');
-  const after = play(r.s, 40); assert.equal(after.fighters[0].st, 'idle');
+  const after = play(r.s, 60); assert.equal(after.fighters[0].st, 'idle');
+  assert.deepEqual(['f', 'b', 'u', 'd'].map(k => THROWS[k].at < THROWS[k].total), [true, true, true, true]);
+});
+test('投げの途中で攻撃されると、相手は放される', () => {
+  let s = createMatch({stage: 'summit', stocks: 3, players: [{char: 'astral'}, {char: 'elfin'}, {char: 'astral'}]}); s.fighters[0].x = 0; s.fighters[0].face = 1; s.fighters[1].x = 900; s.fighters[2].x = -1100; s.fighters[2].face = 1;
+  const p = (n, a = 0, b = 0, c = 0) => { for (let i = 0; i < n; i++) s = step(s, [a, b, c]); };
+  p(1, GRAB); p(GRABS.stand.f1 + 1); p(1, 0, 0, ATTACK); p(2); p(1, UP); assert.equal(s.fighters[0].st, 'throw'); p(4); assert.ok(s.fighters[0].dmg > 0); assert.notEqual(s.fighters[1].st, 'held'); assert.equal(s.fighters[1].partner, -1);
 });
 test('何もしないと時間切れで放す。相手の％が高いほど長くつかめる', () => {
   let s = held(); const lag = s.fighters[0].lag; s = play(s, lag + 2); assert.notEqual(s.fighters[1].st, 'held'); assert.notEqual(s.fighters[0].st, 'hold'); assert.equal(s.fighters[1].dmg, 0);

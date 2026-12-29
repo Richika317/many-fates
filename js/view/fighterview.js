@@ -5,7 +5,7 @@ import {Rig} from '../../ra/rig.js';
 import {Trail} from '../../ra/fx.js';
 import {SETS} from '../../ra/motion.js';
 import {CHARS} from '../sim/chars.js';
-import {MOVES} from '../sim/moves.js';
+import {MOVES, GRABS, THROWS} from '../sim/moves.js';
 import {intangible, GUARD} from '../sim/fighter.js';
 import {POSE_OF, EXTRA, segmentAt} from './poses.js';
 
@@ -49,14 +49,21 @@ export class FighterView {
     if (f.st === 'break') return {key: 'break', seg: {pose: 'hurt', rate: 30}};
     if (f.st === 'stun') return {key: 'stun', seg: {pose: 'broken', rate: 8}};
     if (f.st === 'dodge') { const pose = {spot: 'dodgeS', rollF: 'dodgeF', rollB: 'dodgeB', air: 'dodge', airDir: 'dodge'}[f.dk] || 'dodge'; return {key: 'dodge:' + f.dk, seg: {pose, rate: 34}}; }
-    if (f.st === 'grab') { const out = f.t < 24; return {key: 'grab:' + out, seg: {pose: out ? 'grabReach' : 'idle', rate: out ? 30 : 12}}; }
-    if (f.st === 'hold') return {key: 'hold', seg: {pose: 'holdP', rate: 24}};
-    if (f.st === 'throw') return {key: 'throw', seg: {pose: 'throwP', rate: 34}};
+    if (f.st === 'grab') { const g = GRABS[f.dk || 'stand']; return {key: 'grab', seg: {pose: 'grabK', rate: 99, clipAt: .10, sync: {f0: g.f0, total: g.total}}}; }
+    if (f.st === 'hold') { const hit = f.pc > GRABS.pummelGap - 11; return {key: hit ? 'pummel:' + (f.t - (GRABS.pummelGap - f.pc)) : 'hold', seg: {pose: hit ? 'pummelK' : 'holdP', rate: hit ? 99 : 22}}; }
+    if (f.st === 'throw') { const id = f.dk.slice(1) || 'f', T = THROWS[id], pose = {f: 'throwF', b: 'throwB', u: 'throwU', d: 'throwD'}[id], at = {f: .175, b: .225, u: .19, d: .24}[id]; return {key: 'throw:' + id, seg: {pose, rate: 99, clipAt: at, sync: {f0: T.at, total: T.total}}}; }
     if (f.st === 'ledge') return {key: 'ledge', seg: {pose: 'hang', rate: 30}};
-    if (f.st === 'getup') { const up = f.t * 2 < f.lag; return {key: 'getup:' + up, seg: {pose: up ? 'jump' : f.dk === 'roll' ? 'dodgeF' : 'land', rate: 26}}; }
-    if (f.st === 'down') return {key: 'down', seg: {pose: 'downP', rate: 30}};
-    if (f.st === 'tech') { const roll = f.dk === 'techR' || f.dk === 'riseR', pose = !roll ? 'dodgeS' : f.ddx === f.face ? 'dodgeF' : 'dodgeB'; return {key: 'tech:' + f.dk, seg: {pose: f.t > f.lag - 8 ? 'idle' : pose, rate: 30}}; }
-    if (f.st === 'held') return {key: 'held', seg: {pose: 'hurt', rate: 30}};
+    if (f.st === 'getup') return {key: 'getup', seg: {pose: 'climbK', rate: 99, clipAt: .28, sync: {f0: f.lag >> 1, total: f.lag}}};
+    if (f.st === 'down') return {key: 'down', seg: {pose: 'downK', rate: 99}};
+    if (f.st === 'tech') {
+      if (f.dk === 'riseS') return {key: 'rise', seg: {pose: 'riseK', rate: 99, clipAt: .36, sync: {f0: f.lag * 2 / 3 | 0, total: f.lag}}};
+      const roll = f.dk === 'techR' || f.dk === 'riseR', pose = !roll ? 'dodgeS' : f.ddx === f.face ? 'dodgeF' : 'dodgeB'; return {key: 'tech:' + f.dk, seg: {pose: f.t > f.lag - 8 ? 'idle' : pose, rate: 30}};
+    }
+    if (f.st === 'held') return {key: 'held', seg: {pose: 'heldP', rate: 30}};
+    // 着地: 硬直が終わっても、沈んでから起きるまでの動きは最後まで見せる
+    if (f.st === 'land' && f.lag <= 6) { if (this.landF !== f.t) { if (f.t <= 1 && !this.landOn) { this.landOn = true; this.landT = .24; this.landSoft = f.lag <= 2; } } this.landF = f.t; return {key: 'landK', seg: {pose: this.landSoft ? 'landSoft' : 'landK', rate: 99}}; }
+    if (f.st === 'idle' && this.landOn && this.landT > 0) return {key: 'landK', seg: {pose: this.landSoft ? 'landSoft' : 'landK', rate: 99}};
+    this.landOn = false;
     const air = !f.ground;
     const pose = f.st === 'hitstun' || f.st === 'tumble' ? 'hurt' : f.st === 'jumpsquat' ? 'land' : f.st === 'land' ? 'land' : f.st === 'turn' ? 'stop' : f.st === 'dash' ? 'run' : air ? (f.vy > 0 ? 'jump' : 'fall') : 'idle';
     return {key: f.st === 'tumble' ? 'tumble' : pose, seg: {pose, rate: pose === 'hurt' ? 30 : pose === 'land' ? 26 : 12}};
@@ -67,13 +74,14 @@ export class FighterView {
     const b = this.bubble, on = f.st === 'shield'; b.visible = on;
     if (on) { const r = this.h * (.3 + .32 * f.sh / GUARD.max), u = b.material.uniforms; this.bt += dt; b.scale.setScalar(r); b.position.set(f.x / 1000, f.y / 1000 + this.h * .5, 0); u.t.value = this.bt; u.hit.value = f.hitstun > 0 || f.hitlag > 0 ? .8 : 0; u.low.value = f.sh < GUARD.max * .25 ? 1 : 0; }
     const frozen = f.hitlag > 0, adt = frozen ? 0 : dt;
+    if (this.landT > 0) this.landT -= adt;
     const {key, seg} = this.choose(f);
     if (key !== this.key) {
       this.key = key; this.rig.pose(seg.pose, seg.rate || 12);
       this.clip = null;
       if (seg.clipAt !== undefined) {
         // 振りのクリップは、当たる瞬間が技の発生に合うよう前半の速さを決め、後半は技の終わりまでかけて戻す（途中で固まらないように）
-        const m = MOVES[f.char][f.move], f0 = (m.hits.length ? m.hits[0].f0 : m.shoot ? m.shoot.f : 8) + 1,   // 判定のない技（飛び道具など）は、撃つ瞬間に合わせる
+        const m = seg.sync || MOVES[f.char][f.move], f0 = (seg.sync ? seg.sync.f0 : m.hits.length ? m.hits[0].f0 : m.shoot ? m.shoot.f : 8) + 1,   // 判定のない技（飛び道具など）は、撃つ瞬間に合わせる
         K = this.rig.set[seg.pose].K, end = K[K.length - 1][0];
         this.clip = {f0, before: THREE.MathUtils.clamp(seg.clipAt / (f0 / 60), .4, 3.2), after: THREE.MathUtils.clamp((end - seg.clipAt) / (Math.max(4, m.total - f0) / 60), .3, 3.2)};
       }

@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {LEFT, RIGHT, UP, DOWN, ATTACK, SPECIAL, JUMP, SHIELD, GRAB, RUN, C_LEFT, C_RIGHT, C_UP, C_DOWN, CTILT} from '../js/sim/input.js';
 import {CHARS} from '../js/sim/chars.js';
-import {MOVES, GRABS} from '../js/sim/moves.js';
+import {MOVES, GRABS, THROWS} from '../js/sim/moves.js';
 import {createMatch, step, hash, clone} from '../js/sim/match.js';
 import {spawn, run, altar} from './helpers.js';
 const A = CHARS.astral, G = altar.ground;
@@ -60,7 +60,7 @@ test('つかみ抜け: 時間切れで放すと、両方に同じ 29F の硬直�
   let u = go(s, 70); Object.assign(u.fighters[0], {x: 0, st: 'idle', t: 0, lag: 0, vx: 0}); Object.assign(u.fighters[1], {x: 900, y: 0, ground: true, plat: -1, st: 'idle', vx: 0, vy: 0, hitstun: 0});
   u = go(u, 1, GRAB); u = go(u, 12); assert.equal(u.fighters[1].st, 'held');
 });
-test('投げられたあとも 60F はつかめない', () => { let s = go(duo(), 1, GRAB); s = go(s, GRABS.stand.f1 + 1); s = go(s, 8); s = go(s, 1, RIGHT); assert.equal(s.fighters[1].gi, 60); });
+test('投げられたあとも 60F はつかめない', () => { let s = go(duo(), 1, GRAB); s = go(s, GRABS.stand.f1 + 1); s = go(s, 8); s = go(s, 1, RIGHT); s = go(s, THROWS.f.at); assert.equal(s.fighters[1].gi, 60); });
 test('つかみ相殺: 同時につかみ合うと、どちらもつかめず 1％ ずつ受けて弾かれる', () => {
   let s = duo(900); s = go(s, 1, GRAB, GRAB); s = go(s, GRABS.stand.f1 + 1); const [a, b] = s.fighters;
   assert.equal(a.dmg, 10); assert.equal(b.dmg, 10); assert.notEqual(a.st, 'hold'); assert.notEqual(b.st, 'hold'); assert.notEqual(a.st, 'held'); assert.notEqual(b.st, 'held'); assert.ok(a.vx < 0 && b.vx > 0);

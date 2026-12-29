@@ -294,7 +294,7 @@ function move(f, inp, prevInp, stage, ev, use) {
       }
     } else if (f.st === 'land' || f.st === 'shieldoff' || f.st === 'throw') {
       f.vx = approach(f.vx, 0, c.friction);
-      if (f.t >= f.lag) { f.st = 'idle'; f.t = 0; f.lag = 0; }
+      if (f.t >= f.lag) { if (f.st === 'throw') f.dk = ''; f.st = 'idle'; f.t = 0; f.lag = 0; }
     } else if (f.st === 'down') {
       f.vx = approach(f.vx, 0, c.friction);
       if (f.t >= TECH.downAuto) rise(f, 'riseS', 0);
