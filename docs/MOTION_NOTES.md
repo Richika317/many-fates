@@ -181,3 +181,8 @@
 - 武器の軌道は技の判定（位置・フレーム）から決め、腕と手首を曲げ直して通す。判定の数字を変えると動きもついてくる。
 - 確認: `node tools/hantei.mjs /tmp/ui`（NG 0 が目標）、足は `node tools/ugoki.mjs /tmp/ui`、見た目は `node tools/strip.mjs <out> <char> attacks`。
 - 足の固定（footlock.js）を離すときは、位置でなく角度で戻す。位置で戻すと、のびきったひざが一気に曲がる。
+
+## エフェクトの描き方（js/view/vfx.js）
+- 明るい空の前で光を足し込む（加算）と白く飛んで、丸や板に見える。上から塗り重ね、濃い縁 → 本体の色 → 白い芯の 3 段で描く。
+- 当たった瞬間は、相手の体がすぐ折れること（hurtF/B/U/D）と、火花が飛ばす向きへ片寄ることが大事。左右対称の星形は安っぽい。
+- 確認: `node tools/big.mjs <out> astral:fsmash:20/24/28:1500,…` → `python3 tools/big.py <out>.json <out>.png`。描画なしで一気に進めると、エフェクトが山になって写るので注意。

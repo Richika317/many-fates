@@ -12,7 +12,7 @@ const rise = (h, e0, e1) => [[h.f0 - 6, null, -50, 20], [h.f0, null, e0, 0], [h.
 const down = (h, i) => [[h.f0 - 6, null, 70, 10], [h.f0 - 2, i, 40, 0], [h.f0, i, 10, 0], [h.f1, i, -12, 0], [h.f1 + 5, i, -25, 0]];   // 真下へ突き下ろす
 const PLAN = {
   jab2: m => flat(m.hits[0], 0, -30, 34), ftilt: m => flat(m.hits[0], 0, 42, -38), dtilt: m => flat(m.hits[0], 0, 26, -24), getupatk: m => flat(m.hits[0], 0, 50, -40),
-  fsmash: m => over(m.hits[0], 0, 34, -14), fair: m => over(m.hits[0], 0, 38, -32), utilt: m => rise(m.hits[0], 30, 125), usmash: m => rise(m.hits[0], 34, 128),
+  fsmash: m => over(m.hits[0], 0, 9, -26), fair: m => over(m.hits[0], 0, 20, -44), utilt: m => rise(m.hits[0], 30, 125), usmash: m => rise(m.hits[0], 34, 128),
   uair: m => rise(m.hits[0], -38, 135), bair: m => back(m.hits[0], 0, 145, 205), dair: m => down(m.hits[0], 0),
   dsmash: m => { const [p, q] = m.hits; return [[p.f0 - 6, 0, 10, 110], [p.f0, 0, 0, 34], [p.f1, 0, 0, -22], [(p.f1 + q.f0) / 2, 0, 6, 60], [q.f0, 1, 0, 152], [q.f1, 1, 0, 200], [q.f1 + 5, 1, 8, 220]]; },
 };

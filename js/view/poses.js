@@ -197,6 +197,25 @@ for (const c of ['astral', 'elfin']) {
   const G = E.guardP; E.guardHit = {...G, hips: [G.hips[0] - 12, G.hips[1], 0], chest: [G.chest[0] - 16, G.chest[1], 0], head: [G.head[0] + 16, G.head[1], 0], legR: [G.legR[0] + 10, 0, G.legR[2]], shinR: [G.shinR[0] + 10, 0, 0]};
   // 投げられている側: 力が抜けて、手足が体の動きに遅れる
   E.thrownP = {hips: [-10, 0, 0], chest: [-24, 0, 0], head: [-24, 0, 6], armL: [-120, 0, 40], foreL: [-30, 0, 0], armR: [-10, 0, -40], foreR: [-30, 0, 0], legR: [-34, 0, -8], shinR: [40, 0, 0], legL: [-14, 0, 8], shinL: [56, 0, 0]};
+  // やられ: 後ろへのけぞる（F）・前へ折れる（B、背中から受けた）・突き上げ（U）・叩きつけ（D）。0.03 秒で折れ、頭と手足が遅れて振れる
+  const hurtOf = (a, b) => ({K: [[.03, a], [.11, b], [.5, {...b, hips: b.hips.map(x => x * .7), chest: b.chest.map(x => x * .6), head: b.head.map(x => x * .5)}]]});
+  const lg = {legR: [-34, 0, -8], shinR: [50, 0, 0], legL: [12, 0, 10], shinL: [40, 0, 0]};
+  E.hurtF = hurtOf({...lg, hips: [-18, 10, 0], chest: [-26, 14, 6], head: [-34, 10, 8], armR: [-40, 0, -50], foreR: [-20, 0, 0], armL: [-60, 0, 46], foreL: [-24, 0, 0]}, {...lg, hips: [-24, 14, 0], chest: [-20, 18, 8], head: [22, 14, 10], armR: [-84, 0, -36], foreR: [-50, 0, 0], armL: [-96, 0, 34], foreL: [-56, 0, 0], legR: [-56, 0, -8], shinR: [40, 0, 0]});
+  E.hurtB = hurtOf({...lg, hips: [22, -10, 0], chest: [34, -14, 0], head: [-30, 0, 0], armR: [30, 0, -44], foreR: [-20, 0, 0], armL: [30, 0, 40], foreL: [-20, 0, 0]}, {...lg, hips: [30, -8, 0], chest: [40, -10, 0], head: [24, 0, 0], armR: [-20, 0, -40], foreR: [-46, 0, 0], armL: [-30, 0, 36], foreL: [-50, 0, 0], legL: [28, 0, 10]});
+  E.hurtU = hurtOf({...lg, hips: [-10, 0, 0], chest: [-32, 0, 0], head: [-46, 0, 0], armR: [10, 0, -30], foreR: [-16, 0, 0], armL: [6, 0, 30], foreL: [-16, 0, 0], legR: [4, 0, -8], shinR: [16, 0, 0]}, {...lg, hips: [-20, 0, 4], chest: [-28, 0, 6], head: [-20, 0, 12], armR: [44, 0, -40], foreR: [-30, 0, 0], armL: [36, 0, 44], foreL: [-30, 0, 0], legR: [-20, 0, -8], shinR: [60, 0, 0], legL: [18, 0, 8], shinL: [56, 0, 0]});
+  E.hurtD = hurtOf({...lg, hips: [30, 0, 0], chest: [44, 0, 0], head: [40, 0, 0], armR: [-30, 0, -40], foreR: [-40, 0, 0], armL: [-30, 0, 40], foreL: [-40, 0, 0]}, {...lg, hips: [38, 0, 0], chest: [48, 0, 0], head: [10, 0, 0], armR: [-100, 0, -40], foreR: [-30, 0, 0], armL: [-100, 0, 40], foreL: [-30, 0, 0]});
+  // 吹っ飛び中: 力が抜け、手足がばらばらに流れる
+  E.tumbleP = {hips: [-14, 10, 0], chest: [-22, 12, 6], head: [-24, 14, 10], armR: [-120, 0, -34], foreR: [-24, 0, 0], armL: [-76, 0, 50], foreL: [-60, 0, 0], legR: [-50, 0, -10], shinR: [64, 0, 0], legL: [8, 0, 12], shinL: [22, 0, 0]};
+  // 止めの間も体は流れ続ける: 同じ姿勢が続くコマは、振ってきた向きへ少し行き過ぎてから戻す（完全な静止をなくす）
+  const LM = {fore: [-150, 5], shin: [-3, 140], leg: [-125, 35], hand: [-80, 110], head: [-50, 50], chest: [-35, 60]};
+  for (const k in E) {
+    const K = E[k].K; if (!K) continue;
+    for (let i = 2; i < K.length; i++) {
+      const a = K[i - 1][1], b = K[i][1], from = K[i - 2][1]; if (a !== b || b.B || from.B) continue; const o = {...b};
+      for (const j in b) if (Array.isArray(b[j]) && Array.isArray(from[j])) o[j] = b[j].map((x, n) => { const y = x + Math.max(-9, Math.min(9, (x - from[j][n]) * .12)), L = n === 0 && LM[j.replace(/[RL]$/, '')]; return L ? Math.max(L[0], Math.min(L[1], y)) : j === 'head' || j === 'chest' ? Math.max(-48, Math.min(48, y)) : y; });
+      K[i] = [K[i][0], o];
+    }
+  }
 }
 
 // ---- 技 → ポーズの並び ----
