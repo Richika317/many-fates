@@ -153,6 +153,50 @@ for (const c of ['astral', 'elfin']) {
     for (const k of ['grabK', 'pummelK', 'throwF', 'throwB', 'throwU', 'throwD']) { const K = E[k].K.map(([t, p]) => [t, fix(p)]); E[k] = {...(E[k].hips ? fix(E[k]) : {}), K}; }
     for (const k of ['holdP', 'hang', 'jump', 'fall']) E[k] = fix(E[k]);
   }
+  // ===== 必殺技 =====
+  if (!staff) {
+    // 横に大きく引いてためてから、踏み込んで腰から薙ぎ払い、重力波を飛ばす
+    const gW = {hips: [6, -36, 0], chest: [8, -40, 0], head: [-10, 60, 0], legR: [16, 0, -10], shinR: [44, 0, 0], legL: [-30, 0, 8], shinL: [50, 0, 0], armR: [20, 0, -80], foreR: [-40, 0, 0], handR: [70, 0, 0], armL: [-56, 0, 10], foreL: [-60, 0, 0]};
+    const gS = {hips: [16, 22, 0], chest: [14, 26, 0], head: [-22, -30, 0], legR: [-56, 0, -8], shinR: [64, 0, 0], legL: [30, 0, 8], shinL: [14, 0, 0], armR: [-86, 0, 0], foreR: [-8, 0, 0], handR: [80, 0, 0], armL: [16, 0, 40], foreL: [-60, 0, 0]};
+    const gF = {...gS, hips: [18, 34, 0], chest: [18, 40, 0], head: [-26, -50, 0], armL: [34, 0, 44]};
+    E.gravK = {K: [[.07, gW], [.15, {...gW, hips: [10, -42, 0]}], [.22, gS], [.30, gF], [.42, gF], [.66, rest]]};
+    // 剣を肩の後ろへかつぎ、全身で前上へ投げる。投げたあとは鎖を引いて手元へたぐり寄せる
+    const aW = {hips: [-10, -32, 0], chest: [-16, -36, 0], head: [2, 50, 0], legR: [14, 0, -8], shinR: [50, 0, 0], legL: [-52, 0, 8], shinL: [40, 0, 0], armR: [-150, 0, -40], foreR: [-90, 0, 0], handR: [30, 0, 0], armL: [-96, 0, 6], foreL: [-10, 0, 0]};
+    const aS = {hips: [20, 24, 0], chest: [16, 30, 0], head: [-30, -36, 0], legR: [-60, 0, -8], shinR: [60, 0, 0], legL: [30, 0, 8], shinL: [18, 0, 0], armR: [-112, 0, 0], foreR: [-6, 0, 0], handR: [60, 0, 0], armL: [30, 0, 34], foreL: [-70, 0, 0]};
+    const aP = {...aS, hips: [-4, -14, 0], chest: [-6, -18, 0], head: [-6, 24, 0], legR: [-40, 0, -8], shinR: [50, 0, 0], legL: [16, 0, 8], shinL: [40, 0, 0], armR: [-30, 0, -20], foreR: [-96, 0, 0], armL: [-60, 0, 0], foreL: [-50, 0, 0]};
+    E.anchorK = {K: [[.08, aW], [.16, {...aW, hips: [-14, -36, 0]}], [.25, aS], [.42, aS], [.55, aP], [.78, rest]]};
+    // 剣を振り上げ、片ひざをついて地面へ突き立て、両手で支えて耐える
+    const pW = {hips: [-6, 0, 0], chest: [-10, 0, 0], head: [6, 0, 0], legR: [-30, 0, -8], shinR: [50, 0, 0], legL: [6, 0, 8], shinL: [30, 0, 0], armR: [-120, 0, -6], foreR: [-60, 0, 0], handR: [0, 0, 0], armL: [-110, 0, 6], foreL: [-60, 0, 0]};
+    const pS = {hips: [16, 0, 0], chest: [16, 0, 0], head: [-18, 0, 0], legR: [-88, 0, -10], shinR: [92, 0, 0], legL: [-6, 0, 8], shinL: [104, 0, 0], armR: [-50, 0, 6], foreR: [-40, 0, 0], handR: [0, 0, 0], armL: [-50, 0, -6], foreL: [-40, 0, 0]};
+    E.plantK = {K: [[.05, pW], [.12, pS], [.17, {...pS, hips: [20, 0, 0], chest: [20, 0, 0]}], [.44, pS], [.80, rest]]};
+    // 鎖に引かれて飛ぶ
+    E.pullP = {hips: [40, 0, 0], chest: [20, 0, 0], head: [-46, 0, 0], legR: [16, 0, -5], shinR: [30, 0, 0], legL: [26, 0, 5], shinL: [50, 0, 0], armR: [-150, 0, 0], foreR: [-6, 0, 0], handR: [0, 0, 0], armL: [20, 0, 26], foreL: [-40, 0, 0]};
+    // ガード: 腰を落とし、剣を体の前に立てて、空いた手で刃の腹を支える
+    E.guardP = {hips: [10, -16, 0], chest: [12, -6, 0], head: [-16, 18, 0], legR: [22, 0, -10], shinR: [48, 0, 0], legL: [-46, 0, 10], shinL: [62, 0, 0], armR: [-60, 0, 6], foreR: [-70, 0, 0], handR: [0, 0, 0], armL: [-70, 0, -6], foreL: [-60, 0, 0]};
+  } else {
+    // 杖を腰へ引き、踏み込んで先端を突き出し、火の玉を放つ
+    const fW = {hips: [0, -30, 0], chest: [2, -34, 0], head: [-4, 54, 0], legR: [12, 0, -7], shinR: [44, 0, 0], legL: [-26, 0, 6], shinL: [44, 0, 0], armR: [30, 0, -26], foreR: [-90, 0, 0], handR: [40, 0, 0], armL: [-80, 0, 4], foreL: [-24, 0, 0]};
+    const fS = {hips: [14, 26, 0], chest: [12, 30, 0], head: [-20, -38, 0], legR: [-50, 0, -6], shinR: [56, 0, 0], legL: [26, 0, 6], shinL: [14, 0, 0], armR: [-88, 0, 0], foreR: [-6, 0, 0], handR: [60, 0, 0], armL: [20, 0, 24], foreL: [-70, 0, 0]};
+    E.fireK = {K: [[.07, fW], [.13, {...fW, hips: [2, -34, 0]}], [.20, fS], [.33, fS], [.58, rest]]};
+    // 杖を頭上へ振りかぶり、しゃがみ込みながら前の地面を打って、氷を走らせる
+    const iW = {hips: [-8, -10, 0], chest: [-16, -10, 0], head: [10, 14, 0], legR: [-34, 0, -6], shinR: [40, 0, 0], legL: [10, 0, 6], shinL: [26, 0, 0], armR: [-164, 0, -6], foreR: [-30, 0, 0], handR: [20, 0, 0], armL: [-140, 0, 10], foreL: [-50, 0, 0]};
+    const iS = {hips: [28, 10, 0], chest: [28, 12, 0], head: [-34, -14, 0], legR: [-88, 0, -8], shinR: [100, 0, 0], legL: [-4, 0, 8], shinL: [84, 0, 0], armR: [-60, 0, 4], foreR: [-8, 0, 0], handR: [40, 0, 0], armL: [-30, 0, 20], foreL: [-60, 0, 0]};
+    E.iceK = {K: [[.08, iW], [.16, iW], [.25, iS], [.40, iS], [.70, rest]]};
+    // 杖を抱えて身を縮めて消え、現れた瞬間に杖を下から頭上へ振り上げて、まわりを弾く
+    const wW = {hips: [24, 0, 0], chest: [26, 0, 0], head: [-10, 0, 0], legR: [-84, 0, -6], shinR: [116, 0, 0], legL: [-56, 0, 6], shinL: [108, 0, 0], armR: [-30, 0, -8], foreR: [-90, 0, 0], handR: [0, 0, 0], armL: [-40, 0, 4], foreL: [-100, 0, 0]};
+    const wS = {hips: [-6, 0, 0], chest: [-12, 0, 0], head: [-10, 0, 0], legR: [-40, 0, -5], shinR: [60, 0, 0], legL: [10, 0, 5], shinL: [24, 0, 0], armR: [-140, 0, -4], foreR: [-8, 0, 0], handR: [40, 0, 0], armL: [-10, 0, 40], foreL: [-40, 0, 0]};
+    E.warpK = {K: [[.08, wW], [.27, wW], [.35, wS], [.46, wS], [.70, rest]]};
+    // 杖を高く掲げ、石突きを地面へ打ちつけて光の壁を立てる
+    const lW = {hips: [-6, 0, 0], chest: [-12, 0, 0], head: [-6, 0, 0], legR: [-14, 0, -5], shinR: [14, 0, 0], legL: [8, 0, 5], shinL: [12, 0, 0], armR: [-130, 0, 0], foreR: [-40, 0, 0], handR: [0, 0, 0], armL: [-40, 0, 20], foreL: [-60, 0, 0]};
+    const lS = {hips: [12, 6, 0], chest: [12, 8, 0], head: [-18, -8, 0], legR: [-60, 0, -8], shinR: [78, 0, 0], legL: [10, 0, 8], shinL: [58, 0, 0], armR: [-60, 0, 0], foreR: [-30, 0, 0], handR: [0, 0, 0], armL: [-96, 0, 6], foreL: [-6, 0, 0]};
+    E.wallK = {K: [[.08, lW], [.14, lW], [.22, lS], [.40, lS], [.66, rest]]};
+    // ガード: ひざをゆるめ、杖を体の前に立てて両手で握る
+    E.guardP = {hips: [6, -10, 0], chest: [8, -4, 0], head: [-10, 12, 0], legR: [16, 0, -8], shinR: [36, 0, 0], legL: [-34, 0, 8], shinL: [48, 0, 0], armR: [-60, 0, 6], foreR: [-60, 0, 0], handR: [0, 0, 0], armL: [-64, 0, -6], foreL: [-56, 0, 0]};
+  }
+  // ガードで受けた瞬間: 上体が押されてのけぞり、後ろ足で踏ん張る
+  const G = E.guardP; E.guardHit = {...G, hips: [G.hips[0] - 12, G.hips[1], 0], chest: [G.chest[0] - 16, G.chest[1], 0], head: [G.head[0] + 16, G.head[1], 0], legR: [G.legR[0] + 10, 0, G.legR[2]], shinR: [G.shinR[0] + 10, 0, 0]};
+  // 投げられている側: 力が抜けて、手足が体の動きに遅れる
+  E.thrownP = {hips: [-10, 0, 0], chest: [-24, 0, 0], head: [-24, 0, 6], armL: [-120, 0, 40], foreL: [-30, 0, 0], armR: [-10, 0, -40], foreR: [-30, 0, 0], legR: [-34, 0, -8], shinR: [40, 0, 0], legL: [-14, 0, 8], shinL: [56, 0, 0]};
 }
 
 // ---- 技 → ポーズの並び ----
@@ -175,10 +219,10 @@ export const POSE_OF = {
     bair: clip(38, 'k2h', .12, {back: true}),
     uair: clip(42, 'upSlashAir', .21),
     dair: clip(52, 'stabDown', .215),
-    nspecial: clip(41, 'k2', .130),
-    sspecial: clip(47, 'k1', .184),
+    nspecial: clip(41, 'gravK', .22),
+    sspecial: clip(47, 'anchorK', .25),
     uspecial: clip(52, 'risingK', .215),
-    dspecial: [{until: 32, pose: 'shield', rate: 30}, {until: 56, pose: 'idle', rate: 10}],
+    dspecial: clip(46, 'plantK', .12, {sync: {f0: 5, total: 46}}),
   },
   elfin: {
     jab1: clip(26, 'e1', .172), jab2: clip(30, 'e2', .24), jab3: clip(30, 'e3', .165),
@@ -195,10 +239,10 @@ export const POSE_OF = {
     bair: clip(32, 'e2h', .14, {back: true}),
     uair: clip(30, 'upSlashAir', .21),
     dair: clip(42, 'stabDown', .215),
-    nspecial: [{until: 10, pose: 'upW', rate: 26}, {until: 22, pose: 'cast', rate: 40}, {until: 36, pose: 'idle', rate: 10}],
-    sspecial: [{until: 14, pose: 'lowW', rate: 26}, {until: 28, pose: 'lowS', rate: 40}, {until: 44, pose: 'idle', rate: 10}],
-    uspecial: [{until: 19, pose: 'upW', rate: 40}, {until: 30, pose: 'cast', rate: 50}, {until: 44, pose: 'fall', rate: 10}],
-    dspecial: [{until: 12, pose: 'upW', rate: 26}, {until: 28, pose: 'cast', rate: 40}, {until: 42, pose: 'idle', rate: 10}],
+    nspecial: clip(36, 'fireK', .20),
+    sspecial: clip(44, 'iceK', .25),
+    uspecial: clip(44, 'warpK', .35),
+    dspecial: clip(42, 'wallK', .22),
   },
 };
 

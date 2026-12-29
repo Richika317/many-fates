@@ -75,7 +75,7 @@ function land(f, plat, y, ev, ix = 0) {
   const tumbling = f.st === 'tumble';
   const am = f.st === 'attack' ? MOVES[f.char][f.move] : null, lastHit = am && am.hits.length ? am.hits[am.hits.length - 1].f1 : 0;
   // オートキャンセル: 空中攻撃の出始め（3F 未満）か終わり際に着地したら、ふつうの小さい着地になる
-  const auto = am && f.move.slice(-3) === 'air' && (f.t < 3 || f.t >= (lastHit + 1 > am.total - 10 ? lastHit + 1 : am.total - 10));
+  const auto = am && f.move.slice(-3) === 'air' && (f.t < 3 || f.t >= (lastHit + 1 > am.total - 7 ? lastHit + 1 : am.total - 7));
   const lag = auto ? SHORT_LAND_LAG : f.st === 'attack' ? (MOVES[f.char][f.move].landLag || LAND_LAG) : f.st === 'tumble' ? TUMBLE_LAND_LAG : f.st === 'dodge' ? (f.dk !== 'airDir' ? AIR_DODGE_LAND_LAG : f.t <= 6 ? AIR_DIR_LAND_MAX : AIR_DIR_LAND_MAX + 6 - f.t < AIR_DIR_LAND_MIN ? AIR_DIR_LAND_MIN : AIR_DIR_LAND_MAX + 6 - f.t) : f.sj && !f.ff ? SHORT_LAND_LAG : LAND_LAG;
   const stunned = f.st === 'hitstun' && f.hitstun > 0 ? f.hitstun : 0;   // 弱い攻撃でひるんだまま着地した: ひるみは残りの時間だけ続く
   f.hitstun = 0; f.dk = ''; f.airDodged = false; f.noUp = false;

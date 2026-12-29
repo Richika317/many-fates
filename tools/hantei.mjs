@@ -5,10 +5,10 @@ const only = process.argv[3];
 await page.evaluate(() => { const c = window.__game.cfg; c.count = 2; c.chars = ['astral', 'elfin']; for (const s of c.slots) s.kind = 'human'; window.__game.quick(); });
 await page.waitForFunction(() => window.__game.state !== null, null, {timeout: 120000}); await adv(320);
 const rows = await page.evaluate(async only => {
-  const {MOVES} = await import('./js/sim/moves.js'), G = window.__game, {views} = G.view(), V = views[0].g.position.constructor, out = [];
+  const {MOVES, PROJ} = await import('./js/sim/moves.js'), G = window.__game, {views} = G.view(), V = views[0].g.position.constructor, out = [];
   G.controls.poll = n => new Array(n).fill(0);
   for (const slot of [0, 1]) for (const id in MOVES[G.state.fighters[slot].char]) {
-    const v = views[slot], ch = G.state.fighters[slot].char, m = MOVES[ch][id]; if (!m.hits.length || (only && !only.split(',').includes(id))) continue;
+    const v = views[slot], ch = G.state.fighters[slot].char, m0 = MOVES[ch][id], pj = m0.shoot && PROJ[m0.shoot.kind], m = pj && pj.kind !== 'wall' && m0.shoot.kind !== 'wall' ? {...m0, hits: [{f0: m0.shoot.f, f1: m0.shoot.f, x: pj.off, y: pj.y, r: pj.r}]} : m0; if (!m.hits.length || (only && !only.split(',').includes(id))) continue;
     const air = /air|uspecial/.test(id), put = o => { const s = G.state; Object.assign(s.fighters[1 - slot], {x: 6000, y: 1900, plat: 1, ground: true, st: 'idle', move: '', vx: 0}); Object.assign(s.fighters[slot], {x: -1000, y: air ? 3000 : 0, vx: 0, vy: air ? 60 : 0, ground: !air, plat: air ? -2 : -1, face: 1, hitlag: 0, hitstun: 0, inv: 0, noUp: false, bt: 0}, o); G.state = s; };
     put({st: air ? 'air' : 'idle', move: '', t: 0}); for (let i = 0; i < 24; i++) { put({st: air ? 'air' : 'idle', move: ''}); G.step1(); v.sync(G.state.fighters[slot], 1 / 60); }
     put({st: 'attack', move: id, t: 0, hitIds: [], charge: 0, shot: false}); v.sync(G.state.fighters[slot], 1 / 60);

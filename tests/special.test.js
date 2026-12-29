@@ -49,12 +49,12 @@ test('飛び道具も状態の一部: コピーとハッシュに含まれる', 
 });
 // ---- アストラルの固有スキル ----
 test('グラビティ・スラッシュ: ゆっくり進む重力波を放ち、当たった相手を自分の方へ少し引き寄せる', () => {
-  let s = mk('astral', 'elfin', 3000); s = play(s, 1, SPECIAL); s = play(s, MOVES.astral.nspecial.shoot.f + 1); assert.equal(MOVES.astral.nspecial.shoot.f, 13); assert.equal(MOVES.astral.nspecial.total, 41);
+  let s = mk('astral', 'elfin', 3000); s = play(s, 1, SPECIAL); s = play(s, MOVES.astral.nspecial.shoot.f + 1); assert.equal(MOVES.astral.nspecial.shoot.f, 13); assert.equal(MOVES.astral.nspecial.total, 33);
   assert.equal(s.projs[0].kind, 'grav'); assert.ok(PROJ.grav.vx < PROJ.fire.vx, '火の玉より遅い');
   let pulled = false; for (let i = 0; i < 60; i++) { s = play(s, 1); if (s.fighters[1].vx < 0) pulled = true; } assert.equal(s.fighters[1].dmg, PROJ.grav.dmg); assert.ok(pulled, '自分の方（左）へ引かれる'); assert.ok(s.fighters[1].x < 3000);
 });
 test('チェイン・アンカー: 投げた剣が相手に当たると、斬り払って吹き飛ばす', () => {
-  let s = mk('astral', 'elfin', 2600); s = play(s, 1, SPECIAL | RIGHT); s = play(s, 40); assert.equal(MOVES.astral.sspecial.shoot.f, 15); assert.equal(MOVES.astral.sspecial.total, 47);
+  let s = mk('astral', 'elfin', 2600); s = play(s, 1, SPECIAL | RIGHT); s = play(s, 40); assert.equal(MOVES.astral.sspecial.shoot.f, 15); assert.equal(MOVES.astral.sspecial.total, 38);
   assert.equal(s.fighters[1].dmg, PROJ.anchor.dmg); assert.ok(s.fighters[1].x > 2600);
 });
 test('チェイン・アンカー: 空中で投げた剣が台の縁に刺さると、鎖を巻き取ってそこへ飛ぶ（復帰）', () => {

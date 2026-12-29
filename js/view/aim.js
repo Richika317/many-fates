@@ -16,7 +16,14 @@ const PLAN = {
   uair: m => rise(m.hits[0], -38, 135), bair: m => back(m.hits[0], 0, 145, 205), dair: m => down(m.hits[0], 0),
   dsmash: m => { const [p, q] = m.hits; return [[p.f0 - 6, 0, 10, 110], [p.f0, 0, 0, 34], [p.f1, 0, 0, -22], [(p.f1 + q.f0) / 2, 0, 6, 60], [q.f0, 1, 0, 152], [q.f1, 1, 0, 200], [q.f1 + 5, 1, 8, 220]]; },
 };
-const ONLY = {uspecial: {astral: m => rise(m.hits[3], 20, 100)}};
+// 飛び道具などの必殺技: [フレーム, null, e, a, 腕ののび（0〜1）]。撃つフレームに、武器の先が弾の出る所へ向く
+const ONLY = {
+  uspecial: {astral: m => rise(m.hits[3], 20, 100), elfin: m => rise(m.hits[0], -30, 80)},
+  nspecial: {astral: m => { const s = m.shoot.f; return [[s - 9, null, 6, 120, .8], [s - 4, null, 6, 140, .85], [s, null, -4, 12, .95], [s + 4, null, -10, -40, .95], [s + 11, null, -14, -56, .9]]; },
+    elfin: m => { const s = m.shoot.f; return [[s - 8, null, 14, 30, .4], [s - 4, null, 8, 24, .35], [s, null, -4, 0, .97], [s + 9, null, -2, 0, .94]]; }},
+  sspecial: {astral: m => { const s = m.shoot.f; return [[s - 9, null, 140, 20, .6], [s - 4, null, 150, 20, .6], [s, null, 14, 0, .97], [s + 10, null, 14, 0, .95]]; },
+    elfin: m => { const s = m.shoot.f; return [[s - 10, null, 110, 0, .85], [s - 5, null, 118, 0, .85], [s, null, -30, 0, .95], [s + 9, null, -32, 0, .93]]; }},
+};
 const plans = {};
 const planOf = (c, id) => { const k = c + id; if (!(k in plans)) { const m = MOVES[c][id], p = (ONLY[id] && ONLY[id][c]) || PLAN[id]; plans[k] = p && m ? p(m) : null; } return plans[k]; };
 const at = (K, t, S, hits, face, x, y) => {
@@ -24,6 +31,7 @@ const at = (K, t, S, hits, face, x, y) => {
   const [p, q] = [K[i], K[i + 1]], u = THREE.MathUtils.clamp((t - p[0]) / (q[0] - p[0]), 0, 1);
   const elev = k => { if (k[1] === null) return k[2]; const h = hits[k[1]], dx = Math.abs(x + h.x * face - S.x * 1000), dy = y + h.y - S.y * 1000; return Math.atan2(dy, Math.max(250, dx)) / D + k[2]; };
   const e = (elev(p) + (elev(q) - elev(p)) * u) * D, a = (p[3] + (q[3] - p[3]) * u) * D;
+  at.reach = p[4] === undefined ? 0 : p[4] + (q[4] - p[4]) * u;
   return v().set(Math.cos(e) * Math.cos(a) * face, Math.sin(e), Math.cos(e) * Math.sin(a) * face);
 };
 const S = v(), P = v(), T = v(), B = v(), C = v(), pq = Q(), q = Q();
@@ -38,7 +46,23 @@ export function aimWeapon(n, f, t) {
   const hits = MOVES[f.char][f.move].hits; n.armR.getWorldPosition(S); n.handR.getWorldPosition(P);
   // 肩 → ひじ → 手首の順に動き、武器の先は少し遅れてついてくる
   const arm = at(K, t + 1, S, hits, f.face, f.x, f.y), blade = at(K, t, S, hits, f.face, f.x, f.y), hit = hits.some(h => t >= h.f0 - 2 && t <= h.f1 + 1), len = n.armR.getWorldPosition(v()).distanceTo(n.foreR.getWorldPosition(B)) + n.foreR.getWorldPosition(B).distanceTo(P);
-  T.copy(S).addScaledVector(arm, len * (hit ? .95 : .78)).lerp(P, 1 - w); solveLeg(n.armR, n.foreR, n.handR, T); point(n, blade, w);
+  T.copy(S).addScaledVector(arm, len * (at.reach || (hit ? .95 : .78))).lerp(P, 1 - w); solveLeg(n.armR, n.foreR, n.handR, T); point(n, blade, w);
 }
 // 杖を立てて持つ（つかみ・投げ・ジャンプなど、杖で攻撃していない間）
 const UP = v(); export function holdUp(n, face, w = 1) { if (n.handR && n.weaponR) point(n, UP.set(-.2 * face, 1, 0).normalize(), w); }
+
+// 両手で持つ構え: 武器の手を肩から見た位置 (x 前, y 上, z 手前) へ、武器の向きを e へ合わせ、空いた手を武器の s の所へ添える
+export const STANCE = {
+  astral: {guard: {x: .34, y: -.24, e: 104, s: .52}, plant: {x: .34, y: -.12, e: -86, s: -.06}},
+  elfin: {guard: {x: .36, y: -.2, e: 92, s: .22}, plant: {x: .4, y: -.42, e: 90, s: 0}},
+};
+const O = v(), W = v();
+export function stance(n, face, h, w, both = true, lift = 0) {
+  if (w <= 0 || !n.armR || !n.handR || !n.weaponR) return; w = w * w * (3 - 2 * w);
+  n.armR.getWorldPosition(S); n.handR.getWorldPosition(P); if (both) { n.armL.getWorldPosition(O); S.lerp(O, .5); }
+  T.set(S.x + h.x * face, S.y + h.y + lift, S.z).lerp(P, 1 - w); solveLeg(n.armR, n.foreR, n.handR, T);
+  const e = h.e * D; point(n, W.set(Math.cos(e) * face, Math.sin(e), 0), w); if (!both) return;
+  n.weaponR.localToWorld(T.set(0, 0, h.s)); n.handL.getWorldPosition(P); T.lerp(P, 1 - w); solveLeg(n.armL, n.foreL, n.handL, T);
+}
+// 空いた手を世界の点 p へのばす（つかんだ相手の胸元をはなさない）
+export function reachL(n, p, w = 1) { if (!n.armL || !n.handL) return; n.handL.getWorldPosition(P); T.copy(p).lerp(P, 1 - w); solveLeg(n.armL, n.foreL, n.handL, T); }

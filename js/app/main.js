@@ -205,7 +205,7 @@ function renderFn(dt) {
   dt = Math.min(dt, .05);
   for (const k in stages) if (stages[k].group.visible) stages[k].update(dt);
   if (state) {
-    for (let i = 0; i < views.length; i++) views[i].sync(state.fighters[i], mode === 'result' ? 0 : dt);
+    for (let i = 0; i < views.length; i++) views[i].sync(state.fighters[i], mode === 'result' ? 0 : dt, state, views);
     // 決着の瞬間は、勝った人へゆっくり寄る
     const r = mode === 'end' || mode === 'result' ? result(state) : null, focus = r && r.type === 'win' ? [state.fighters[r.slot]] : state.fighters;
     view.frameCamera(focus, r ? dt * .35 : dt); hud.update(state);

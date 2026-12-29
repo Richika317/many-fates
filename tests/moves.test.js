@@ -26,8 +26,8 @@ test('空中攻撃は着地硬直を持ち、スマッシュはため設定を�
     assert.equal(MOVES[c].jab1.cancel.to, 'jab2'); assert.equal(MOVES[c].jab2.cancel.to, 'jab3');
   }
 });
-test('アストラルの空中攻撃は着地の隙が短め（通常 5F、上 6F）で、通常空中攻撃は出始めの方が強い', () => {
-  const m = MOVES.astral; assert.equal(m.nair.landLag, 5); assert.equal(m.uair.landLag, 6); assert.equal(m.fair.landLag, 6); assert.equal(m.bair.landLag, 9); assert.equal(m.dair.landLag, 11);
+test('アストラルの空中攻撃は着地の隙が短め（通常・上とも 4F）で、通常空中攻撃は出始めの方が強い', () => {
+  const m = MOVES.astral; assert.equal(m.nair.landLag, 4); assert.equal(m.uair.landLag, 4); assert.equal(m.fair.landLag, 4); assert.equal(m.bair.landLag, 7); assert.equal(m.dair.landLag, 9);
   assert.equal(m.nair.hits.length, 2); assert.ok(m.nair.hits[0].dmg > m.nair.hits[1].dmg); assert.equal(m.nair.hits[0].f0, 7); assert.equal(m.nair.hits[1].f1, 19);
   assert.deepEqual([m.jab1.hits[0].f0, m.jab2.hits[0].f0, m.jab3.hits[0].f0], [4, 3, 5]); assert.deepEqual([m.jab1.hits[0].dmg, m.jab2.hits[0].dmg, m.jab3.hits[0].dmg], [30, 30, 60]);
 });
@@ -112,6 +112,6 @@ test('アストラルの技の発生とダメージは設計の表どおり（�
 });
 test('空中攻撃は発生が速く、全体も着地の隙も短い', () => {
   const row = (c, id) => { const m = MOVES[c][id]; return [m.hits[0].f0, m.total, m.landLag]; };
-  assert.deepEqual(['nair', 'fair', 'bair', 'uair', 'dair'].map(id => row('astral', id)), [[7, 36, 5], [8, 32, 6], [8, 34, 9], [9, 34, 6], [13, 46, 11]]);
-  assert.deepEqual(['nair', 'fair', 'bair', 'uair', 'dair'].map(id => row('elfin', id)), [[4, 28, 5], [4, 26, 6], [6, 28, 7], [4, 24, 5], [7, 36, 10]]);
+  assert.deepEqual(['nair', 'fair', 'bair', 'uair', 'dair'].map(id => row('astral', id)), [[7, 30, 4], [8, 25, 4], [8, 28, 7], [9, 28, 4], [13, 36, 9]]);
+  assert.deepEqual(['nair', 'fair', 'bair', 'uair', 'dair'].map(id => row('elfin', id)), [[4, 25, 4], [4, 20, 4], [6, 22, 6], [4, 19, 4], [7, 28, 8]]);
 });

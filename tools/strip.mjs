@@ -51,6 +51,11 @@ const S = {
   attacks: async () => { for (const id of ['jab2', 'ftilt', 'utilt', 'dtilt', 'fsmash', 'usmash', 'dsmash', 'fair', 'bair', 'uair', 'dair']) {
     await reset(); await adv(12, true); const tot = await page.evaluate(async id => { const {MOVES} = await import('./js/sim/moves.js'), g = window.__game, s = g.state, air = /air/.test(id), f = s.fighters[0]; Object.assign(f, {st: 'attack', move: id, t: 0, hitIds: [], charge: 0, shot: false}); if (air) Object.assign(f, {y: 2600, vy: 150, ground: false, plat: -2}); g.state = s; return MOVES[f.char][id].total; }, id);
     await film(id, 12, Math.max(1, Math.round(tot * .62 / 12))); } },
+  // 必殺技: 地上で 4 つ
+  specials: async () => { for (const id of ['nspecial', 'sspecial', 'uspecial', 'dspecial']) {
+    await reset(); await adv(12, true); const tot = await page.evaluate(async id => { const {MOVES} = await import('./js/sim/moves.js'), g = window.__game, s = g.state, f = s.fighters[0]; Object.assign(f, {st: 'attack', move: id, t: 0, hitIds: [], charge: 0, shot: false}); g.state = s; return MOVES[f.char][id].total; }, id);
+    await film(id, 12, Math.max(1, Math.round(tot / 13))); } },
+  guardhit: async () => { await reset(0, 1100); await adv(6, true); await keys(['KeyL']); await film('guard', 4, 2); await page.evaluate(() => { window.__p2 = 16; }); await adv(1, true); await page.evaluate(() => { window.__p2 = 0; }); await film('guard hit', 8, 2); await keys([], ['KeyL']); await film('', 3, 3); },
   nair: async () => { await reset(); await keys(['Space']); await adv(14, true); await keys(['KeyJ'], ['Space']); await adv(1, true); await keys([], ['KeyJ']); await film('nair', 11, 3); },
   airdodge: async () => { await reset(); await keys(['Space']); await adv(16, true); await keys(['KeyL', 'KeyD'], ['Space']); await film('airdodge', 11, 3); await keys([], ['KeyL', 'KeyD']); },
 };

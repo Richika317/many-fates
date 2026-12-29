@@ -10,7 +10,8 @@ const glow = (c, o = .85) => new THREE.MeshBasicMaterial({color: c, transparent:
 const SHAPES = {
   beam: () => { const g = new THREE.Group(); const a = new THREE.Mesh(new THREE.TorusGeometry(.75, .09, 6, 20, Math.PI * .9), glow('#ffe9a8')); a.rotation.z = -Math.PI * .45; const b = new THREE.Mesh(new THREE.TorusGeometry(.6, .2, 6, 20, Math.PI * .8), glow('#ffb84a', .4)); b.rotation.z = -Math.PI * .4; g.add(a, b); return g; },
   grav: () => { const g = new THREE.Group(); const a = new THREE.Mesh(new THREE.TorusGeometry(.6, .1, 6, 24, Math.PI), glow('#c79bff')); a.rotation.z = -Math.PI / 2; g.add(a, new THREE.Mesh(new THREE.SphereGeometry(.42, 14, 10), glow('#7a3cff', .45))); return g; },
-  anchor: () => { const g = new THREE.Group(); const b = new THREE.Mesh(new THREE.BoxGeometry(1.1, .09, .03), glow('#fff2c0')); b.rotation.z = .55; g.add(b, new THREE.Mesh(new THREE.SphereGeometry(.14, 8, 6), glow('#ffd98a'))); return g; },
+  anchor: () => { const g = new THREE.Group(); const s = new THREE.Group(), mat = c => new THREE.MeshBasicMaterial({color: c}), b = new THREE.Mesh(new THREE.BoxGeometry(.95, .1, .04), mat('#fff6d8')), t = new THREE.Mesh(new THREE.ConeGeometry(.07, .2, 4), mat('#fff6d8')), x = new THREE.Mesh(new THREE.BoxGeometry(.08, .34, .08), mat('#d9a23c')), h = new THREE.Mesh(new THREE.BoxGeometry(.24, .07, .07), mat('#8a2f3a'));
+    t.rotation.z = -Math.PI / 2; t.position.x = .57; x.position.x = -.48; h.position.x = -.62; s.add(b, t, x, h, new THREE.Mesh(new THREE.SphereGeometry(.3, 12, 8), glow('#ffd98a', .3))); s.rotation.z = Math.atan2(60, 230); g.add(s); return g; },
   fire: () => { const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.SphereGeometry(.3, 14, 10), glow('#fff2c0')), new THREE.Mesh(new THREE.SphereGeometry(.46, 14, 10), glow('#ff7a2a', .5))); return g; },
   ice: () => { const g = new THREE.Group(); for (let i = 0; i < 4; i++) { const m = new THREE.Mesh(new THREE.ConeGeometry(.16, .5 + (i % 2) * .35, 5), glow('#bfeaff', .8)); m.position.set(-.45 + i * .3, (i % 2) * .12, 0); m.rotation.z = -.3 + i * .15; g.add(m); } return g; },
   wall: () => { const g = new THREE.Group(); const m = new THREE.Mesh(new THREE.PlaneGeometry(.5, 2.2), glow('#fff3c0', .55)); m.rotation.y = Math.PI / 2 - .5; const r = new THREE.Mesh(new THREE.RingGeometry(.6, .7, 32), glow('#ffe27a', .8)); r.rotation.x = -Math.PI / 2; r.position.y = -.85; g.add(m, r); return g; },
@@ -69,10 +70,19 @@ export class FxView {
     if (this.beams) this.beams = this.beams.filter(b => { b.t += dt; const k = 1 - b.t / b.life; if (k <= 0) { this.scene.remove(b.m); b.m.geometry.dispose(); b.m.material.dispose(); return false; } b.m.scale.y = b.w * k * k; b.m.material.opacity = b.o * k; return true; });
     if (this.shake > .01) { camera.position.x += (Math.random() - .5) * this.shake * .5; camera.position.y += (Math.random() - .5) * this.shake * .5; this.shake *= Math.exp(-dt * 9); }
   }
+  // 投げた人の手から剣までの鎖
+  chain(id, a, b) {
+    const C = this.chains || (this.chains = new Map()); let m = C.get(id);
+    if (!m) { m = new THREE.InstancedMesh(new THREE.TorusGeometry(.055, .018, 5, 10), new THREE.MeshBasicMaterial({color: '#ffd98a'}), 60); m.frustumCulled = false; this.scene.add(m); C.set(id, m); }
+    const d = b.clone().sub(a), n = Math.min(60, Math.max(1, Math.ceil(d.length() / .1))), o = new THREE.Object3D(), ang = Math.atan2(d.y, d.x), sag = Math.min(.25, d.length() * .05);
+    for (let i = 0; i < n; i++) { const u = i / n; o.position.copy(a).addScaledVector(d, u); o.position.y -= Math.sin(u * Math.PI) * sag; o.rotation.set(i % 2 ? Math.PI / 2 : 0, 0, ang, 'ZYX'); o.scale.set(1.5, 1, 1); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }
+    m.count = n; m.instanceMatrix.needsUpdate = true;
+  }
   // 飛び道具を状態に合わせて出し入れする
   syncProjs(state, t) {
     const live = new Set();
-    for (const p of state ? state.projs : []) { live.add(p.id); let m = this.projs.get(p.id); if (!m) { m = SHAPES[p.kind](); this.scene.add(m); this.projs.set(p.id, m); } m.position.set(p.x / 1000, p.y / 1000, .1); m.scale.set(p.dir, 1, 1); if (p.kind === 'fire') m.rotation.z = t * 9; }
+    for (const p of state ? state.projs : []) { live.add(p.id); let m = this.projs.get(p.id); if (!m) { m = SHAPES[p.kind](); this.scene.add(m); this.projs.set(p.id, m); } m.position.set(p.x / 1000, p.y / 1000, .1); m.scale.set(p.dir, 1, 1); if (p.kind === 'fire') m.rotation.z = t * 9; const h = p.kind === 'anchor' && this.views[p.owner]?.k.nodes.handR; if (h) this.chain(p.id, h.getWorldPosition(new THREE.Vector3()), new THREE.Vector3((p.x - p.dir * 650) / 1000, p.y / 1000 - .17, .1)); }
+    if (this.chains) for (const [id, m] of this.chains) if (!live.has(id)) { this.scene.remove(m); m.geometry.dispose(); m.material.dispose(); this.chains.delete(id); }
     for (const [id, m] of this.projs) if (!live.has(id)) { this.scene.remove(m); this.projs.delete(id); }
   }
   // 試合前の準備: 飛び道具・バリア・光の粒などを一度だけ描いておき、初めて出た瞬間に画面が引っかからないようにする
