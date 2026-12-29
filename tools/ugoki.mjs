@@ -12,7 +12,7 @@ const run = (slot, inp, stride) => page.evaluate(([slot, inp, stride]) => {
   const poll = G.controls.poll; G.controls.poll = c => { const o = new Array(c).fill(0); o[slot] = inp; return o; };
   const F = []; let last = null;
   for (let i = 0; i < 200; i++) {
-    if (f().x > 4500) { const vx = f().vx, st = f().st, t = f().t, s = G.state; s.fighters[slot].x -= 8000; G.state = s; v.last = {x: f().x, y: 0}; }
+    if (f().x > 4500) { const vx = f().vx, st = f().st, t = f().t, s = G.state; s.fighters[slot].x -= 8000; G.state = s; v.last = {x: f().x, y: 0}; for (const k of 'RL') { const q = v.feet && v.feet.s[k]; if (q) { if (q.x !== undefined) q.x -= 8; if (q.px !== undefined) q.px -= 8; } } }
     // 描画はせず、骨だけ進める
     const x0 = f().x; G.step1(); v.sync(f(), 1 / 60);
     const q = {}; for (const j of ['legR', 'legL', 'shinR', 'shinL', 'footR', 'footL', 'hips', 'chest', 'armR', 'armL', 'foreR', 'foreL']) if (n[j]) q[j] = n[j].quaternion.toArray();
@@ -26,8 +26,8 @@ function measure(F) {
   for (const s of ['R', 'L']) { const lo = Math.min(...F.map(f => f[s][1])); let was = false; for (let i = 1; i < F.length; i++) { const down = F[i][s][1] < lo + .03 && F[i - 1][s][1] < lo + .03; if (down) { on++; slip += Math.abs(F[i][s][0] - F[i - 1][s][0] + F[i].d); travel += F[i].d; if (!was) steps++; } was = down; } }
   const x = F.map(f => f.R[0]), m = x.reduce((a, b) => a + b) / x.length; const ac = []; for (let k = 8; k < 90; k++) { let c = 0; for (let i = 0; i + k < x.length; i++) c += (x[i] - m) * (x[i + k] - m); ac[k] = c / (x.length - k); }
   const top = Math.max(...ac.slice(12)); let T = 0; for (let k = 12; k < 89 && !T; k++) if (ac[k] > top * .85 && ac[k] >= ac[k - 1] && ac[k] >= ac[k + 1]) T = k;   // 最初の山（2 周期ぶんを 1 周期と数えない）
-  let jw = 0, jn = ''; for (const j in F[0].q) for (let i = 2; i < F.length; i++) { const a = Math.abs(ang(F[i].q[j], F[i - 1].q[j]) - ang(F[i - 1].q[j], F[i - 2].q[j])); if (a > jw) { jw = a; jn = j; } }
-  return {speed: +(sp * 60).toFixed(1), period: T, stepsPerMin: Math.round(7200 / T), slipCmPerStep: +(slip / Math.max(1, steps) * 100).toFixed(1), slipRatio: +(slip / travel).toFixed(2), stancePct: Math.round(on / (2 * F.length) * 100), jerk: `${jn} ${jw.toFixed(1)}`, lean: Math.round(Math.atan2(F.reduce((s, f) => s + f.hx, 0) / F.length, F.reduce((s, f) => s + f.hy - f.hipy, 0) / F.length) * 180 / Math.PI)};
+  const js = {}; let jw = 0, jn = ''; for (const j in F[0].q) for (let i = 2; i < F.length; i++) { const a = Math.abs(ang(F[i].q[j], F[i - 1].q[j]) - ang(F[i - 1].q[j], F[i - 2].q[j])); if (a > jw) { jw = a; jn = j; } js[j] = Math.max(js[j] || 0, Math.round(a)); }
+  return {speed: +(sp * 60).toFixed(1), period: T, stepsPerMin: Math.round(7200 / T), slipCmPerStep: +(slip / Math.max(1, steps) * 100).toFixed(1), slipRatio: +(slip / travel).toFixed(2), stancePct: Math.round(on / (2 * F.length) * 100), jerk: `${jn} ${jw.toFixed(1)}`, legs: ['legR', 'shinR', 'footR', 'legL', 'shinL', 'footL'].map(j => js[j]).join('/'), lean: Math.round(Math.atan2(F.reduce((s, f) => s + f.hx, 0) / F.length, F.reduce((s, f) => s + f.hy - f.hipy, 0) / F.length) * 180 / Math.PI)};
 }
 for (const [slot, name] of [[0, 'astral'], [1, 'elfin']]) for (const [inp, k] of [[2, '歩き'], [2 | 8192, '走り']]) {
   if (!sweep) console.log(name, k, JSON.stringify(measure(await run(slot, inp))));

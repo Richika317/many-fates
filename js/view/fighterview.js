@@ -8,6 +8,9 @@ import {CHARS} from '../sim/chars.js';
 import {MOVES, GRABS, THROWS} from '../sim/moves.js';
 import {intangible, warping, GUARD} from '../sim/fighter.js';
 import {POSE_OF, EXTRA, segmentAt} from './poses.js';
+import {FootLock} from './footlock.js';
+import {aimWeapon, holdUp} from './aim.js';
+const UPRIGHT = {grab: 1, hold: 1, throw: 1, held: 1, air: 1, jumpsquat: 1, ledge: 1, getup: 1, land: 1};   // エルフィンが杖を立てて持つ状態
 
 const MODEL_H = {astral: 1.574, elfin: 1.611};   // モデルの元の身長
 const YAW = 1.2;                                  // 横向きから少しだけ手前へ向ける（ラジアン）
@@ -98,7 +101,12 @@ export class FighterView {
     this.rig.cs = charging ? 1e-4 : this.speed;
     // 向き: ゆっくり振り向く。後ろ向きに出す技はその間だけ反転
     const want = f.face * YAW + (seg.back ? Math.PI * f.face : 0);
-    this.yaw += (want - this.yaw) * (1 - Math.exp(-adt * 22)); g.rotation.y = this.yaw;
+    this.yaw += (want - this.yaw) * (1 - Math.exp(-adt * 22));
+    // 2 段ジャンプ: くるんと横に 1 回転する
+    if (this.jumps !== undefined && f.jumps < this.jumps && f.st === 'air') this.twirl = 1;
+    this.jumps = f.jumps; if (f.st !== 'air') this.twirl = 0;
+    if (this.twirl > 0) this.twirl = Math.max(0, this.twirl - adt / .3);
+    const tw = this.twirl || 0; g.rotation.y = this.yaw - f.face * Math.PI * 2 * tw * tw * (3 - 2 * tw);
     this.rig.spin = seg.spin || 0;
     // 吹っ飛び中は体ごと回る
     if (f.st === 'tumble' && !f.ground) this.roll += adt * 9 * (f.vx >= 0 ? -1 : 1); else this.roll = f.ground ? 0 : this.roll * Math.exp(-adt * 18);
@@ -115,9 +123,12 @@ export class FighterView {
     // 振っている間は武器の先に光の跡を引く。速い振りでも跡がなめらかになるよう、1 フレームを細かく刻む
     const mv = f.st === 'attack' ? MOVES[f.char][f.move] : null, swing = !!mv && mv.hits.some(h => f.t >= h.f0 - 6 && f.t <= h.f1 + 2);
     const w = this.k.nodes.weaponR, tip = () => [w.localToWorld(new THREE.Vector3(0, 0, .25)), w.localToWorld(new THREE.Vector3(0, -.03, 1.12))];
-    if (swing && adt > 0) { const n = 4; for (let q = 1; q <= n; q++) { this.rig.update(adt / n, opt); g.updateMatrixWorld(true); if (q < n) this.trail.push(1, ...tip(), adt / n); } this.trail.update(1, ...tip(), adt / n); }
-    else { this.rig.update(adt, opt); g.updateMatrixWorld(true); this.trail.update(0, ...tip(), dt); }
-    this.last = {x: f.x, y: f.y};
+    if (swing && adt > 0) { const n = 4; for (let q = 1; q <= n; q++) { this.rig.update(adt / n, opt); g.updateMatrixWorld(true); aimWeapon(this.k.nodes, f, f.t - 1 + q / n); if (q < n) this.trail.push(1, ...tip(), adt / n); } this.trail.update(1, ...tip(), adt / n); }
+    else { this.rig.update(adt, opt); g.updateMatrixWorld(true); if (mv) aimWeapon(this.k.nodes, f, f.t); this.up = Math.max(0, Math.min(1, (this.up || 0) + (f.char === 'elfin' && UPRIGHT[f.st] ? 1 : -1) * adt * 12)); if (this.up > 0) holdUp(this.k.nodes, f.face, this.up); this.trail.update(0, ...tip(), dt); }
+    // 歩き・走りの間は、着いた足を床に止める
+    if (!this.feet) this.feet = new FootLock(this.k.nodes);
+    if (f.ground && (f.st === 'dash' || f.st === 'walk') && this.lastFace === f.face) this.feet.update(f.y / 1000, f.face, adt > 0); else this.feet.reset();
+    this.lastFace = f.face; this.last = {x: f.x, y: f.y};
     if (warping(f)) g.visible = this.tag.visible = false;   // ワープ中は姿を消す
     // 無敵中は点滅、被弾時は白く光る
     this.flashT = Math.max(0, this.flashT - dt);
