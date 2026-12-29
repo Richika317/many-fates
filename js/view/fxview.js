@@ -28,6 +28,14 @@ export class FxView {
     if (!a && kind) return {fire: 'fire', icebolt: 'ice', ember: 'fire', tornado: 'staff'}[kind];
     return (a ? a.char : v.char === 'astral' ? 'elfin' : 'astral') === 'elfin' ? 'staff' : 'sword';
   }
+  // a: 投げた人、v: 投げられた人
+  toss(a, v, e, ang, p) {
+    const pal = a.char === 'elfin' ? 'staff' : 'sword', gp = this.views[a.slot]?.gripP, id = a.st === 'throw' ? a.dk.slice(1) : 'k', at = gp ? new THREE.Vector3(gp.x, gp.y, .5) : p;
+    if (id === 'k') { at.y -= .42; this.v.impact(at, a.face > 0 ? .3 : 2.84, .05, pal); this.views[e.slot]?.flash(.6); this.shake = Math.max(this.shake, .06); au.sfx('hit', {v: .6}); return; }
+    if (id === 'd') { const c = new THREE.Vector3(at.x, a.y / 1000, 0); this.v.slam(c, 1.7); this.v.dust(c, 12, {v: 6, size: .34}); this.v.quad('ring', pal, new THREE.Vector3(c.x, c.y + .12, .5), .6, 1.0, Math.PI / 2, .26); this.shake = Math.max(this.shake, .34); au.sfx('impact', {v: .55}); au.sfx('hit', {v: .6}); }
+    else { const f = id === 'f'; if (f) this.v.impact(at, ang, .16, pal); else this.v.quad('lines', pal, at, 1.1, 1.1, ang, .2); for (let i = 0; i < 9; i++) this.v.spark(at, ang + (Math.random() - .5) * .9, 4 + Math.random() * 6, pal); this.v.dust(new THREE.Vector3(a.x / 1000, a.y / 1000, 0), 6, {v: 3.6}); this.shake = Math.max(this.shake, f ? .2 : .12); au.sfx('hit', {v: f ? .8 : .5}); au.sfx('dash', {v: .6}); }
+    this.views[e.slot]?.flash(.5);
+  }
   play(e, state) {
     const p = new THREE.Vector3(e.x / 1000, e.y / 1000, .4), fx = this.fx;
     if (e.k === 'hit') {
@@ -35,6 +43,8 @@ export class FxView {
       // 判定の円の中心ではなく、相手の体に当たった所へ出す
       p.x = c(p.x, f.x / 1000 - .14, f.x / 1000 + .14); p.y = c(p.y, f.y / 1000 + .4, f.y / 1000 + 1.2);
       const ang = f.ls > 0 ? f.la * Math.PI / 180 : Math.atan2(f.vy || 1, f.vx || 1);
+      // 投げ・つかみ攻撃: 動きを隠さないよう光は小さくし、投げ方に合った所へ出す
+      const th = state.fighters.find(q => q.slot !== e.slot && (q.st === 'throw' && q.partner < 0 || q.st === 'hold' && q.partner === e.slot)); if (th) { this.toss(th, state.fighters[e.slot], e, ang, p); return; }
       this.v.impact(p, ang, pow, pal); if (f.ground && mid) this.v.dust(new THREE.Vector3(f.x / 1000, f.y / 1000, 0), 4, {v: 4});
       this.views[e.slot]?.flash(big ? 1 : .6); this.shake = Math.max(this.shake, big ? .5 : mid ? .22 : .06);
       au.sfx(big ? 'crit' : 'hit', {v: big ? 1 : mid ? .8 : .55});
@@ -70,8 +80,8 @@ export class FxView {
     else if (e.k === 'tech') { p.z = 0; this.v.dust(p, 6, {v: 5}); this.v.quad('ring', 'guard', p, .8, .8, 0, .28); au.sfx('dodge', {v: .7, rate: 1.2}); }
     else if (e.k === 'down') { p.z = 0; this.v.slam(p, 1.5); this.v.dust(p, 8, {v: 5, size: .34}); this.shake = Math.max(this.shake, .15); }
     else if (e.k === 'warp') { const n = e.v ? 'light' : 'staff'; this.v.quad('star', n, p, e.v ? 1 : .6, e.v ? 1.5 : 1.1, Math.PI / 2, .26, null, 8); this.v.quad('ring', n, p, e.v ? 1.5 : .8, e.v ? 1.5 : .8, 0, .32); au.sfx(e.v ? 'cast' : 'dodge', {v: .7}); }
-    else if (e.k === 'grab') { this.v.quad('star', 'guard', p, .38, .38, 0, .15); au.sfx('dodge', {v: .6, rate: .8}); }
-    else if (e.k === 'throw') { const f = state.fighters[e.slot]; this.v.dust(new THREE.Vector3(f.x / 1000, f.y / 1000, 0), 5, {v: 4}); au.sfx('dash', {v: .7}); }
+    else if (e.k === 'grab') { const a = state.fighters[e.slot], pal = a.char === 'elfin' ? 'staff' : 'sword', q = new THREE.Vector3(a.x / 1000 + a.face * .72, a.y / 1000 + 1.22, .5); this.v.quad('ring', pal, q, .30, .62, 0, .22); this.v.quad('star', pal, q, .42, .42, .4, .14, null, 8); this.views[a.partner]?.flash(.8); this.shake = Math.max(this.shake, .07); au.sfx('bash', {v: .5, rate: 1.25}); au.sfx('dodge', {v: .5, rate: .8}); }
+    else if (e.k === 'throw') { /* 光と音は、投げ方に合わせて toss で出す */ }
     else if (e.k === 'reflect') { const v = this.views[e.slot], d = state.fighters[e.slot].face > 0 ? 0 : Math.PI; if (v) v.sflash = 1; this.v.quad('star', 'guard', p, .9, .9, d, .22, null, 8); this.v.quad('ring', 'guard', p, .5, 1.2, d, .3); this.v.quad('lines', 'guard', p, 1.5, 1.5, d, .24, null, 7); this.shake = Math.max(this.shake, .3); au.sfx('jguard', {v: .9}); }
     else if (e.k === 'dodge') { p.z = 0; this.v.dust(p, 4, {v: 3}); au.sfx('dodge', {v: .5}); }
     else if (e.k === 'jump') { p.z = 0; if (e.v) this.v.quad('ring', 'guard', p.clone().setY(p.y + .05), .22, .62, Math.PI / 2, .28); else this.v.dust(p, 4, {v: 2.6, size: .22}); au.sfx('jump', {v: .4}); }

@@ -1,3 +1,4 @@
+import {GRAPPLE_POSE} from './grapple.js';
 import {bodyClips} from './body.js';
 import {MOVES} from '../sim/moves.js';
 import {HEAVY, chain} from './heavy.js';
@@ -12,13 +13,8 @@ import {LEDGE_POSE} from './ledge.js';
 
 // ---- 追加ポーズ ----
 const crouch = {legR: [-80, 0, -8], shinR: [120, 0, 0], legL: [-24, 0, 8], shinL: [108, 0, 0], Y: -.34};
-// つかみ: 空いた手を前へ伸ばす → つかんで引き寄せる → 投げる
 const GRAB_POSES = {
-  grabReach: {hips: [10, 22, 0], chest: [16, 24, 0], head: [-14, -20, 0], armL: [-92, 0, 8], foreL: [-6, 0, 0], armR: [24, 0, -26], foreR: [-40, 0, 0], legR: [-30, 0, -6], shinR: [40, 0, 0], legL: [22, 0, 6], shinL: [26, 0, 0], Y: -.06},
-  holdP: {hips: [2, 14, 0], chest: [4, 16, 0], head: [-4, -12, 0], armL: [-78, 0, 4], foreL: [-34, 0, 0], armR: [16, 0, -22], foreR: [-46, 0, 0], legR: [-14, 0, -6], shinR: [20, 0, 0], legL: [12, 0, 6], shinL: [16, 0, 0]},
-  hang: {hips: [-4, 0, 0], chest: [-8, 0, 0], head: [-16, 0, 0], armL: [-172, 0, 8], foreL: [-6, 0, 0], armR: [-172, 0, -8], foreR: [-6, 0, 0], legR: [-10, 0, -4], shinR: [24, 0, 0], legL: [4, 0, 4], shinL: [16, 0, 0]},
   downP: {hips: [-82, 0, 0], chest: [4, 0, 0], head: [16, 0, 0], armL: [-20, 0, 70], foreL: [-10, 0, 0], armR: [-20, 0, -70], foreR: [-10, 0, 0], legR: [6, 0, -8], shinR: [6, 0, 0], legL: [10, 0, 8], shinL: [10, 0, 0], Y: -.72},
-  throwP: {hips: [12, -30, 0], chest: [20, -34, 0], head: [-12, 24, 0], armL: [-118, 0, -30], foreL: [-4, 0, 0], armR: [30, 0, -40], foreR: [-30, 0, 0], legR: [-34, 0, -6], shinR: [36, 0, 0], legL: [26, 0, 6], shinL: [30, 0, 0], Y: -.05},
 };
 export const EXTRA = {
   astral: {
@@ -66,35 +62,6 @@ for (const c of ['astral', 'elfin']) {
   const rest = {B: 1};
   // ===== ここから、このゲーム用に作った動き =====
   // 作る順: 腰（重心）→ 足 → 上半身 → 腕 → 頭。ため（ゆっくり）→ 一瞬 → 振り抜いて戻る
-  // つかみ: 空いた手を引いて腰を落とし、前足を踏み出して腰から伸びる
-  const gWind = {hips: [6, -22, 0], chest: [8, -28, 0], head: [-6, 26, 0], legR: [-18, 0, -5], shinR: [40, 0, 0], legL: [8, 0, 5], shinL: [34, 0, 0], armL: [26, 0, 26], foreL: [-84, 0, 0], armR: [10, 0, -18], foreR: [-40, 0, 0]};
-  const gReach = {hips: [20, 26, 0], chest: [22, 34, 0], head: [-24, -30, 0], legR: [-58, 0, -6], shinR: [66, 0, 0], legL: [30, 0, 6], shinL: [16, 0, 0], armL: [-98, 0, 4], foreL: [-4, 0, 0], armR: [36, 0, -30], foreR: [-56, 0, 0]};
-  const gMiss = {hips: [14, 14, 0], chest: [18, 18, 0], head: [-14, -14, 0], legR: [-44, 0, -6], shinR: [52, 0, 0], legL: [22, 0, 6], shinL: [20, 0, 0], armL: [-70, 0, 14], foreL: [-30, 0, 0], armR: [26, 0, -24], foreR: [-50, 0, 0]};
-  E.grabK = {K: [[.045, gWind], [.10, gReach], [.20, gReach], [.34, gMiss], [.52, rest]]};
-  // つかんで引き寄せた構え。足を前後に開いて腰を落とし、相手を自分の胸元へ
-  const hold = {hips: [6, 12, 0], chest: [4, 18, 0], head: [-6, -14, 0], legR: [-30, 0, -8], shinR: [40, 0, 0], legL: [18, 0, 8], shinL: [26, 0, 0], armL: [-74, 0, 2], foreL: [-52, 0, 0], armR: [20, 0, -26], foreR: [-60, 0, 0]};
-  E.holdP = hold;
-  // つかみ攻撃: 引きつけてひざを入れる
-  E.pummelK = {...hold, K: [[.04, {...hold, hips: [-6, 4, 0], chest: [-10, 10, 0], legR: [-70, 0, -4], shinR: [96, 0, 0], foreL: [-80, 0, 0]}], [.085, {...hold, hips: [10, 16, 0], chest: [12, 20, 0], legR: [-96, 0, -4], shinR: [60, 0, 0], foreL: [-96, 0, 0]}], [.2, hold]]};
-  // つかまれた側: 胸元をつかまれて体が浮き、のけぞる
-  E.heldP = {hips: [-12, 0, 4], chest: [-16, 0, -6], head: [14, 8, 10], armL: [-10, 0, 34], foreL: [-46, 0, 0], armR: [-6, 0, -30], foreR: [-52, 0, 0], legR: [-20, 0, -4], shinR: [44, 0, 0], legL: [6, 0, 6], shinL: [28, 0, 0]};
-  // 前投げ: 引きつけてから、腰を回して突き放す
-  const tfW = {...hold, hips: [-4, -26, 0], chest: [-6, -32, 0], head: [0, 26, 0], legR: [-12, 0, -8], shinR: [30, 0, 0], legL: [10, 0, 8], shinL: [36, 0, 0], armL: [-50, 0, 20], foreL: [-104, 0, 0]};
-  const tfP = {hips: [18, 34, 0], chest: [20, 40, 0], head: [-18, -34, 0], legR: [-62, 0, -6], shinR: [58, 0, 0], legL: [34, 0, 6], shinL: [10, 0, 0], armL: [-104, 0, -8], foreL: [-2, 0, 0], armR: [44, 0, -34], foreR: [-40, 0, 0]};
-  E.throwF = {K: [[.07, tfW], [.125, tfW], [.175, tfP], [.30, {...tfP, hips: [14, 28, 0], chest: [14, 30, 0]}], [.56, rest]]};
-  // 後ろ投げ: 相手を抱えたまま踏み込み、振り向きざまに放り投げる
-  const tbW = {...hold, hips: [10, 36, 0], chest: [12, 44, 0], head: [-8, -30, 0], legR: [-50, 0, -8], shinR: [60, 0, 0], legL: [24, 0, 8], shinL: [30, 0, 0], foreL: [-90, 0, 0]};
-  const tbT = {hips: [-10, -80, 0], chest: [-14, -50, 0], head: [6, 40, 0], legR: [-10, 0, -10], shinR: [24, 0, 0], legL: [-30, 0, 10], shinL: [44, 0, 0], armL: [-120, 0, 50], foreL: [-30, 0, 0], armR: [20, 0, -40], foreR: [-50, 0, 0]};
-  const tbP = {hips: [12, 30, 0], chest: [10, 36, 0], head: [-12, -30, 0], legR: [-48, 0, -8], shinR: [50, 0, 0], legL: [30, 0, 8], shinL: [14, 0, 0], armL: [-112, 0, -14], foreL: [-4, 0, 0], armR: [40, 0, -30], foreR: [-44, 0, 0]};
-  E.throwB = {K: [[.08, tbW], [.17, tbT], [.225, tbP], [.36, tbP], [.66, rest]]};
-  // 上投げ: 深くしゃがんで相手の下に入り、全身を伸ばして真上へ放る
-  const tuW = {hips: [22, 0, 0], chest: [20, 0, 0], head: [-26, 0, 0], legR: [-78, 0, -10], shinR: [112, 0, 0], legL: [-46, 0, 10], shinL: [104, 0, 0], armL: [-40, 0, 12], foreL: [-96, 0, 0], armR: [-20, 0, -16], foreR: [-80, 0, 0]};
-  const tuP = {hips: [-10, 0, 0], chest: [-18, 0, 0], head: [-30, 0, 0], legR: [-4, 0, -5], shinR: [4, 0, 0], legL: [6, 0, 5], shinL: [6, 0, 0], armL: [-176, 0, 10], foreL: [-4, 0, 0], armR: [-150, 0, -24], foreR: [-20, 0, 0]};
-  E.throwU = {K: [[.07, tuW], [.13, tuW], [.19, tuP], [.33, tuP], [.6, rest]]};
-  // 下投げ: 頭の上まで持ち上げ、ひざを落として地面へ叩きつける
-  const tdW = {hips: [-8, 0, 0], chest: [-14, 0, 0], head: [-10, 0, 0], legR: [-8, 0, -8], shinR: [10, 0, 0], legL: [8, 0, 8], shinL: [10, 0, 0], armL: [-160, 0, 8], foreL: [-30, 0, 0], armR: [-130, 0, -20], foreR: [-40, 0, 0]};
-  const tdP = {hips: [40, 6, 0], chest: [38, 8, 0], head: [-40, 0, 0], legR: [-92, 0, -10], shinR: [118, 0, 0], legL: [-30, 0, 10], shinL: [110, 0, 0], armL: [-38, 0, -4], foreL: [-6, 0, 0], armR: [10, 0, -30], foreR: [-50, 0, 0]};
-  E.throwD = {K: [[.10, tdW], [.17, tdW], [.24, tdP], [.40, tdP], [.66, rest]]};
   // 着地: 触れた瞬間 → いちばん沈む → 胸と腕が遅れて沈む → 起き上がる（3 つを同じコマにしない）
   const ld0 = {hips: [4, 0, 0], chest: [4, 0, 0], legR: [-16, 0, -5], shinR: [30, 0, 0], legL: [-10, 0, 5], shinL: [24, 0, 0], armL: [-14, 0, 22], foreL: [-30, 0, 0], armR: [-10, 0, -20], foreR: [-34, 0, 0]};
   const ld1 = {hips: [12, 0, 0], chest: [10, 0, 0], head: [-6, 0, 0], legR: [-46, 0, -7], shinR: [78, 0, 0], legL: [-34, 0, 7], shinL: [68, 0, 0], armL: [0, 0, 26], foreL: [-36, 0, 0], armR: [4, 0, -24], foreR: [-40, 0, 0]};
@@ -155,8 +122,7 @@ for (const c of ['astral', 'elfin']) {
   // エルフィン: つかむのは空いた手。杖は体の横で立てたままにする（前へ突き出さない）
   if (staff) {
     const fix = p => p.B ? p : {...p, armR: [Math.max(-20, Math.min(30, (p.armR || [0])[0])), 0, -34], foreR: [-46, 0, 0], handR: [0, 0, 0]};
-    for (const k of ['grabK', 'pummelK', 'throwF', 'throwB', 'throwU', 'throwD']) { const K = E[k].K.map(([t, p]) => [t, fix(p)]); E[k] = {...(E[k].hips ? fix(E[k]) : {}), K}; }
-    for (const k of ['holdP', 'hang', 'jump', 'fall']) E[k] = fix(E[k]);
+    for (const k of ['hang', 'jump', 'fall']) E[k] = fix(E[k]);
   }
   // ===== 必殺技 =====
   if (!staff) {
@@ -226,8 +192,6 @@ for (const c of ['astral', 'elfin']) {
   }
   // ガードで受けた瞬間: 上体が押されてのけぞり、後ろ足で踏ん張る
   const G = E.guardP; E.guardHit = {...G, hips: [G.hips[0] - 12, G.hips[1], 0], chest: [G.chest[0] - 16, G.chest[1], 0], head: [G.head[0] + 16, G.head[1], 0], legR: [G.legR[0] + 10, 0, G.legR[2]], shinR: [G.shinR[0] + 10, 0, 0]};
-  // 投げられている側: 力が抜けて、手足が体の動きに遅れる
-  E.thrownP = {hips: [-10, 0, 0], chest: [-24, 0, 0], head: [-24, 0, 6], armL: [-120, 0, 40], foreL: [-30, 0, 0], armR: [-10, 0, -40], foreR: [-30, 0, 0], legR: [-34, 0, -8], shinR: [40, 0, 0], legL: [-14, 0, 8], shinL: [56, 0, 0]};
   // やられ: 後ろへのけぞる（F）・前へ折れる（B、背中から受けた）・突き上げ（U）・叩きつけ（D）。0.03 秒で折れ、頭と手足が遅れて振れる
   const hurtOf = (a, b) => ({K: [[.03, a], [.11, b], [.5, {...b, hips: b.hips.map(x => x * .7), chest: b.chest.map(x => x * .6), head: b.head.map(x => x * .5)}]]});
   const lg = {legR: [-34, 0, -8], shinR: [50, 0, 0], legL: [12, 0, 10], shinL: [40, 0, 0]};
@@ -331,7 +295,7 @@ for (const c of ['astral', 'elfin']) {
   // 地上の剣技は重さを作りこんだもの（heavy.js）に差しかえ、残りの振りも 脚・腰 → 胸 → 腕 の順にずらす
   const M0 = MOVES[staff ? 'elfin' : 'astral']; for (const id of ['ftilt', 'utilt', 'dtilt', 'dash', 'jab1', 'jab2', 'jab3', 'fair', 'bair', 'uair', 'dair', 'fsmash', 'usmash', 'dsmash']) { const e = E[id + 'K']; if (e && e.sync) e.K = chain(e.K, M0[id].hits[0].f0 < 6 ? .6 : .9, Math.max(...M0[id].hits.map(h => h.f1)), staff ? .8 : 1); }
   if (!staff) Object.assign(E, HEAVY);
-  Object.assign(E, bodyClips(staff), LEDGE_POSE);
+  Object.assign(E, bodyClips(staff), LEDGE_POSE, GRAPPLE_POSE(c));
   // 止めの間も体は流れ続ける: 同じ姿勢が続くコマは、振ってきた向きへ少し行き過ぎてから戻す（完全な静止をなくす）
   const LM = {fore: [-150, 5], shin: [-3, 140], leg: [-125, 35], hand: [-80, 110], head: [-50, 50], chest: [-35, 60]};
   for (const k in E) {

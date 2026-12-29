@@ -1,4 +1,5 @@
 // メニュー、試合の開始と終了、毎フレームの流れ
+import {join} from '../view/grapple.js';
 import {createScene} from '../view/scene.js';
 import {buildStage, lightStage, LOOKS} from '../view/stageview.js';
 import {FighterView, SLOT_COLOR, STRIDE} from '../view/fighterview.js';
@@ -153,6 +154,7 @@ function renderFn(dt, k = 0) {
   else if (state) {
     if (mode === 'end') dt *= SLOW;
     for (let i = 0; i < views.length; i++) views[i].sync(between(state.fighters[i], i, k), dt, state, views);
+    for (let i = 0; i < views.length; i++) { const f = state.fighters[i], p = f.partner; if (p >= 0 && (f.st === 'hold' || f.st === 'throw') && state.fighters[p].st === 'held') join(views[i], views[p], between(f, i, k), state.fighters[p], state, dt); }
     // 決着の瞬間は、勝った人へゆっくり寄る
     const w = mode === 'end' ? winner() : -1;
     view.frameCamera(w >= 0 ? [state.fighters[w]] : state.fighters, mode === 'end' ? dt * 1.6 : dt); hud.update(state);

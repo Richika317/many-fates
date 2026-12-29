@@ -72,10 +72,10 @@ export const MOVES = {
 export const GRABS = {stand: {f0: 6, f1: 8, total: 33}, dash: {f0: 9, f1: 11, total: 40}, pivot: {f0: 10, f1: 12, total: 40}, shield: {f0: 10, f1: 12, total: 37}, reach: 1150, offset: 800, hold: 90, pummel: 13, pummelGap: 14, throwLag: 22, releaseLag: 29, immune: 60, clashDmg: 10, mashStick: 8, mashButton: 14};
 // 投げ（前・後ろ・上・下）。角度は投げる向きを基準にする。at: 相手が手を離れるフレーム、total: 投げの動き全体
 export const THROWS = {
-  f: {dmg: 80, angle: 34, kb: 70, kbg: 27, at: 10, total: 34},    // 前: 前へ低く遠く突き放す（つながらない）
-  b: {dmg: 100, angle: 36, kb: 74, kbg: 28, at: 13, total: 40},   // 後ろ: 後ろへ強く飛ばす。撃墜用（つながらない）
-  u: {dmg: 70, angle: 90, kb: 56, kbg: 60, at: 11, total: 23},    // 上: 真上へ浮かせて、上空中などで追いかける
-  d: {dmg: 60, angle: 66, kb: 54, kbg: 50, at: 14, total: 25},    // 下: 斜め上へ浮かせて、空中前などにつなぐ
+  f: {dmg: 80, angle: 34, kb: 70, kbg: 27, at: 15, total: 39},    // 前: 前へ低く遠く突き放す（つながらない）
+  b: {dmg: 100, angle: 36, kb: 74, kbg: 28, at: 16, total: 43},   // 後ろ: 後ろへ強く飛ばす。撃墜用（つながらない）
+  u: {dmg: 70, angle: 90, kb: 56, kbg: 60, at: 13, total: 25},    // 上: 真上へ浮かせて、上空中などで追いかける
+  d: {dmg: 60, angle: 66, kb: 54, kbg: 50, at: 16, total: 27},    // 下: 斜め上へ浮かせて、空中前などにつなぐ
 };
 export const PROJ = {
   ember: {vx: 170, life: 42, r: 240, y: 1000, off: 750, dmg: 42, angle: 50, kb: 24, kbg: 40},
