@@ -120,8 +120,9 @@ function ledgeTrump(s) {
   }
 }
 
-export function step(state, inputs) {
-  const s = clone(state);
+export function step(state, inputs) { return stepMut(clone(state), inputs); }
+// 渡された状態をそのまま書き換えて 1 フレーム進める（先読みで何百フレームも進めるとき用。ふだんは step を使う）
+export function stepMut(s, inputs) {
   s.events = [];
   if (s.over) return s;
   const stage = STAGES[s.stageId], b = stage.blast;

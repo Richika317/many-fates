@@ -133,10 +133,11 @@ function attackControl(f, I, P, c) {
 }
 
 // 必殺技の「決まった速さで進む」区間。進んでいる間は true（落ちない）
-function specialMove(f) {
+function specialMove(f, ix = 0) {
   if (f.st !== 'attack') return false;
-  const mv = MOVES[f.char][f.move].move; if (!mv || f.t < mv.f0 || f.t > mv.f1) return false;
-  f.vx = f.face * mv.vx; f.vy = mv.vy; if (mv.vy > 0 && f.ground) { f.ground = false; f.plat = -2; }
+  const m = MOVES[f.char][f.move], mv = m.move; if (!mv || f.t < mv.f0 || f.t > mv.f1) return false;
+  // 上へ昇る技は、向きに関係なく倒した方へ同じ速さで進める（後ろ向きで出しても台へ戻れる）
+  f.vx = m.up && ix !== 0 ? ix * (mv.vx > 80 ? mv.vx : 80) : f.face * mv.vx; f.vy = mv.vy; if (mv.vy > 0 && f.ground) { f.ground = false; f.plat = -2; }
   return true;
 }
 
@@ -355,7 +356,7 @@ function move(f, inp, prevInp, stage, ev, use) {
     } else if (f.st === 'attack') {
       f.vx = approach(f.vx, 0, f.move === 'dash' ? DASH_ATTACK_FRICTION : c.friction * 3);   // 地上の攻撃中は踏ん張って早めに止まる（滑って相手を通り過ぎないように）
       attackControl(f, I, P, c);
-      noGravity = specialMove(f) || noGravity;
+      noGravity = specialMove(f, I.x) || noGravity;
     } else if (f.st === 'hitstun' || f.st === 'tumble') {
       f.vx = approach(f.vx, 0, c.friction);
       if (--f.hitstun <= 0) { f.hitstun = 0; f.st = 'idle'; f.t = 0; }
@@ -380,7 +381,7 @@ function move(f, inp, prevInp, stage, ev, use) {
     } else if (f.st === 'attack') {
       // 空中の必殺技は、出して 4F 以内に反対へ倒すと向きと横の勢いが反転する
       if (f.move.slice(-7) === 'special' && f.t >= 1 && f.t <= 4 && I.x === -f.face && I.x !== P.x) { f.face = -f.face; f.vx = -f.vx; }
-      airDrift(f, I, P, c); attackControl(f, I, P, c); noGravity = specialMove(f) || noGravity; }
+      airDrift(f, I, P, c); attackControl(f, I, P, c); noGravity = specialMove(f, I.x) || noGravity; }
   }
 
   const px = f.x, py = f.y;

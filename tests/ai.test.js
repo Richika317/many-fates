@@ -44,3 +44,12 @@ test('Lv9 は Lv1 にほぼ勝ち、Lv9 は Lv5 に勝ち越す', () => {
 test('CPU だけの 4 人戦が、最後まで止まらずに決着する', () => {
   for (const stage of ['altar', 'summit']) { const s = play([3, 5, 7, 9], 2, {stage, stocks: 2}); assert.ok(s.over); assert.ok(s.res && (s.res.type === 'win' || s.res.type === 'draw')); assert.equal(s.fighters.length, 4); }
 });
+test('Lv9 は先読みで戦い、Lv8 にもほぼ勝つ。ひるんでいる相手に続けて当てる（コンボ）', () => {
+  let wins = 0, combo = 0;
+  for (let seed = 1; seed <= 4; seed++) {
+    let s = createMatch({stage: seed % 2 ? 'altar' : 'summit', stocks: 2, players: [{char: 'elfin'}, {char: 'astral'}]}); const sw = seed % 2 === 0, cpus = sw ? [new Cpu(8, seed), new Cpu(9, seed + 9)] : [new Cpu(9, seed + 9), new Cpu(8, seed)], nine = sw ? 1 : 0;
+    for (let i = 0; i < 28800 && !s.over; i++) { const pre = s; s = step(s, cpus.map((c, k) => c.think(s, k))); for (const e of s.events) if (e.k === 'hit' && e.slot !== nine) { const v = pre.fighters[e.slot]; if (v.st === 'hitstun' || v.st === 'tumble' || v.st === 'held') combo++; } }
+    if (s.res && s.res.type === 'win' && s.res.slot === nine) wins++;
+  }
+  assert.ok(wins >= 3, 'Lv9 対 Lv8: ' + wins + '/4'); assert.ok(combo >= 4, '続けて当てた回数 ' + combo);
+});
