@@ -16,7 +16,7 @@ export function makeLoop({stepFn, renderFn, now}) {
       const t = now(), elapsed = last === null ? 0 : t - last; last = t;
       const r = framesToRun(elapsed, carry); carry = r.carry;
       for (let i = 0; i < r.n; i++) stepFn();
-      renderFn(elapsed / 1000);
+      renderFn(elapsed / 1000, carry / FRAME_MS);
     },
     reset() { last = null; carry = 0; },
   };

@@ -171,7 +171,7 @@ void main(){vec4 t=texture2D(map,u);if(t.a<.3)discard;float e=u.y+.22*(n(u*vec2(
 }
 // 剣の軌跡
 export class Trail{
-  constructor(scene,c='#ffd98a'){this.n=72;this.p=[];const g=new THREE.BufferGeometry();this.a=new Float32Array(this.n*2*3);this.o=new Float32Array(this.n*2);g.setAttribute('position',new THREE.BufferAttribute(this.a,3));g.setAttribute('o',new THREE.BufferAttribute(this.o,1));
+  constructor(scene,c='#ffd98a'){this.n=104;this.p=[];const g=new THREE.BufferGeometry();this.a=new Float32Array(this.n*2*3);this.o=new Float32Array(this.n*2);g.setAttribute('position',new THREE.BufferAttribute(this.a,3));g.setAttribute('o',new THREE.BufferAttribute(this.o,1));
     const ix=[];for(let i=0;i<this.n-1;i++)ix.push(i*2,i*2+1,i*2+2,i*2+1,i*2+3,i*2+2);g.setIndex(ix);
     const w=new Float32Array(this.n*4);for(let i=0;i<this.n;i++){w[i*4+1]=w[i*4+3]=i/this.n;w[i*4+2]=1}g.setAttribute('w',new THREE.BufferAttribute(w,2));
     // 刃先は白くするどく, 内側は はけで引いたような細いすじ
@@ -181,7 +181,7 @@ export class Trail{
     if(z&&z[6]>0)on=z[6]+(on-z[6])*Math.min(1,dt*110);
     this.p.unshift([A.x,A.y,A.z,B.x,B.y,B.z,+on,0]);while(this.p.length>this.n)this.p.pop()}
   update(on,A,B,dt=1/60){if(A)this.push(on,A,B,dt);const L=this.p.length-1;let z=0;
-    for(let i=0;i<this.n;i++){const q=this.p[Math.min(i,L)];for(let e=0;e<6;e++)this.a[i*6+e]=q[e];const f=i>L?0:Math.max(0,1-q[7]/.15)**1.5*q[6];this.o[i*2]=this.o[i*2+1]=Math.min(1,f);if(f>.002)z=1}
+    for(let i=0;i<this.n;i++){const q=this.p[Math.min(i,L)];for(let e=0;e<6;e++)this.a[i*6+e]=q[e];const f=i>L?0:Math.max(0,1-q[7]/.20)**1.5*q[6];this.o[i*2]=this.o[i*2+1]=Math.min(1,f);if(f>.002)z=1}
     this.m.visible=!!z;
     this.m.geometry.attributes.position.needsUpdate=this.m.geometry.attributes.o.needsUpdate=true}
 }

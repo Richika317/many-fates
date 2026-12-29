@@ -7,7 +7,7 @@ const rnd = (a, b) => a + Math.random() * (b - a), V3 = THREE.Vector3;
 // 芯・本体・濃い縁
 export const PAL = {
   volt: ['#fffff0', '#ffe25a', '#e09a18'], sword: ['#fffdf2', '#ffd27a', '#e07a3c'], staff: ['#fbfff0', '#b4ec9a', '#3fae86'], fire: ['#fff4c2', '#ff9a2e', '#c4281c'], ice: ['#ffffff', '#b6e8ff', '#6db4ec'],
-  grav: ['#f7e6ff', '#a566ff', '#34157c'], light: ['#fffef0', '#ffe07a', '#c98a1e'], guard: ['#ffffff', '#9fd4ff', '#3f68d8'], dust: ['#fffaf8', '#ece2ea', '#c3b6cc'],
+  grav: ['#f7e6ff', '#a566ff', '#34157c'], light: ['#fffef0', '#ffe07a', '#c98a1e'], guard: ['#ffffff', '#9fd4ff', '#3f68d8'], stone: ['#fff6ea', '#b9a7a2', '#8d7f86'], dust: ['#fffaf8', '#ece2ea', '#c3b6cc'],
 };
 const col = c => new THREE.Color(c).convertLinearToSRGB();   // 指定した色がそのまま画面に出るように
 const QUAD = new THREE.PlaneGeometry(2, 2), FLOOR = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
@@ -17,6 +17,8 @@ float nz(vec2 q){return texture2D(N,q).r*.6+texture2D(N,q*2.3+.37).a*.4;}
 float nl(vec2 q){return texture2D(N,q).r;}
 float cut(float d){float w=fwidth(d)*1.2+1e-4;return smoothstep(-w,w,d);}   // 正の所を塗る、輪郭のはっきりした塗り
 void put(vec3 c,float a){if(a<.004)discard;gl_FragColor=vec4(c*a,a);}
+void lit(vec3 c,float a,float o){a=min(a,1.);if(a<.003)discard;gl_FragColor=vec4(c*a,a*o);}   // o: 1 = 塗り重ね、0 = 光を足す
+float sq(float x){return x*x;}
 `;
 const MATS = {};
 function mat(name, frag, pal, extra = {}) {
@@ -28,81 +30,117 @@ function mat(name, frag, pal, extra = {}) {
 }
 const F = {
   // 当たった瞬間の星形: とげの長さは不ぞろいで、飛ばす向き（+x）へ長い。中心から穴があいて消える
-  star: `void main(){float r=length(p),a=atan(p.y,p.x);float R=.20;for(int i=0;i<7;i++){float f=float(i),A=(i<2?(f*3.14159+(h1(f)-.5)*.3):h1(f+2.)*6.28318),l=(i==0?1.:i==1?.62:.30+.42*h1(f+5.)),da=abs(mod(a-A+3.14159,6.28318)-3.14159);float w=(i==0?.20:.13+.12*h1(f+9.));R=max(R,.20+(l-.20)*pow(max(0.,1.-da/w/1.6),1.7));}
-    float g=1.-pow(1.-min(1.,k*4.),3.);R*=g*(1.-.35*k);float th=smoothstep(.22,1.,k);float n=nl(vec2(a*.4+sd,r*.6));if(r>R||r<R*th*(.7+.6*n))discard;float s=r/R;vec3 c=mix(c0,c1,cut(s-.70+.35*k));c=mix(c,c2,cut(s-.90+.3*k));put(c,cut(R-r));}`,
+  star: `void main(){float r=length(p),e=1.-pow(1.-min(1.,k*4.5),3.),A=0.,B=0.;for(int i=0;i<13;i++){float f=float(i),big=i<4?1.:0.;float an=i==0?0.:i==1?3.14159+(h1(1.)-.5)*.3:h1(f+2.)*6.28318,l=(i==0?1.:i==1?.66:i<4?.5+.25*h1(f+5.):.35+.6*h1(f+5.))*e;float c=cos(an),n=sin(an),x=c*p.x+n*p.y,y=abs(c*p.y-n*p.x);if(x<0.)continue;float q=x/l;if(q>1.)continue;float w=(big>.5?.085:.026)*(1.-q)*(1.-.6*k)+.001,v=clamp((w-y)/w,0.,1.)*smoothstep(k*1.25-.35,k*1.25,q+.12);if(big>.5)A=max(A,v);else B=max(B,v);}
+    float core=exp(-r*r*(70.+260.*k))*(1.-k*.6),halo=exp(-r*5.)*.32*sq(1.-k)*(1.-smoothstep(.7,1.,r));float hot=clamp(max(smoothstep(.25,.8,A),B*.8)+core*1.4,0.,1.);vec3 c=mix(mix(c2,c1,smoothstep(0.,.35,max(A,B)+core)),c0,hot);lit(c,max(max(smoothstep(0.,.22,A),B),max(core,halo)),.45+.5*smoothstep(0.,.4,A));}`,
   // 衝撃の輪: 飛ばす向きに直角。太さが場所で変わり、ちぎれながら広がる
-  ring: `void main(){float a=atan(p.y,p.x),r=length(p),e=1.-pow(1.-k,3.),R=.25+.68*e,m=nl(vec2(cos(a)*.13+sd,sin(a)*.13+sd)),th=(.17*(1.-e)+.012)*(.2+1.3*m)*(.62+.38*cos(a));
-    float d=th-abs(r-R);if(d<0.||m<k*1.1-.25)discard;put(mix(c1,c0,cut(d-th*.35)),cut(d)*(1.-k*k)*.92);}`,
+  ring: `void main(){float a=atan(p.y,p.x),r=length(p),e=1.-pow(1.-k,3.4),R=.22+.70*e,m=nl(vec2(cos(a)*.16+sd,sin(a)*.16+sd)),f=nl(vec2(a*1.6+sd,r*.35-k*.4));float w=.010+.03*(1.-e);
+    float l1=exp(-sq((r-R)/w)),l2=exp(-sq((r-R*.86)/(w*.45)))*.55*smoothstep(.35,.6,m),band=smoothstep(R*.55,R,r)*step(r,R)*smoothstep(.42,.8,f)*.55*(1.-e*.5);float br=smoothstep(k*1.15-.3,k*1.15,m+.12)*(1.-smoothstep(.93,1.,r));lit(mix(c1,c0,clamp(l1+l2,0.,1.)),(l1+l2+band)*br*(1.-k*k),.5);}`,
   // 飛ばす向きへ走る線
-  lines: `void main(){float a=atan(p.y,p.x),r=length(p),n=54.,q=(a/6.28318+.5)*n,i=floor(q),w=abs(fract(q)-.5)*2.,h=h1(i),cone=smoothstep(-.15,.95,cos(a));
-    if(h>.16+.62*cone)discard;float g=1.-pow(1.-k,2.4),r1=(.45+.55*h1(i+3.))*(.35+.65*g),r0=r1*smoothstep(.0,.95,k)*.98+.10;float x=(r-r0)/max(.001,r1-r0);if(x<0.||x>1.)discard;
-    float d=(.85*x*(1.-x)*2.6)*(1.-k*.6)-w*r*.9/max(r,.25);put(mix(c1,c0,cut(d-.18)),cut(d));}`,
+  lines: `void main(){float a=atan(p.y,p.x),r=length(p),o=0.,wh=0.;for(int i=0;i<2;i++){float n=i==0?70.:150.,q=(a/6.28318+.5)*n,j=floor(q),w=abs(fract(q)-.5)*2.,h=h1(j+float(i)*57.),cone=smoothstep(-.1,.95,cos(a));if(h>.12+.6*cone)continue;float g=1.-pow(1.-k,2.6),r1=(.45+.55*h1(j+3.))*(.35+.65*g),r0=r1*smoothstep(0.,.95,k)*.98+.09,x=(r-r0)/max(.001,r1-r0);if(x<0.||x>1.)continue;
+    float v=clamp(1.-w*1.15,0.,1.)*x*(1.-x)*4.*(i==0?1.:.7);o=max(o,v);wh=max(wh,smoothstep(.45,.9,v));}lit(mix(c1,c0,wh),o*(1.-k*.5),.55);}`,
   // 煙: もこもこの輪郭に、上は明るく下は影の 2 段塗り。内側からちぎれて消える
-  puff: `void main(){float R=-1.,W=0.;vec2 G=vec2(0.);for(int i=0;i<7;i++){float f=float(i),b=f*1.047+sd;vec2 o=vec2(cos(b),sin(b))*(i==0?0.:.37+.09*h1(f));float q=.36+.17*h1(f+3.);vec2 d=p-o;float v=q-length(d);R=max(R,v);float w=pow(max(0.,v+.12),2.);W+=w;G+=w*(d/q*.7+o*.9);}
-    float hole=smoothstep(.30,1.,k)*1.25;float er=length(p-vec2(cos(sd*3.),sin(sd*3.))*.45)+(nl(p*.10+sd)-.5)*.5;if(R<=0.||er<hole)discard;vec2 g=G/max(W,1e-4);float L=g.y*.85-g.x*.5;vec3 c=mix(c2,c1,cut(L+.20));c=mix(c,c0,cut(L-.22));put(c,min(cut(R),cut(er-hole))*(1.-smoothstep(.75,1.,k)*.6));}`,
-  spark: `void main(){float d=(1.-abs(p.x))*(p.x>0.?1.:.8)-abs(p.y);put(mix(c1,c0,cut(d-.35)),cut(d));}`,
+  puff: `float dn(vec2 q){float r=length(q);vec2 s=q*.16+sd;float n=texture2D(N,s*.8+vec2(0.,-k*.05)).r*.72+texture2D(N,s*1.9+.3).r*.24+texture2D(N,s*3.2).r*.06;return .96-r*1.10+(n-.51)*(1.05+.9*k)-k*.58;}
+    void main(){float d=dn(p);if(d<=0.)discard;float L=dn(p)-dn(p+vec2(-.20,.26));vec3 c=mix(c2,c1,smoothstep(-.10,.10,L));c=mix(c,c0,smoothstep(.04,.26,L));lit(c,smoothstep(0.,.42,d)*(1.-smoothstep(.40,1.,k))*.80,1.);}`,
+  spark: `void main(){float x=abs(p.x),w=(1.-x)*(p.x>0.?1.:.8),v=clamp((w-abs(p.y))/max(w,.01),0.,1.);lit(mix(c1,c0,smoothstep(.3,.8,v)),smoothstep(0.,.4,v),.5);}`,
   // 火の玉: 丸い頭と、後ろへちぎれる炎のしっぽ
   fire: `void main(){vec2 q=vec2(p.x*1.9,p.y);float x=.95-q.x;float s=nz(vec2(p.x*.42+t*1.15,p.y*.34+sd)),s2=nz(vec2(p.x*.8+t*1.9,p.y*.7-sd));q.y+=(s-.5)*.42*smoothstep(.4,2.2,x);
     float w=x<.0?-1.:x<.62?sqrt(max(0.,.385-(x-.62)*(x-.62))):.62*(1.-smoothstep(.62,2.85,x))+.02;float d=w-abs(q.y)-smoothstep(.7,2.7,x)*(s2*.62-.12);
-    vec3 c=mix(c2,c1,cut(d-.10-.05*s));c=mix(c,c0,cut(d-.27-.14*s2));put(c,cut(d));}`,
+    vec3 c=mix(c2,c1,smoothstep(.02,.20,d-.05*s));c=mix(c,c0,smoothstep(.16,.40,d-.12*s2));lit(c,smoothstep(0.,.10,d),.6);}`,
   // 斬撃の弧: するどい三日月が、振った向きに一気に走って、しっぽから消える
-  slash: `void main(){float r=length(p),a=atan(p.y,p.x)/1.75;if(abs(a)>1.)discard;float u=a*.5+.5,hd=1.-pow(1.-min(1.,k*2.6),2.),tl=smoothstep(.28,1.,k);if(u>hd||u<tl)discard;float s=(u-tl)/max(.02,hd-tl),w=.27*pow(s,.75)*(1.-pow(abs(a),3.));
-    float n=nl(vec2(r*2.6+sd,u*.16)),d=min(.95-r,r-(.95-w));if(d<0.||n<.62-.75*(r-.95+w)/max(w,.01))discard;vec3 c=mix(c2,c1,cut((r-.95+w)/max(w,.01)-.34));c=mix(c,c0,cut((r-.95+w)/max(w,.01)-.70));put(c,cut(d)*.96);}`,
+  slash: `void main(){float r=length(p),a=atan(p.y,p.x)/1.9;if(abs(a)>1.||r>1.)discard;float x=a*.5+.5,hd=1.-pow(1.-min(1.,k*2.8),2.4),tl=smoothstep(.22,1.,k)*.96;if(x>hd||x<tl)discard;float s=(x-tl)/max(.02,hd-tl),t0=1.-pow(abs(a),4.),w=.50*pow(s,.55)*t0+.01,q=(r-(.93-w))/w;
+    float f1=nl(vec2(r*3.6+sd,x*.13-k*.10)),f2=texture2D(N,vec2(r*10.+sd,x*.22)).a,e=clamp(q,0.,1.);float fil=smoothstep(.30,.78,f1*.65+f2*.42+e*.28-k*.25),body=q>0.&&q<1.?pow(e,1.7)*(.18+.95*fil):0.;float ed=exp(-sq((r-.93)/.011))*t0,e2=exp(-sq((r-(.93-w*.42))/.005))*.6*smoothstep(.4,.6,f1),hz=exp(-max(0.,r-.93)*34.)*step(.93,r)*.5*t0;
+    vec3 c=mix(c2,c1,smoothstep(.05,.65,e+fil*.15));c=mix(c,c0,clamp(ed+pow(e,7.)+e2*.6,0.,1.));lit(c,(body+ed+e2+hz)*pow(s,.7)*(1.-smoothstep(.55,1.,k)*.8),.55);}`,
   // 切り抜けた跡: 細長い一筋の閃光
-  streak: `void main(){float x=p.x,e=1.-pow(1.-min(1.,k*4.),3.),w=(1.-x*x)*(1.-smoothstep(.15,1.,k));float d=w*(.55+.45*nl(vec2(x*.4+sd,.3)))-abs(p.y);if(x>e*2.-1.||d<0.)discard;put(mix(mix(c2,c1,cut(d-.12)),c0,cut(d-.34)),cut(d));}`,
+  streak: `void main(){float x=p.x,e=1.-pow(1.-min(1.,k*5.),3.);if(x>e*2.-1.)discard;float t0=pow(max(0.,1.-x*x),.8),n=nl(vec2(x*.7+sd,p.y*.06+.3)),y=abs(p.y),w=.20*t0*(1.-.75*smoothstep(.2,1.,k))+.004;float er=smoothstep(k*1.5-.62,k*1.5-.38,n);float core=smoothstep(w,w*.35,y),halo=exp(-y/max(.02,.26*t0))*.62*(1.-smoothstep(.75,1.,y))*t0;vec3 c=mix(mix(c2,c1,smoothstep(.05,.45,halo)),c0,core);lit(c,(core+halo)*er*(1.-smoothstep(.7,1.,k)),.35+.4*core);}`,
   // 昇る気流: 足元から渦を巻いて伸びる帯
-  gale: `void main(){float y=u.y,x=p.x/(.42+.58*y),ph=y*9.-t*26.;float b=0.,c3=0.;for(int i=0;i<3;i++){float f=float(i)*2.094,c=sin(ph+f),z=cos(ph+f);float w=.075*(1.-abs(c)*.25);float d=w-abs(x-c*.86)*(.55+.45*abs(z));float a=cut(d)*(z>0.?1.:.35);if(a>b){b=a;c3=cut(d-w*.45);}}
-    b*=smoothstep(0.,.12,y)*(1.-smoothstep(.70,1.,y))*(1.-smoothstep(.6,1.,k));put(mix(c1,c0,c3),b*.9);}`,
+  gale: `void main(){float y=u.y,x=p.x/(.42+.58*y),ph=y*8.-t*24.;float o=0.,wh=0.;for(int i=0;i<6;i++){float f=float(i),q=f*1.047+h1(f)*.6,c=sin(ph*(1.+.1*h1(f+4.))+q),z=cos(ph*(1.+.1*h1(f+4.))+q),w=(.012+.030*h1(f+7.))*(.5+.5*abs(z));float d=abs(x-c*(.72+.22*h1(f+2.)));float v=exp(-sq(d/w))*(z>0.?1.:.3)*(.4+.6*smoothstep(.3,.6,nl(vec2(y*.5+f*.3,t*.4))));o=max(o,v);wh=max(wh,smoothstep(.55,1.,v));}
+    o+=exp(-abs(p.x)*4.)*.16;o*=smoothstep(0.,.14,y)*(1.-smoothstep(.62,1.,y))*(1.-smoothstep(.6,1.,k));lit(mix(c1,c0,wh),o,.4);}`,
   // ためている火の玉: 芯が白く、ふちの炎がゆらぐ
-  orb: `void main(){float r=length(p),a=atan(p.y,p.x);float n=nl(vec2(cos(a),sin(a))*.16+vec2(sd,-t*.55))+.5*nl(vec2(cos(a),sin(a))*.34+vec2(-t*.8,sd));float R=.50+.42*(n-.42);if(r>R)discard;float s=r/R;vec3 c=mix(c0,c1,cut(s-.52-.10*n));c=mix(c,c2,cut(s-.80));put(c,cut(R-r));}`,
+  orb: `void main(){float r=length(p),a=atan(p.y,p.x);vec2 o=vec2(cos(a),sin(a));float n=nl(o*.16+vec2(sd,-t*.55)+r*.12)+.5*nl(o*.36+vec2(-t*.8,sd)),R=.46+.34*(n-.42),s=r/R;float b=1.-smoothstep(.75,1.,s+(.5-texture2D(N,p*.5+vec2(t*.3,-t*.5)).a)*.35),core=exp(-r*r*22.),halo=exp(-r*3.4)*.5*(1.-smoothstep(.8,1.,r));vec3 c=mix(c2,c1,smoothstep(1.05,.45,s));c=mix(c,c0,clamp(core*1.5+smoothstep(.55,.1,s)*.5,0.,1.));lit(c,max(b,halo),.35+.5*b);}`,
+  // ぼんやり広がる光
+  glow: `void main(){float r=length(p);lit(mix(c1,c0,exp(-r*r*9.)),(exp(-r*3.2)-.04)*(1.-k)*(1.-k)*.8,.12);}`,
   // 稲妻: 横へ走る折れ線。3 本が別々に折れ、枝分かれする。色は 10の試練 の雷（黄と薄紫）
   bolt: `uniform float len;float zig(float x,float s){float q=x*len*2.6+s*17.;float i=floor(q),f=fract(q);return mix(h1(i+s),h1(i+1.+s),f)-.5;}void main(){float x=u.x,st=floor(t*26.),e=smoothstep(0.,.05,x)*(1.-smoothstep(.93,1.,x)),b=0.,w0=0.,vi=0.;
     for(int i=0;i<4;i++){float s=float(i)*3.7+st*1.3,am=i==0?.55:.95,y=p.y-zig(x,s)*am*e-zig(x*2.7,s+5.)*.28*e;float w=(i==0?.26:.10)*(1.-.45*x)*(1.-k*k);float d=w-abs(y);if(i>1&&x>.55+.4*h1(s))d=-1.;if(d>b){b=d;w0=w;vi=i>1?1.:0.;}}
-    if(b<=0.)discard;vec3 c=mix(mix(c2,vec3(.62,.48,.98),vi),c1,cut(b-w0*.30));c=mix(c,c0,cut(b-w0*.55));put(c,cut(b));}`,
+    if(b<=0.)discard;float q=b/w0;vec3 c=mix(mix(c2,vec3(.62,.48,.98),vi),c1,smoothstep(.15,.5,q));c=mix(c,c0,smoothstep(.45,.75,q));lit(c,smoothstep(0.,.45,q),.45);}`,
   // 地面に走る衝撃: 横に伸びる低い土けむり
-  slam: `void main(){float e=1.-pow(1.-k,3.),x=abs(p.x),y=u.y,m=nz(vec2(p.x*.5+sd,y*.3-k*.2)),H=(.95-.55*e)*smoothstep(e+.02,e-.35,x)*smoothstep(e-1.,e-.25,x)*(.45+.9*m);float d=H-y;if(d<0.||m<k*1.2-.3)discard;put(mix(c1,c0,cut(d-H*.55)),cut(d)*.9);}`,
+  slam: `void main(){float e=1.-pow(1.-k,3.2),x=abs(p.x),y=u.y,m=nz(vec2(p.x*.55+sd,y*.22-k*.25)),h=nl(vec2(p.x*2.6+sd,.2)),env=smoothstep(e+.02,e-.30,x)*smoothstep(e-1.,e-.2,x),H=(.98-.6*e)*env*(.25+.55*m+.55*pow(h,3.)),d=H-y;if(d<=0.)discard;float f=texture2D(N,vec2(p.x*3.4+sd,y*.4-k*.5)).a;float a=smoothstep(0.,.22,d)*(.35+.65*smoothstep(.35,.7,f+m*.3))*smoothstep(k*1.1-.35,k*1.1,m+.1);lit(mix(c1,c0,smoothstep(.10,.45,d)*f*1.4),a*.95,.8);}`,
 };
 
+// 光の粒: 針・きらめき・火の粉・かけらを、まとめて 1 回で描く
+const PN = 1100;
+class Dots {
+  constructor(scene) {
+    this.i = 0; this.live = 0; const g = new THREE.InstancedBufferGeometry(); g.index = QUAD.index; g.setAttribute('position', QUAD.attributes.position); g.setAttribute('uv', QUAD.attributes.uv);
+    const A = (n, k) => { const a = new Float32Array(PN * k); g.setAttribute(n, new THREE.InstancedBufferAttribute(a, k).setUsage(THREE.DynamicDrawUsage)); return a; }; this.P = A('iP', 4); this.R = A('iR', 4); this.C = A('iC', 4); this.D = A('iD', 3); g.instanceCount = PN; this.S = new Float32Array(PN * 8);
+    this.m = new THREE.Mesh(g, new THREE.ShaderMaterial({transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+      vertexShader: 'attribute vec4 iP,iR,iC;attribute vec3 iD;varying vec2 p;varying vec4 c;varying vec3 d;varying float s;void main(){p=position.xy;c=iC;d=iD;s=iR.w;float a=iR.x,q=cos(a),n=sin(a);vec2 v=position.xy*vec2(iR.y,iR.z)*(iP.w>0.?1.:0.);vec4 m=viewMatrix*vec4(iP.xyz,1.);m.xy+=vec2(q*v.x-n*v.y,n*v.x+q*v.y);gl_Position=projectionMatrix*m;}',
+      fragmentShader: 'varying vec2 p;varying vec4 c;varying vec3 d;varying float s;void main(){float a=0.,h=0.,o=.3;if(s<.5){float w=(1.-abs(p.x))*(p.x>0.?1.:.55),v=clamp((w-abs(p.y))/max(w,.02),0.,1.);a=smoothstep(0.,.5,v);h=smoothstep(.35,.9,v);}else if(s<1.5){float r=length(p);a=max(exp(-abs(p.y)*26.)*(1.-abs(p.x)),exp(-abs(p.x)*26.)*(1.-abs(p.y)));a=max(a,exp(-r*r*26.));a*=1.-smoothstep(.85,1.,r);h=smoothstep(.35,.9,a);o=.1;}else if(s<2.5){float r=length(p);a=exp(-r*r*5.)*(1.-smoothstep(.75,1.,r));h=exp(-r*r*16.);o=.25;}else{float r=abs(p.x)+abs(p.y);a=1.-smoothstep(.9,1.,r);h=p.x+p.y>0.?.75:.15;o=.9;}a*=c.a;if(a<.004)discard;gl_FragColor=vec4(mix(d,c.rgb,h)*a,a*o);}'})); this.m.frustumCulled = false; this.m.renderOrder = 7; scene.add(this.m);
+  }
+  // shape: 0 針 1 きらめき 2 火の粉 3 かけら
+  emit(x, y, z, a, v, size, life, pal, shape, g = 16, drag = 4) {
+    const i = this.i = (this.i + 1) % PN, S = this.S, o = i * 8, [c0, c1] = CP(pal); this.P[i * 4] = x; this.P[i * 4 + 1] = y; this.P[i * 4 + 2] = z; this.P[i * 4 + 3] = 1; S[o] = Math.cos(a) * v; S[o + 1] = Math.sin(a) * v; S[o + 2] = life; S[o + 3] = life; S[o + 4] = size; S[o + 5] = g; S[o + 6] = drag; S[o + 7] = Math.random() * 6.28; this.R[i * 4 + 3] = shape;
+    this.C[i * 4] = c0.r; this.C[i * 4 + 1] = c0.g; this.C[i * 4 + 2] = c0.b; this.D[i * 3] = c1.r; this.D[i * 3 + 1] = c1.g; this.D[i * 3 + 2] = c1.b;
+  }
+  update(dt) {
+    let n = 0; const {P, R, C, S} = this; for (let i = 0; i < PN; i++) { if (P[i * 4 + 3] <= 0) continue; const o = i * 8; if ((S[o + 2] -= dt) <= 0) { P[i * 4 + 3] = 0; continue; } n++;
+      const e = Math.exp(-dt * S[o + 6]); S[o] *= e; S[o + 1] = S[o + 1] * e - S[o + 5] * dt; P[i * 4] += S[o] * dt; P[i * 4 + 1] += S[o + 1] * dt; const k = S[o + 2] / S[o + 3], sh = R[i * 4 + 3], z = S[o + 4], v = Math.hypot(S[o], S[o + 1]);
+      if (sh < .5) { R[i * 4] = Math.atan2(S[o + 1], S[o]); R[i * 4 + 1] = z * (1.2 + v * .55); R[i * 4 + 2] = z * .55 * Math.sqrt(k); C[i * 4 + 3] = Math.min(1, k * 2.2); }
+      else if (sh < 1.5) { const f = .45 + .55 * Math.abs(Math.sin(S[o + 7] + S[o + 2] * 21)); R[i * 4] = .0; R[i * 4 + 1] = R[i * 4 + 2] = z * f * (.35 + .65 * Math.sin(Math.min(1, k * 1.2) * 1.57)); C[i * 4 + 3] = Math.min(1, k * 2); }
+      else if (sh < 2.5) { R[i * 4 + 1] = R[i * 4 + 2] = z * (.5 + .5 * k); C[i * 4 + 3] = Math.min(1, k * 1.8) * (.6 + .4 * Math.sin(S[o + 7] + S[o + 2] * 30)); }
+      else { R[i * 4] = S[o + 7] + (S[o + 3] - S[o + 2]) * 9; R[i * 4 + 1] = z; R[i * 4 + 2] = z * .5; C[i * 4 + 3] = Math.min(1, k * 3); } }
+    this.live = n; this.m.visible = n > 0; if (n) for (const q of ['iP', 'iR', 'iC', 'iD']) this.m.geometry.attributes[q].needsUpdate = true;
+  }
+  clear() { for (let i = 0; i < PN; i++) this.P[i * 4 + 3] = 0; this.update(0); }
+}
+const CPC = {}; const CP = pal => CPC[pal] || (CPC[pal] = [col((PAL[pal] || PAL.sword)[0]), col((PAL[pal] || PAL.sword)[1])]);
+export const GLOW = 1;   // にじむ光を付けるものを入れておく層
+const PLAIN = {dust: 1};
+
 export class Vfx {
-  constructor(scene) { this.scene = scene; this.L = []; this.ices = []; }
+  constructor(scene) { this.scene = scene; this.L = []; this.ices = []; this.D = new Dots(scene); this.D.m.layers.enable(GLOW); }
+  get active() { return this.L.length > 0 || this.D.live > 0; }
+  // きらめきと火の粉をまわりへ散らす
+  glitter(p, n, rad, pal, {v = 1.2, up = .6, size = 1, life = 1} = {}) { for (let i = 0; i < n; i++) { const a = rnd(0, 6.28), q = rad * Math.sqrt(Math.random()), tw = i % 3 === 0; this.D.emit(p.x + Math.cos(a) * q, p.y + Math.sin(a) * q, p.z + rnd(-.1, .2), rnd(0, 6.28), rnd(.1, v), (tw ? rnd(.05, .13) : rnd(.012, .032)) * size, rnd(.25, .75) * life, pal, tw ? 1 : 2, -up, 2); } }
   add(o, life, f) { this.scene.add(o); const i = {o, life, t: 0, f}; this.L.push(i); f && f(0, 0, i); return i; }
   drop(i) { this.scene.remove(i.o); i.o.traverse(m => { if (m.isMesh) m.material.dispose(); }); }
   quad(name, pal, p, sx, sy, rot, life, f, order = 6) {
-    const m = new THREE.Mesh(QUAD, mat(name, F[name], pal)); m.position.copy(p); m.scale.set(sx, sy, 1); m.rotation.z = rot; m.renderOrder = order;
+    const m = new THREE.Mesh(QUAD, mat(name, F[name], pal)); m.position.copy(p); m.scale.set(sx, sy, 1); m.rotation.z = rot; m.renderOrder = order; if (!PLAIN[pal]) m.layers.enable(GLOW);
     return this.add(m, life, (k, dt, i) => { m.material.uniforms.k.value = k; m.material.uniforms.t.value += dt; f && f(k, dt, m, i); });
   }
   puff(p, {v = [0, 0], size = .4, life = .5, pal = 'dust', grow = 1.7} = {}) {
     const vel = new V3(v[0], v[1], 0); return this.quad('puff', pal, p, size, size, rnd(0, 6), life, (k, dt, m) => { m.position.addScaledVector(vel, dt); vel.multiplyScalar(Math.exp(-dt * 5)); m.scale.setScalar(size * (.55 + (grow - .55) * (1 - (1 - k) ** 2.4))); }, 4);
   }
-  // 打撃: pow 0〜1、ang 飛ばす向き
-impact(p, ang, pow, pal) {
-    const s = .42 + .62 * pow, q = p.clone(); q.z = .55;
-    this.quad('lines', pal, q, s * 1.9, s * 1.9, ang, .16 + .08 * pow, null, 7);
-    this.quad('star', pal, q, s * 1.15, s * .95, ang, .13 + .07 * pow, null, 8);
-    if (pow > .25) { const r = q.clone().add(new V3(Math.cos(ang) * s * .3, Math.sin(ang) * s * .3, 0)); this.quad('ring', pal, r, s * .55, s * 1.15, ang, .2 + .12 * pow, null, 6); }
-    // 火花: 飛ばす向きへ細く散る
-    for (let i = 0; i < 3 + pow * 9; i++) this.spark(q, ang + rnd(-.9, .9), rnd(5, 13) * (.5 + pow), pal);
-    if (pow > .6) for (let i = 0; i < 6; i++) { const a = ang + rnd(-.45, .45), v = rnd(3, 11) * pow; this.puff(q.clone().add(new V3(Math.cos(a) * .3, Math.sin(a) * .3, -.4)), {v: [Math.cos(a) * v, Math.sin(a) * v], size: rnd(.16, .34), life: rnd(.3, .55)}); }
+  // 打撃: pow 0〜1、ang 飛ばす向き。針の束・細い線・輪・火花・きらめきを重ねる
+  impact(p, ang, pow, pal) {
+    const s = .46 + .66 * pow, q = p.clone(); q.z = .55;
+    this.quad('glow', pal, q, s * 1.2, s * 1.2, 0, .12 + .12 * pow, null, 5);
+    this.quad('lines', pal, q, s * 2.1, s * 2.1, ang, .18 + .08 * pow, null, 7);
+    this.quad('star', pal, q, s * 1.35, s * 1.15, ang, .17 + .10 * pow, null, 8);
+    if (pow > .25) { const r = q.clone().add(new V3(Math.cos(ang) * s * .3, Math.sin(ang) * s * .3, 0)); this.quad('ring', pal, r, s * .6, s * 1.25, ang, .26 + .14 * pow, null, 6); }
+    for (let i = 0; i < 8 + pow * 30; i++) this.D.emit(q.x, q.y, q.z, ang + rnd(-1, 1) * (i % 4 ? .8 : 2.6), rnd(4, 17) * (.45 + pow), rnd(.010, .024) * (.8 + pow * .5), rnd(.16, .5), pal, 0);
+    this.glitter(q, 4 + pow * 16 | 0, .25 + .35 * pow, pal, {v: 3});
+    if (pow > .6) { this.quad('streak', 'light', q, s * 2.2, .10, ang, .22, null, 8); for (let i = 0; i < 8; i++) { const a = ang + rnd(-.45, .45), v = rnd(3, 11) * pow; this.puff(q.clone().add(new V3(Math.cos(a) * .3, Math.sin(a) * .3, -.4)), {v: [Math.cos(a) * v, Math.sin(a) * v], size: rnd(.22, .44), life: rnd(.35, .65)}); } }
   }
-  // 火花 1 本: 速さに合わせて伸び、落ちながら細くなる
-  spark(p, a, v, pal) {
-    const vel = new V3(Math.cos(a) * v, Math.sin(a) * v, 0), w = rnd(.018, .04); return this.quad('spark', pal, p, .1, w, a, rnd(.18, .42), (k, dt, m) => { vel.multiplyScalar(Math.exp(-dt * 4)); vel.y -= dt * 16; m.position.addScaledVector(vel, dt); const n = vel.length(); m.rotation.z = Math.atan2(vel.y, vel.x); m.scale.set(.04 + n * .022, w * (1 - k * k), 1); }, 7);
-  }
+  // 火花 1 本
+  spark(p, a, v, pal) { this.D.emit(p.x, p.y, p.z, a, v, rnd(.011, .024), rnd(.2, .5), pal, 0); if (Math.random() < .25) this.D.emit(p.x, p.y, p.z, a, v * .5, rnd(.05, .10), rnd(.25, .55), pal, 1, 3, 3); }
   // 足元の土けむり。dir: 流れる向き（0 = 左右両方）
-  dust(p, n, {dir = 0, v = 3, size = .28, up = .6} = {}) { for (let i = 0; i < n; i++) { const s = dir || (i % 2 ? 1 : -1); this.puff(new V3(p.x + s * rnd(0, .2), p.y + .1, rnd(-.15, .35)), {v: [s * v * rnd(.4, 1.2), up * rnd(.3, 1.4)], size: size * rnd(.6, 1.2), life: rnd(.28, .5)}); } }
+  dust(p, n, {dir = 0, v = 3, size = .28, up = .6} = {}) { for (let i = 0; i < n; i++) { const s = dir || (i % 2 ? 1 : -1); this.puff(new V3(p.x + s * rnd(0, .2), p.y + .1, rnd(-.15, .35)), {v: [s * v * rnd(.4, 1.2), up * rnd(.3, 1.4)], size: size * rnd(.8, 1.6), life: rnd(.32, .62)}); if (i % 2) this.D.emit(p.x, p.y + .04, p.z + .2, s > 0 ? rnd(.3, 1.1) : rnd(2.0, 2.8), rnd(1, 4) * (.4 + v * .15), rnd(.014, .032), rnd(.3, .6), 'stone', 3); } }
   slam(p, w, pal = 'dust') { const q = p.clone(); q.y += w * .16; q.z = .35; this.quad('slam', pal, q, w, w * .16, 0, .42, null, 5); }
   // 斬撃の弧を 1 つ。ang: 弧のまん中の向き、dir: 振る向き（1 = 反時計回り）
   slash(p, size, ang, dir, pal, life = .2, tilt = 0) { const m = this.quad('slash', pal, p, size, size * dir, ang, life, null, 7); m.o.rotation.x = tilt; return m; }
-  streak(a, b, pal, w = .13, life = .3) { const c = a.clone().lerp(b, .5), d = b.clone().sub(a); return this.quad('streak', pal, c, Math.max(.4, d.length() * .62), w, Math.atan2(d.y, d.x), life, null, 7); }
+  streak(a, b, pal, w = .13, life = .3) { w *= 2.4; const c = a.clone().lerp(b, .5), d = b.clone().sub(a); return this.quad('streak', pal, c, Math.max(.4, d.length() * .62), w, Math.atan2(d.y, d.x), life, null, 7); }
   // 稲妻を a から b へ走らせる
   bolt(a, b, w, life) { const L = b.x - a.x, m = this.quad('bolt', 'volt', a.clone().lerp(b, .5), Math.abs(L) / 2, w, L < 0 ? Math.PI : 0, life, null, 8); m.o.material.uniforms.len = {value: Math.abs(L)}; return m; }
-  update(dt) { for (let i = this.L.length - 1; i >= 0; i--) { const q = this.L[i]; q.t += dt; if (q.t >= q.life) { this.drop(q); this.L.splice(i, 1); } else q.f && q.f(q.t / q.life, dt, q); } }
-  clear() { for (const q of this.L) this.drop(q); this.L = []; }
+  // 斬った線: 空中に光って残り、火の粉をこぼしながら消える
+  cutline(a, b, pal, w, life) { const m = this.streak(a, b, pal, w, life); let e = 0; m.f = (k, dt, i) => { i.o.material.uniforms.k.value = k; if ((e += dt) > .02 && k > .1 && k < .85) { e = 0; const q = a.clone().lerp(b, Math.random()); this.D.emit(q.x, q.y, q.z, rnd(0, 6.28), rnd(.2, 1), rnd(.014, .03), rnd(.3, .7), pal, 2, -.8, 2); if (Math.random() < .4) this.D.emit(q.x, q.y, q.z, 0, 0, rnd(.06, .14), rnd(.2, .45), pal, 1, 0, 0); } }; return m; }
+  update(dt) { this.D.update(dt); for (let i = this.L.length - 1; i >= 0; i--) { const q = this.L[i]; q.t += dt; if (q.t >= q.life) { this.drop(q); this.L.splice(i, 1); } else q.f && q.f(q.t / q.life, dt, q); } }
+  clear() { for (const q of this.L) this.drop(q); this.L = []; this.D.clear(); }
 }
 
 // ---- 飛び道具 ----  make(kind, view) は {o, step(p, dt, vfx)} を返す。p は対戦の計算の中の飛び道具
 export function makeShot(kind) {
-  const g = new THREE.Group(), q = (name, pal, sx, sy, extra) => { const m = new THREE.Mesh(QUAD, mat(name, F[name], pal, extra)); m.scale.set(sx, sy, 1); m.renderOrder = 6; g.add(m); return m; }, T = (m, dt) => { m.material.uniforms.t.value += dt; };
+  const g = new THREE.Group(), q = (name, pal, sx, sy, extra) => { const m = new THREE.Mesh(QUAD, mat(name, F[name], pal, extra)); m.scale.set(sx, sy, 1); m.renderOrder = 6; m.layers.enable(GLOW); g.add(m); return m; }, T = (m, dt) => { m.material.uniforms.t.value += dt; };
   if (kind === 'fire' || kind === 'ember') { const z = kind === 'fire' ? 1 : .62, a = q('fire', 'fire', .95 * z, .5 * z); a.position.x = -.42 * z; let e = 0; return {o: g, step(p, dt, X) { T(a, dt); const pw = p.pw / 1000, s = Math.min(1, .4 + p.t * .12) * pw * (1 + (pw - 1) * .6); g.scale.set(p.dir * s, s, 1);
     if ((e += dt) > .045) { e = 0; X.puff(new V3(g.position.x - p.dir * 1.1 * s, g.position.y + rnd(-.12, .12) * s, 0), {v: [p.dir * 1.5, .5], size: .13 * z * s, life: .3, pal: 'fire', grow: .6}); if (pw > 1.2) X.spark(g.position.clone(), rnd(0, 6.3), rnd(2, 5), 'fire'); } }}; }
   if (kind === 'icebolt') { // ごつごつした氷のかたまりが、回りながら飛ぶ
@@ -123,7 +161,8 @@ export function dropShot(scene, s) { scene.remove(s.o); s.o.traverse(m => { if (
 // 武器の跡: 刃先がするどい三日月。しっぽへ向かって細くなり、内側は筆のかすれ
 export function slashMat(trail, pal) {
   const [a, b, c] = PAL[pal]; trail.m.renderOrder = 5; trail.m.material.uniforms = {N: {value: noiseTex()}, c0: {value: col(a)}, c1: {value: col(b)}, c2: {value: col(c)}};
-  trail.m.material.fragmentShader = `uniform sampler2D N;varying float a;varying vec2 v;uniform vec3 c0,c1,c2;float cut(float d){float w=fwidth(d)*1.2+1e-4;return smoothstep(-w,w,d);}
-    void main(){float d=v.x,n=texture2D(N,vec2(d*1.1+.1,v.y*.35)).r*.6+texture2D(N,vec2(d*3.1,v.y*.5)).a*.4,f=clamp(a,0.,1.);if(f<.02)discard;float lo=1.-pow(f,.75)*.80,x=(d-lo)/max(.001,1.-lo);if(x<0.)discard;
-    float br=cut(x+(n-.5)*1.3-.42);vec3 c=mix(c2,c1,cut(x+(n-.5)*.5-.52));c=mix(c,c0,cut(x-.80));float al=br*mix(.55,.92,x);gl_FragColor=vec4(c*al,al);}`; trail.m.material.needsUpdate = true;
+  trail.m.layers.enable(GLOW); trail.m.material.fragmentShader = `uniform sampler2D N;varying float a;varying vec2 v;uniform vec3 c0,c1,c2;float sq(float x){return x*x;}
+    void main(){float d=v.x,f=clamp(a,0.,1.);if(f<.01)discard;float lo=1.-pow(f,.6)*.92,x=(d-lo)/max(.001,1.-lo);if(x<0.)discard;float n=texture2D(N,vec2(d*2.4+.1,v.y*.30)).r,n2=texture2D(N,vec2(d*7.5,v.y*.42)).a;
+    float fil=smoothstep(.34,.80,n*.6+n2*.45+x*.25-(1.-f)*.18),ed=exp(-sq((d-.965)/.018))*pow(f,.5),e2=exp(-sq((d-.80)/.008))*.55*f*smoothstep(.4,.6,n),body=pow(x,1.15)*(.26+.95*fil);
+    vec3 c=mix(c2,c1,smoothstep(.05,.7,x+fil*.12));c=mix(c,c0,clamp(ed+e2*.7+pow(x,8.)*.8,0.,1.));float al=min(1.,(body+ed+e2)*pow(f,.5));if(al<.004)discard;gl_FragColor=vec4(c*al,al*(.62+.33*body));}`; trail.m.material.needsUpdate = true;
 }

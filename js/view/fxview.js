@@ -98,8 +98,11 @@ export class FxView {
       const S = MOVES.astral.sspecial.cut.slash, i = S.findIndex(([a]) => f.t === a), j = S.findIndex(([, b]) => f.t === b);
       if (f.t === 6 && f.ground) v.dust(foot, 5, {dir: -F, v: 2});
       if (i >= 0) { T['x' + f.slot] = x; T['y' + f.slot] = y; v.quad('lines', 'sword', new V(x + F * .3, y + .9, .3), 1.1, .7, F > 0 ? 0 : Math.PI, .16, null, 7); if (f.ground) v.dust(foot, 5, {dir: -F, v: 5, size: .3}); au.sfx('dash', {v: .6}); au.sfx('triple', {v: .8, rate: 1 + i * .06}); }
-      if (j >= 0) { const x0 = T['x' + f.slot], h = [.95, .8, 1.0][j], up = [.06, -.1, .5][j]; v.streak(new V(x0 - F * .2, y + h - up * .5, .5), new V(x + F * 1.1, y + h + up * .5, .5), 'sword', .10, .24); v.streak(new V(x0 + F * .3, y + h - .22, .45), new V(x + F * .6, y + h - .16, .45), 'sword', .03, .2); }
-      if (f.t === S[2][0] + 2) v.slash(new V(x + F * .3, y + 1.0, .5), 1.7, F > 0 ? .35 : Math.PI - .35, F, 'sword', .3);
+      // 斬った線が空中に光って残る。3 本そろうと一斉にはじける
+      const L = T['c' + f.slot] || (T['c' + f.slot] = []); if (f.t <= 13) L.length = 0;
+      if (j >= 0) { const x0 = T['x' + f.slot], h = [.92, .95, 1.0][j], up = [.10, -.75, .95][j], a = new V(x0 - F * .5, y + h - up * .5, .5), b = new V(x + F * 1.3, y + h + up * .5, .5); v.cutline(a, b, 'sword', .085, j === 2 ? .5 : .9 - j * .2); v.streak(a.clone().add(new V(F * .5, .10, 0)), b.clone().add(new V(-F * .4, .05, 0)), 'light', .02, .34); v.streak(a.clone().add(new V(F * .7, -.13, 0)), b.clone().add(new V(-F * .2, -.08, 0)), 'sword', .016, .28); L.push([a, b]); }
+      if (f.t === S[2][1] + 3 && L.length === 3) { for (const [a, b] of L) { v.streak(a, b, 'light', .07, .26); const c = a.clone().lerp(b, .5); v.glitter(c, 16, .8, 'sword', {v: 4, life: 1.3}); for (let q = 0; q < 14; q++) v.spark(a.clone().lerp(b, Math.random()), Math.random() * 6.3, 3 + Math.random() * 9, 'sword'); } v.quad('glow', 'sword', L[2][0].clone().lerp(L[2][1], .5), 2.4, 2, 0, .4, null, 4); this.shake = Math.max(this.shake, .16); }
+      if (f.t === S[2][0] + 2) v.slash(new V(x + F * .3, y + 1.0, .5), 1.9, F > 0 ? .35 : Math.PI - .35, F, 'sword', .34);
     } else if (f.move === 'uspecial') {
       const m = MOVES.astral.uspecial.move, n = f.t - m.f0;
       if (n === 0) { v.slam(new V(x, y, 0), 2.2, 'light'); if (f.ground || f.y < 300) v.dust(foot, 10, {v: 6, size: .36}); this.shake = Math.max(this.shake, .2); au.sfx('bswing', {v: .9});
@@ -145,6 +148,11 @@ export class FxView {
     }
     if (state) for (const f of state.fighters) if (f.st === 'attack' && f.charge > 0 && f.hitlag <= 0) this.smash(f, state.frame);
     if (state) for (const f of state.fighters) if (f.st === 'attack') (f.char === 'astral' ? this.special(f, state.frame) : this.magic(f, state.frame));
+    // 振っている間、武器の先からきらめきと火の粉（エルフィンは若葉）がこぼれる
+    if (state) for (const f of state.fighters) {
+      if (f.st !== 'attack' || f.hitlag > 0) continue; const m = MOVES[f.char][f.move], key = 'tp' + f.slot, T = this.trailT; if (T[key] === state.frame || !m.hits.some(h => f.t >= h.f0 - 1 && f.t <= h.f1 + 1)) continue; T[key] = state.frame; const w = this.views[f.slot]?.k.nodes.weaponR; if (!w) continue;
+      const D = this.v.D, e = f.char === 'elfin', q = new THREE.Vector3(), R = Math.random; for (let i = 0; i < 3; i++) { w.localToWorld(q.set(0, 0, .45 + R() * .65)); const a = R() * 6.28; if (e && i === 0) D.emit(q.x, q.y, q.z + .1, a, 1 + R() * 2, .03 + R() * .03, .35 + R() * .4, 'staff', 3, 2, 2); else D.emit(q.x, q.y, q.z + .1, a, .3 + R() * 1.6, i === 2 ? .05 + R() * .07 : .013 + R() * .018, .2 + R() * .35, e ? 'staff' : 'sword', i === 2 ? 1 : 2, -.6, 2.5); }
+    }
     // 大きく吹っ飛んでいる人は煙の尾を引き、走り出しは土をける
     if (state) for (const f of state.fighters) {
       if (f.hitlag > 0 || f.st === 'dead') continue; const sp = Math.hypot(f.vx, f.vy), T = this.trailT, now = state.frame;

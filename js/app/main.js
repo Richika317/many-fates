@@ -187,7 +187,7 @@ function stepFn() {
   // 人の入力と CPU の入力を、枠ごとに合わせる
   const inp = controls.poll(state.fighters.length, players().map(p => p.kind === 'human'));
   cpus.forEach((c, i) => { if (c) inp[i] = c.think(state, i); });
-  state = step(state, inp);
+  before = state; state = step(state, inp);
   fx.consume(state);
   for (const e of state.events) {
     if (e.k === 'hit') { stats[e.slot].taken += e.v; hud.hurt(e.slot, e.v); }
@@ -201,11 +201,20 @@ function stepFn() {
   }
   if (state.over) { mode = 'end'; endT = 130; hud.say(state.timer <= 0 ? 'TIME UP' : 'GAME SET', 'call fin'); hud.box.classList.add('fin'); }
 }
-function renderFn(dt) {
+// 60Hz より速い画面では、計算のコマとコマの間も動かして見せる（計算は毎秒 60 回のまま）
+let ema = 16.7, slow = 0, before = null;
+const between = (f, i, k) => {
+  const p = before && before.fighters[i]; if (!p || k <= 0 || f.hitlag > 0 || f.st !== p.st || f.move !== p.move || f.t === p.t) return f; const dx = f.x - p.x, dy = f.y - p.y; if (Math.abs(dx) > 600 || Math.abs(dy) > 600) return f;
+  return {...f, x: f.x + dx * k, y: f.ground ? f.y : f.y + dy * k, t: f.t + k};
+};
+function renderFn(dt, k = 0) {
+  // 重いパソコンでは、描く細かさを自動で少しずつ下げる
+  if (dt > 0 && dt < .2 && mode === 'fight') { ema += (dt * 1000 - ema) * .04; slow = ema > 21 ? slow + 1 : 0; if (slow > 80 && view.q > .5) { view.q *= .8; slow = 0; ema = 16.7; size(); } }
+  if (ema > 13.5 || mode !== 'fight') k = 0;
   dt = Math.min(dt, .05);
   for (const k in stages) if (stages[k].group.visible) stages[k].update(dt);
   if (state) {
-    for (let i = 0; i < views.length; i++) views[i].sync(state.fighters[i], mode === 'result' ? 0 : dt, state, views);
+    for (let i = 0; i < views.length; i++) views[i].sync(between(state.fighters[i], i, k), mode === 'result' ? 0 : dt, state, views);
     // 決着の瞬間は、勝った人へゆっくり寄る
     const r = mode === 'end' || mode === 'result' ? result(state) : null, focus = r && r.type === 'win' ? [state.fighters[r.slot]] : state.fighters;
     view.frameCamera(focus, r ? dt * .35 : dt); hud.update(state);
@@ -213,7 +222,7 @@ function renderFn(dt) {
   } else { view.frameCamera([], dt); if (screen === 'title' && mode === 'menu') { const t = performance.now() / 1000; view.camera.position.set(Math.sin(t * .15) * 5, 3.2 + Math.sin(t * .1), 19); view.camera.lookAt(0, 2.2, 0); } }
   fx.syncProjs(mode === 'menu' ? null : state, performance.now() / 1000);
   fx.update(dt, view.camera);
-  view.render();
+  view.render(!!state && (fx.v.active || fx.projs.size > 0 || views.some(v => v.trail.m.visible)));
 }
 const loop = makeLoop({stepFn, renderFn, now: () => performance.now()});
 window.__game.tick = () => loop.tick();

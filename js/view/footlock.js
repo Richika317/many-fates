@@ -48,3 +48,23 @@ export class FootLock {
     foot.getWorldQuaternion(fq); turn(foot, keep.multiply(fq.invert())); if (s.pitch > 0) turn(foot, Q().setFromAxisAngle(Z, -face * s.pitch * Math.PI / 180));
   }
 }
+
+// 立っている・技を出している間、浮いた足を床へ下ろす。後ろへ引いた足は、かかとを上げてつま先で支える
+const O = v(), HL = v(), TO = v(), N1 = v(), MD = v();
+export class FootPlant {
+  constructor(nodes, ft) { this.n = nodes; this.w = 0; this.s = {R: {o: v(), w: 0}, L: {o: v(), w: 0}}; this.P = {R: [], L: []}; for (const [o, p] of ft || []) for (const k of 'RL') if (p && o === nodes['foot' + k]) this.P[k].push(p.clone()); }
+  update(floor, face, on, dt) {
+    this.w = THREE.MathUtils.clamp(this.w + (on ? 12 : -14) * dt, 0, 1); if (this.w <= 0) { this.s.R.w = this.s.L.w = 0; return; } const W = this.w * this.w * (3 - 2 * this.w), S = THREE.MathUtils.smoothstep;
+    for (const k of 'RL') {
+      const n = this.n, leg = n['leg' + k], shin = n['shin' + k], foot = n['foot' + k], s = this.s[k], pts = this.P[k]; if (!leg || !shin || !foot || pts.length < 2) continue;
+      leg.getWorldPosition(H); shin.getWorldPosition(K); foot.getWorldPosition(A); const L = (H.distanceTo(K) + K.distanceTo(A)) * .992, back = (H.x - A.x) * face, up = S(back, .28, .62);
+      // 足の裏の向き（かかと → つま先）を水平に。引いた足はかかとを上げる
+      foot.localToWorld(HL.copy(pts[0])); foot.localToWorld(TO.copy(pts[1])); MD.copy(TO).sub(HL); const len = Math.hypot(MD.x, MD.z) || 1e-3, pitch = up * .62; N1.set(MD.x / len * Math.cos(pitch), -Math.sin(pitch), MD.z / len * Math.cos(pitch)); MD.normalize(); const rot = Q().setFromUnitVectors(MD, N1);
+      foot.getWorldQuaternion(fq); const goal = rot.clone().multiply(fq), keep = fq.clone();
+      const low = Math.min(HL.sub(A).applyQuaternion(rot).y, TO.sub(A).applyQuaternion(rot).y), ty = floor - low, gap = A.y - ty, want = 1 - S(gap, .56, .80);   // 大きく上げている足は、そういう動きなので触らない
+      s.w += (want - s.w) * Math.min(1, dt * 16 + (s.w === 0 ? 1 : 0)); const w = s.w * W; if (w < .01) continue;
+      T.set(A.x, A.y + (ty - A.y) * w, A.z); const dy = H.y - T.y, dz = T.z - H.z, m = L * L - dy * dy - dz * dz, mx = m > 0 ? Math.sqrt(m) : 0; if (Math.abs(T.x - H.x) > mx) T.x = H.x + Math.sign(T.x - H.x) * mx;
+      O.copy(T).sub(A); s.o.lerp(O, dt > 0 ? Math.min(1, dt * 38) : 1); T.copy(A).add(s.o); if (T.y < ty) T.y = ty; solveLeg(leg, shin, foot, T); foot.getWorldQuaternion(fq); turn(foot, keep.slerp(goal, w).multiply(fq.invert()));
+    }
+  }
+}
