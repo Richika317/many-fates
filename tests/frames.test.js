@@ -42,3 +42,9 @@ test('台降り: 下を 2F 入れ続けて、3F 目からすり抜ける', () =>
   run(f, 2, DOWN, altar); assert.equal(f.ground, true); run(f, 1, DOWN, altar); assert.equal(f.ground, false);
   const g = spawn('astral', (p.x0 + p.x1) / 2, p.y); g.plat = 0; run(g, 2, DOWN, altar); run(g, 5, 0, altar); assert.equal(g.ground, true, '2F で離すと降りない');
 });
+test('ガード硬直 = INT(ダメージ × 0.8 + 2)', () => {
+  for (const [dmg, want] of [[100, 10], [135, 12], [30, 4], [220, 19]]) {
+    const s = createMatch({stage: 'summit', stocks: 3, players: [{char: 'astral'}, {char: 'elfin'}]}), [a, v] = s.fighters; v.st = 'shield'; v.t = 9;
+    land(s, a, v, {dmg, angle: 45, kb: 40, kbg: 80}, 1000, 1, v.x, v.y + 1000); assert.equal(v.hitstun, want, dmg / 10 + '%');
+  }
+});

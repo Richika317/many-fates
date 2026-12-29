@@ -37,7 +37,7 @@ export function land(state, a, v, h, mul, dir, hx, hy, proj = false) {
   }
   if (v.st === 'shield') {
     // ガードで受けた: ％は増えず、耐久が減って少し押される。尽きたら割れる
-    v.sh -= dmg * GUARD.dmgMul; v.hitstun = 2 + div(dmg, 12); v.vx = dir * (40 + div(dmg * 6, 10));
+    v.sh -= dmg * GUARD.dmgMul; v.hitstun = div(dmg * 8, 100) + 2;   // ガード硬直 = INT(ダメージ × 0.8 × 補正 + 2)。補正は今はどの技も 1 v.vx = dir * (40 + div(dmg * 6, 10));
     if (!proj) a.hitlag = lag; v.hitlag = lag;
     state.events.push({k: 'guard', slot: v.slot, x: hx, y: hy, v: dmg});
     if (v.sh <= 0) { v.hitlag = 0; breakGuard(v, state.events); }
