@@ -55,7 +55,21 @@ const STAGE_NOTE = {altar: 'すり抜けられる床が3枚', summit: '床のな
 function drawMenu() {
   menu.className = 'menu scr-' + screen;
   if (screen === 'title') {
-    menu.innerHTML = `<div class="t-logo"><p class="kana">メニーフェイツ</p><h1>MANY <i>FATES</i></h1><p class="t-sub">宿命の塔の頂で、決着を</p></div><button class="t-start" data-go="chars">はじめる</button><p class="t-hint">クリック、またはどれかキーを押す</p>`;
+    menu.innerHTML = `<div class="t-logo"><p class="kana">メニーフェイツ</p><h1>MANY <i>FATES</i></h1><p class="t-sub">宿命の塔の頂で、決着を</p></div><button class="t-start" data-go="home">PRESS START</button><p class="t-hint">クリック、またはどれかキーを押す</p>`;
+    return;
+  }
+  if (screen === 'home') {
+    // モードを選ぶ画面: 大きなパネルを斜めに並べる
+    menu.innerHTML = `<header class="bar"><button class="back" data-go="title">もどる</button><h2>メインメニュー</h2><div class="rules"><span class="fixed">MANY FATES</span></div></header>
+      <div class="home">
+        <button class="hm big" data-go="chars" style="--c:#e0342f"><em>VS</em><b>対戦</b><small>1台で遊ぶ。ストック制・8分</small><img src="./img/cut_astral.webp" alt=""></button>
+        <button class="hm" disabled style="--c:#3d7ff0"><em>NET</em><b>オンライン</b><small>準備中</small><img src="./img/cut_elfin.webp" alt=""></button>
+        <div class="hcol">
+          <button class="hm sm" data-cfg="0" style="--c:#d9a441"><em>KEY</em><b>操作設定</b><small>キーとボタンの割り当て</small></button>
+          <button class="hm sm" data-help="1" style="--c:#3fae7a"><em>HOW</em><b>あそびかた</b><small>操作と基本のルール</small></button>
+        </div>
+      </div>
+      <p class="note">遊びたいモードを選んでください</p>`;
     return;
   }
   if (screen === 'chars') {
@@ -77,11 +91,12 @@ function drawMenu() {
     <div class="stages">${Object.keys(STAGES).map(id => `<button class="stg ${cfg.stage === id ? 'on' : ''}" data-stage="${id}">${thumb(id)}<b>${STAGES[id].name}</b><small>${STAGE_NOTE[id] || ''}</small></button>`).join('')}</div>
     <footer class="foot"><span></span><button class="next go" data-go="fight">対戦開始</button></footer>`;
 }
-function go(to) { if (to === 'fight') { start(); return; } screen = to; if (to === 'chars') au.init(); drawMenu(); }
+function go(to) { if (to === 'fight') { start(); return; } screen = to; if (to !== 'title') { au.init(); au.sfx('step', {v: .5}); } drawMenu(); }
 menu.addEventListener('click', e => {
   const b = e.target.closest('button'), pn = e.target.closest('[data-panel]');
   if (!b) { if (pn) { active = +pn.dataset.panel; drawMenu(); } return; }
   if (b.dataset.go) { go(b.dataset.go); return; }
+  if (b.dataset.help) { showOverlay(`<div class="help"><h3>あそびかた</h3><p>相手を攻撃して％をためると、よく吹っ飛ぶようになります。画面の外まで飛ばすと撃墜。ストックがなくなった方の負けです。</p>${KEY_HELP.replace('<details>', '<details open>')}<button data-a="x">とじる</button></div>`, () => { overlay.hidden = true; }); return; }
   if (b.dataset.cfg !== undefined) { menu.hidden = true; openKeyConfig({root: ui, profiles, controls, slot: +b.dataset.cfg, onClose: () => { useProfiles(); menu.hidden = false; drawMenu(); }}); return; }
   if (b.dataset.pick) { cfg.chars[active] = b.dataset.pick; if (active === 0) active = 1; }
   else if (b.dataset.stage) { cfg.stage = b.dataset.stage; showStage(cfg.stage); }
@@ -89,11 +104,14 @@ menu.addEventListener('click', e => {
   drawMenu();
 });
 menu.addEventListener('change', e => { if (e.target.dataset.prof !== undefined) { profiles.select(+e.target.dataset.prof, e.target.value); useProfiles(); } });
-addEventListener('keydown', e => { if (mode === 'menu' && screen === 'title' && !menu.hidden && !e.repeat) go('chars'); });
+addEventListener('keydown', e => { if (mode === 'menu' && screen === 'title' && !menu.hidden && !e.repeat) go('home'); });
 addEventListener('gamepadconnected', () => { if (mode === 'menu' && !menu.hidden) drawMenu(); });
 ui.append(menu); drawMenu();
 
 const overlay = el('div', 'overlay'); overlay.hidden = true; ui.append(overlay);
+const splash = el('div', 'splash'); splash.hidden = true; ui.append(splash);   // 試合前の「誰 対 誰」
+const flash = el('div', 'koflash'); ui.append(flash);                          // 撃墜の瞬間の光
+const INTRO = 110, COUNT = 150;
 function showOverlay(html, onClick) { overlay.innerHTML = html; overlay.hidden = false; overlay.onclick = e => { const b = e.target.closest('button'); if (b && onClick) onClick(b.dataset.a); }; }
 
 // ---- 試合 ----
@@ -117,27 +135,35 @@ async function start() {
   overlay.hidden = true;
   showStage(cfg.stage); stats = cfg.chars.map(() => ({taken: 0, falls: 0}));
   state = createMatch({stage: cfg.stage, stocks: cfg.stocks, players: cfg.chars.map(c => ({char: c}))});
-  fx.views = views; fx.clear(); fx.warm(view.renderer, view.camera); view.snap(); hud.start(state);
-  mode = 'count'; countdown = 150; paused = false; loop.reset();
+  fx.views = views; fx.clear(); fx.warm(view.renderer, view.camera); view.snap(); hud.start(state); hud.box.classList.remove('fin');
+  // 試合前: 対戦する 2 人とステージ名を見せてから、カウントに入る
+  const side = i => `<div class="sp sp${i}" style="--c:${SLOT_COLOR[i]}"><img src="./img/cut_${cfg.chars[i]}.webp" alt=""><div class="spn"><b>${i + 1}P</b>${CHARS[cfg.chars[i]].name}</div></div>`;
+  splash.innerHTML = `${side(0)}${side(1)}<div class="spv">VS</div><div class="sps">${STAGES[cfg.stage].name}</div>`; splash.hidden = false; splash.classList.remove('out'); void splash.offsetWidth; splash.classList.add('in');
+  hud.box.classList.add('pre'); au.sfx('ready', {v: .7});
+  mode = 'count'; countdown = INTRO + COUNT; paused = false; loop.reset();
 }
-function toMenu(to = 'chars') { mode = 'menu'; overlay.hidden = true; hud.hide(); for (const v of views) v.hide(); state = null; screen = to; menu.hidden = false; drawMenu(); }
+function toMenu(to = 'chars') { mode = 'menu'; overlay.hidden = true; splash.hidden = true; hud.hide(); for (const v of views) v.hide(); state = null; screen = to; menu.hidden = false; drawMenu(); }
 // 結果: 勝った人の立ち絵を大きく出し、全員の成績を並べる
 function finish() {
   const r = result(state), win = r.type === 'win' ? r.slot : -1, why = state.timer <= 0 ? 'TIME UP' : 'GAME SET';
-  const row = f => `<div class="rrow ${f.slot === win ? 'win' : ''}" style="--c:${SLOT_COLOR[f.slot]}"><img src="./img/fc_${f.char}.webp" alt=""><div class="rn"><b>${f.slot + 1}P</b>${CHARS[f.char].name}</div>
+  const order = [...state.fighters].sort((a, b) => (b.slot === win) - (a.slot === win) || b.stocks - a.stocks || a.dmg - b.dmg), rank = f => win < 0 ? '-' : order.indexOf(f) + 1;
+  const row = f => `<div class="rrow ${f.slot === win ? 'win' : ''}" style="--c:${SLOT_COLOR[f.slot]}"><span class="rk">${rank(f)}</span><img src="./img/fc_${f.char}.webp" alt=""><div class="rn"><b>${f.slot + 1}P</b>${CHARS[f.char].name}</div>
       <dl><dt>残りストック</dt><dd>${f.stocks}</dd><dt>撃墜された回数</dt><dd>${stats[f.slot].falls}</dd><dt>受けたダメージ</dt><dd>${(stats[f.slot].taken / 10).toFixed(1)}%</dd></dl></div>`;
-  showOverlay(`<div class="res" style="--c:${win >= 0 ? SLOT_COLOR[win] : '#f3d58a'}">${win >= 0 ? `<img class="rcut" src="./img/cut_${state.fighters[win].char}.webp" alt="">` : ''}
-      <div class="rmain"><p class="why">${why}</p><h2>${win >= 0 ? `<small>WINNER</small>${win + 1}P ${CHARS[state.fighters[win].char].name}` : '引き分け'}</h2>
-      <div class="rrows">${state.fighters.map(row).join('')}</div>
+  showOverlay(`<div class="res" style="--c:${win >= 0 ? SLOT_COLOR[win] : '#f3d58a'}"><div class="rbg"></div><div class="rword">${win >= 0 ? 'WINNER' : 'DRAW'}</div>${win >= 0 ? `<img class="rcut" src="./img/cut_${state.fighters[win].char}.webp" alt="">` : ''}
+      <div class="rmain"><p class="why">${why}</p><h2>${win >= 0 ? `<small>${win + 1}P WIN!</small>${CHARS[state.fighters[win].char].name}` : '引き分け'}</h2>
+      <div class="rrows">${order.map(row).join('')}</div>
       <div class="rbtn"><button data-a="again">もう一度</button><button data-a="chars">ファイター選択へ</button><button data-a="stage">ステージ選択へ</button></div></div></div>`, a => { if (a === 'again') start(); else toMenu(a); });
+  hud.say(''); hud.hide();
   au.sfx('win', {v: .8}); mode = 'result';
 }
 function stepFn() {
   if (mode === 'count') {
     countdown--;
+    if (countdown > COUNT) return;   // まだ「誰 対 誰」を見せている
+    if (!splash.hidden && !splash.classList.contains('out')) { splash.classList.add('out'); hud.box.classList.remove('pre'); setTimeout(() => { splash.hidden = true; }, 350); }
     const n = Math.ceil((countdown - 30) / 40);
-    if (countdown > 30) { if (hud.shown !== n) { hud.shown = n; hud.say(String(n)); au.sfx('ready', {v: .5}); } }
-    else if (hud.shown !== 0) { hud.shown = 0; hud.say('はじめ！', 'go'); }
+    if (countdown > 30) { if (hud.shown !== n) { hud.shown = n; hud.say(String(n), 'num'); au.sfx('ready', {v: .5}); } }
+    else if (hud.shown !== 0) { hud.shown = 0; hud.say('GO!', 'call'); au.sfx('ready', {v: .8, rate: 1.4}); }
     if (countdown <= 0) { mode = 'fight'; hud.shown = -1; setTimeout(() => { if (mode === 'fight') hud.say(''); }, 500); }
     return;
   }
@@ -146,15 +172,26 @@ function stepFn() {
   if (controls.takeLost()) { paused = true; showOverlay('<h2>コントローラーが外れました</h2><p>つなぎ直してから再開してください。</p><button data-a="go">再開</button><button data-a="menu">設定に戻る</button>', a => { if (a === 'go') { paused = false; overlay.hidden = true; loop.reset(); } else toMenu(); }); return; }
   state = step(state, controls.poll(state.fighters.length, cfg.p2 === 'human' ? 2 : 1));
   fx.consume(state);
-  for (const e of state.events) { if (e.k === 'hit') stats[e.slot].taken += e.v; else if (e.k === 'ko') stats[e.slot].falls++; }
-  if (state.over) { mode = 'end'; endT = 90; hud.say(state.timer <= 0 ? 'タイムアップ' : 'そこまで！', 'go'); }
+  for (const e of state.events) {
+    if (e.k === 'hit') { stats[e.slot].taken += e.v; hud.hurt(e.slot, e.v); }
+    else if (e.k === 'ko') {
+      stats[e.slot].falls++; hud.ko(e.slot);
+      // 撃墜の光: 飛ばされた側の色で、画面のその方向から光が差す
+      const b = STAGES[state.stageId].blast, px = (e.x - b.x0) / (b.x1 - b.x0) * 100, py = (1 - (e.y - b.y0) / (b.y1 - b.y0)) * 100;
+      flash.style.setProperty('--c', SLOT_COLOR[e.slot]); flash.style.setProperty('--x', Math.max(0, Math.min(100, px)) + '%'); flash.style.setProperty('--y', Math.max(0, Math.min(100, py)) + '%');
+      flash.classList.remove('on'); void flash.offsetWidth; flash.classList.add('on');
+    }
+  }
+  if (state.over) { mode = 'end'; endT = 130; hud.say(state.timer <= 0 ? 'TIME UP' : 'GAME SET', 'call fin'); hud.box.classList.add('fin'); }
 }
 function renderFn(dt) {
   dt = Math.min(dt, .05);
   for (const k in stages) if (stages[k].group.visible) stages[k].update(dt);
   if (state) {
     for (let i = 0; i < views.length; i++) views[i].sync(state.fighters[i], mode === 'result' ? 0 : dt);
-    view.frameCamera(state.fighters, dt); hud.update(state);
+    // 決着の瞬間は、勝った人へゆっくり寄る
+    const r = mode === 'end' || mode === 'result' ? result(state) : null, focus = r && r.type === 'win' ? [state.fighters[r.slot]] : state.fighters;
+    view.frameCamera(focus, r ? dt * .35 : dt); hud.update(state);
     const dc = window.__game.cam; if (dc) { view.camera.position.set(dc.x, dc.y + dc.d * .06, dc.d); view.camera.lookAt(dc.x, dc.y, 0); }   // 動作確認用の固定カメラ
   } else { view.frameCamera([], dt); if (screen === 'title' && mode === 'menu') { const t = performance.now() / 1000; view.camera.position.set(Math.sin(t * .15) * 5, 3.2 + Math.sin(t * .1), 19); view.camera.lookAt(0, 2.2, 0); } }
   fx.syncProjs(mode === 'menu' ? null : state, performance.now() / 1000);

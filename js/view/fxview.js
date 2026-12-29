@@ -41,6 +41,13 @@ export class FxView {
       const c = SLOT_COLOR[e.slot];
       for (let i = 0; i < 4; i++) fx.burst(40, p, {c: i % 2 ? '#ffffff' : c, v: 22 + i * 6, up: 0, life: .9, size: .7, g: 0});
       fx.glow?.(p, {r: 9, c, life: .6}); this.shake = 1; au.sfx('impact', {v: 1});
+      // 撃墜の光の柱: 飛んでいった場所から台の中心へ向けて、その人の色の光が走る
+      const to = new THREE.Vector3(0, 2, 0), dir = to.clone().sub(p), len = Math.min(46, dir.length() * 1.6) || 20, ang = Math.atan2(dir.y, dir.x);
+      for (const [w, col, o] of [[5.5, c, .55], [2.2, '#ffffff', .9]]) {
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({color: col, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, side: 2}));
+        m.position.set(p.x + Math.cos(ang) * len / 2, p.y + Math.sin(ang) * len / 2, 1); m.rotation.z = ang; m.scale.set(len, w, 1); m.renderOrder = 20; this.scene.add(m);
+        (this.beams || (this.beams = [])).push({m, w, o, t: 0, life: .55});
+      }
     } else if (e.k === 'land') { p.z = 0; fx.burst(6, p, {c: '#e8e2f4', v: 2.5, up: .6, life: .3, size: .22, g: -3}); au.sfx('land', {v: .45}); }
     else if (e.k === 'guard') { fx.burst(e.v >= 100 ? 16 : 8, p, {c: '#dff1ff', v: 5, up: .5, life: .3, size: .3, g: -2}); this.shake = Math.max(this.shake, e.v >= 100 ? .25 : .08); au.sfx('guard', {v: e.v >= 100 ? .9 : .6}); }
     else if (e.k === 'break') { p.y += .9; for (let i = 0; i < 3; i++) fx.burst(36, p, {c: i ? '#ffffff' : SLOT_COLOR[e.slot], v: 9 + i * 5, up: 1, life: .7, size: .5, g: -3}); fx.glow?.(p, {r: 4, c: '#ffffff', life: .4}); this.shake = .8; au.sfx('gshat', {v: 1}); }
@@ -58,6 +65,7 @@ export class FxView {
   }
   update(dt, camera) {
     this.fx.update(dt);
+    if (this.beams) this.beams = this.beams.filter(b => { b.t += dt; const k = 1 - b.t / b.life; if (k <= 0) { this.scene.remove(b.m); b.m.geometry.dispose(); b.m.material.dispose(); return false; } b.m.scale.y = b.w * k * k; b.m.material.opacity = b.o * k; return true; });
     if (this.shake > .01) { camera.position.x += (Math.random() - .5) * this.shake * .5; camera.position.y += (Math.random() - .5) * this.shake * .5; this.shake *= Math.exp(-dt * 9); }
   }
   // 飛び道具を状態に合わせて出し入れする

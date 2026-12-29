@@ -157,3 +157,83 @@ td,th{padding:4px 8px;border-bottom:1px solid rgba(255,255,255,.1);text-align:le
 .rrow img{width:56px;height:56px;border-radius:50%;object-fit:cover;border:3px solid var(--c)}.rn{width:130px;font-weight:800}.rn b{display:block;font:italic 900 18px Georgia,serif;color:var(--c);filter:brightness(1.3)}
 .rrow dl{display:grid;grid-template-columns:repeat(3,1fr);grid-auto-flow:column;grid-template-rows:auto auto;gap:0 18px;margin:0;flex:1}.rrow dt{font-size:11px;color:#b9bbdc}.rrow dd{margin:0;font:italic 900 24px Georgia,serif}
 .rbtn{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}.rbtn button{min-width:0;margin:0!important}
+
+/* ==== 第2版: メインメニュー・試合前後の演出・HUD・リザルト ==== */
+/* 画面の背景に、斜めに流れる帯 */
+.menu:not(.scr-title)::before{content:"";position:absolute;inset:0;z-index:-1;background:repeating-linear-gradient(115deg,rgba(255,255,255,.035) 0 40px,transparent 40px 120px);animation:drift 14s linear infinite;pointer-events:none}
+@keyframes drift{to{background-position:520px 0}}
+.t-start{letter-spacing:.3em;text-indent:.3em;font-family:Georgia,serif;font-style:italic}
+.t-logo h1{animation:logoin .9s cubic-bezier(.2,1.4,.4,1) both}@keyframes logoin{from{opacity:0;transform:scale(1.5) rotate(-3deg)}}
+/* メインメニュー */
+.scr-home{justify-content:flex-start;padding:0}
+.home{flex:1;display:flex;align-items:stretch;justify-content:center;gap:clamp(10px,1.6vw,22px);width:min(1280px,96vw);padding:4vh 0 1vh;min-height:0}
+.hcol{display:flex;flex-direction:column;gap:clamp(10px,1.6vw,22px);flex:.8}
+.hm{position:relative;flex:1;min-width:0;padding:0;border:0;border-radius:18px;color:#fff;text-align:left;overflow:hidden;background:linear-gradient(150deg,var(--c),color-mix(in srgb,var(--c) 40%,#14132c) 70%);box-shadow:0 10px 0 color-mix(in srgb,var(--c) 45%,#000),0 22px 40px rgba(0,0,0,.45);transform:skewX(-5deg);transition:transform .12s,filter .12s;animation:hmin .45s cubic-bezier(.2,1.3,.4,1) both}
+.hm.big{flex:1.5}.hm:nth-child(2){animation-delay:.07s}.hcol .hm{animation-delay:.14s}.hcol .hm+.hm{animation-delay:.2s}
+@keyframes hmin{from{opacity:0;transform:skewX(-5deg) translateY(40px)}}
+.hm>*{transform:skewX(5deg)}
+.hm:not(:disabled):hover,.hm:not(:disabled):focus-visible{transform:skewX(-5deg) translateY(-6px) scale(1.02);filter:brightness(1.15);outline:4px solid #fff}
+.hm:not(:disabled):active{transform:skewX(-5deg) translateY(6px);box-shadow:0 2px 0 color-mix(in srgb,var(--c) 45%,#000)}
+.hm:disabled{filter:grayscale(.7) brightness(.6);cursor:default}
+.hm em{position:absolute;right:6%;top:2%;font:italic 900 clamp(60px,15vh,150px)/1 Georgia,serif;color:rgba(255,255,255,.16);letter-spacing:-.02em}
+.hm.sm em{font-size:clamp(40px,9vh,90px)}
+.hm b{position:absolute;left:8%;bottom:22%;font-size:clamp(26px,5.4vh,54px);font-weight:900;letter-spacing:.08em;text-shadow:0 4px 0 rgba(0,0,0,.35);z-index:2}
+.hm.sm b{bottom:34%;font-size:clamp(20px,3.6vh,34px)}
+.hm small{position:absolute;left:8%;bottom:10%;font-size:clamp(11px,1.7vh,15px);font-weight:700;opacity:.92;z-index:2}.hm.sm small{bottom:16%}
+.hm img{position:absolute;right:-12%;top:0;height:100%;width:95%;object-fit:cover;object-position:50% 8%;-webkit-mask-image:linear-gradient(90deg,transparent,#000 45%);mask-image:linear-gradient(90deg,transparent,#000 45%);opacity:.92}
+.help{width:min(760px,92vw);padding:22px 28px;border-radius:16px;background:linear-gradient(160deg,#211e4c,#15132f);border:2px solid var(--gold);text-align:left}
+.help h3{margin:0 0 8px;font:italic 900 28px Georgia,"Hiragino Mincho ProN",serif;color:var(--gold)}.help p{margin:0 0 10px;line-height:1.7}.help details{width:100%}.help summary{display:none}
+
+/* 試合前: 誰 対 誰 */
+.splash{position:absolute;inset:0;overflow:hidden;pointer-events:none;background:#0d0b22}
+.sp{position:absolute;top:0;bottom:0;width:58%;overflow:hidden;background:linear-gradient(160deg,var(--c),color-mix(in srgb,var(--c) 35%,#0d0b22))}
+.sp0{left:0;clip-path:polygon(0 0,100% 0,78% 100%,0 100%)}.sp1{right:0;clip-path:polygon(22% 0,100% 0,100% 100%,0 100%)}
+.sp img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 12%}
+.sp1 img{transform:scaleX(-1)}
+.sp::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 55%,rgba(0,0,0,.72))}
+.spn{position:absolute;bottom:9%;z-index:2;font-size:clamp(26px,6vh,60px);font-weight:900;letter-spacing:.08em;text-shadow:0 4px 0 #000,0 0 24px rgba(0,0,0,.7)}
+.sp0 .spn{left:7%}.sp1 .spn{right:7%;text-align:right}
+.spn b{display:block;font:italic 900 clamp(20px,4vh,40px) Georgia,serif;color:#fff;-webkit-text-stroke:1px var(--c)}
+.spv{position:absolute;left:50%;top:50%;translate:-50% -50%;font:italic 900 clamp(90px,26vh,240px)/1 Georgia,serif;color:#fff;-webkit-text-stroke:3px #14132c;text-shadow:0 8px 0 #14132c,0 0 60px var(--gold),0 0 20px var(--gold)}
+.sps{position:absolute;left:50%;top:6%;translate:-50% 0;padding:8px 44px;font-weight:900;font-size:clamp(16px,3vh,26px);letter-spacing:.4em;text-indent:.4em;color:#14132c;background:linear-gradient(#fbe7ae,#e3b455);clip-path:polygon(5% 0,100% 0,95% 100%,0 100%)}
+.splash.in .sp0{animation:spl .42s cubic-bezier(.2,1.2,.4,1) both}.splash.in .sp1{animation:spr .42s cubic-bezier(.2,1.2,.4,1) both}
+.splash.in .spv{animation:spv .5s .3s cubic-bezier(.2,1.6,.4,1) both}.splash.in .sps{animation:spv .4s .5s both}
+@keyframes spl{from{transform:translateX(-100%)}}@keyframes spr{from{transform:translateX(100%)}}@keyframes spv{from{opacity:0;scale:3}}
+.splash.out{animation:spout .35s ease-in forwards}@keyframes spout{to{opacity:0;transform:scale(1.25)}}
+.hud.pre{opacity:0}.hud{transition:opacity .3s}
+
+/* 合図の文字: 数字と、帯つきの大きな英字 */
+.hud .big{top:26%;z-index:5;pointer-events:none}
+.hud .big.num{font-size:clamp(110px,30vh,290px);color:#fff;-webkit-text-stroke:3px #14132c;text-shadow:0 8px 0 #14132c,0 0 50px var(--gold)}
+.hud .big.num.in{animation:num .66s cubic-bezier(.2,1.5,.4,1) forwards}@keyframes num{0%{opacity:0;transform:scale(2.6) rotate(-8deg)}22%{opacity:1;transform:scale(1)}78%{opacity:1}100%{opacity:0;transform:scale(.7)}}
+.hud .big.call{top:32%;padding:1.5vh 0;font-size:clamp(80px,22vh,220px);letter-spacing:.04em;color:#fff;-webkit-text-stroke:3px #14132c;text-shadow:0 8px 0 #14132c;background:linear-gradient(90deg,transparent,rgba(224,52,47,.92) 18%,rgba(243,213,138,.95) 50%,rgba(224,52,47,.92) 82%,transparent)}
+.hud .big.call.in{animation:call .9s cubic-bezier(.2,1.4,.4,1) forwards}@keyframes call{0%{opacity:0;transform:scaleY(0) scaleX(1.6)}18%{opacity:1;transform:none}80%{opacity:1}100%{opacity:0;transform:scaleX(1.3)}}
+.hud .big.call.fin.in{animation:fin .5s cubic-bezier(.2,1.5,.4,1) forwards}@keyframes fin{0%{opacity:0;transform:scale(3)}100%{opacity:1;transform:none}}
+.hud.fin .bar,.hud.fin .clock{opacity:.35;transition:opacity .4s}
+
+/* 撃墜の光 */
+.koflash{position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse 70% 90% at var(--x,50%) var(--y,50%),#fff 0,var(--c,#fff) 18%,transparent 62%);mix-blend-mode:screen}
+.koflash.on{animation:kof .55s ease-out}@keyframes kof{0%{opacity:1}100%{opacity:0}}
+
+/* HUD: ストックは顔の小さな絵、受けたら揺れる */
+.pl{min-width:260px;height:92px}
+.pl .dmg{font-size:60px}.pl .dmg small{font-size:22px}
+.pl .st{top:-16px;gap:4px;padding:3px 7px}
+.pl .st i{width:22px;height:22px;border-radius:50%;background-color:#2a2850;background-size:cover;background-position:50% 20%;transform:none;border:2px solid var(--c);box-shadow:0 0 0 1px var(--ink)}
+.pl.hurt{animation:hurt .3s}@keyframes hurt{0%,100%{translate:0 0}20%{translate:calc(var(--amp,6px)*-1) calc(var(--amp,6px)*.5)}40%{translate:var(--amp,6px) calc(var(--amp,6px)*-.4)}60%{translate:calc(var(--amp,6px)*-.6) 0}80%{translate:calc(var(--amp,6px)*.4) 0}}
+.pl.ko{animation:plko .7s}@keyframes plko{0%{scale:1.5;filter:brightness(4)}30%{scale:.9;filter:brightness(1.6)}100%{scale:1;filter:none}}
+
+/* リザルト */
+.res{background:#0d0b22}
+.rbg{position:absolute;inset:0;background:linear-gradient(105deg,var(--c) 0 46%,transparent 46.2%),repeating-linear-gradient(105deg,rgba(255,255,255,.05) 0 30px,transparent 30px 90px),linear-gradient(160deg,#211e4c,#0d0b22);animation:rbg .5s ease-out both}
+@keyframes rbg{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+.rword{position:absolute;left:-1%;bottom:-4%;font:italic 900 clamp(120px,34vh,330px)/.8 Georgia,serif;color:transparent;-webkit-text-stroke:3px rgba(255,255,255,.28);letter-spacing:-.02em;white-space:nowrap;animation:rword .8s .15s ease-out both}
+@keyframes rword{from{opacity:0;transform:translateX(-12%)}}
+.rcut{position:relative;z-index:1;width:46%;filter:drop-shadow(14px 0 0 rgba(0,0,0,.25));animation:slide .55s .1s cubic-bezier(.2,1.2,.4,1) both}
+.rmain{position:relative;z-index:2}
+.res h2{font-size:clamp(40px,10vh,100px);text-shadow:0 6px 0 #14132c}
+.res h2 small{font-size:clamp(22px,4.6vh,44px);letter-spacing:.12em;color:var(--gold);filter:none;-webkit-text-stroke:1px #14132c}
+.rrow{animation:rrow .4s both}.rrow:nth-child(1){animation-delay:.45s}.rrow:nth-child(2){animation-delay:.58s}.rrow:nth-child(3){animation-delay:.7s}.rrow:nth-child(4){animation-delay:.82s}
+@keyframes rrow{from{opacity:0;transform:translateX(60px)}}
+.rk{width:44px;text-align:center;font:italic 900 40px/1 Georgia,serif;color:#b9bbdc}.rrow.win .rk{color:var(--gold);font-size:52px;text-shadow:0 3px 0 #14132c}
+.rbtn{animation:rrow .4s .95s both}
