@@ -215,7 +215,7 @@ export function resolveHits(state) {
       if (a.t < h.f0 || a.t > h.f1 || (h.need && a.charge < h.need)) continue;
       const hx = a.x + h.x * a.face, hy = a.y + h.y;
       for (const v of fs) {
-        const key = m.multi ? v.slot + 10 * (m.hits.indexOf(h) + 1) : v.slot;   // 多段の技は判定ごとに 1 回ずつ当たる
+        const key = m.multi ? v.slot + 10 * ((h.as === undefined ? m.hits.indexOf(h) : h.as) + 1) : v.slot;   // 多段の技は判定ごとに 1 回ずつ当たる
         if (v === a || !hittable(v) || a.hitIds.includes(key)) continue;
         if (found.some(e => e.a === a && e.v === v)) continue;
         if (touches(v, hx, hy, h.r)) found.push({a, v, h, m, hx, hy, key});

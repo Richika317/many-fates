@@ -68,6 +68,11 @@ test('上必殺: 当て続けながら上がり、最後に斜め下へたたき
     s = until(s, 90, 0, 0, t => { const v = t.fighters[1], h = t.events.filter(e => e.k === 'hit' && e.slot === 1).length; n += h; if (h) last = {vx: v.vx, vy: v.vy}; top = Math.max(top, v.y); });
     assert.ok(n >= 7, `${pct}%: ${n} 回`); assert.ok(top > 2000, '一緒に上がる ' + top); assert.ok(last.vy < -100 && last.vx > 60, '斜め下へ ' + JSON.stringify(last)); }
 });
+test('上必殺: 台の上なら、叩き切りながら自分も地上に降りる。場外では降りずに崖へ戻れる', () => {
+  let s = mk('astral', 'elfin', 6400); s = play(s, 1, SPECIAL | UP); let top = 0, at = -1, imp = 0; s = until(s, 80, 0, 0, (t, i) => { const a = t.fighters[0]; top = Math.max(top, a.y); imp += t.events.filter(e => e.k === 'impact').length; if (at < 0 && top > 2000 && a.ground) at = i; });
+  assert.ok(top > 2800); assert.equal(imp, 1); assert.ok(at > 30 && at < 55, '降りるまで ' + at); assert.equal(s.fighters[0].st, 'idle');
+  let o = mk('astral', 'elfin', 0); Object.assign(o.fighters[0], {x: 7600, y: -1800, ground: false, plat: -2, st: 'air', face: -1, jumps: 0, vy: 0}); o = play(o, 1, SPECIAL | UP); o = play(o, 60, LEFT); assert.ok(o.fighters[0].st === 'ledge' || o.fighters[0].ground, o.fighters[0].st);
+});
 test('上必殺: 上がり始めはひるまない', () => {
   const m = MOVES.astral.uspecial; let t = mk('astral', 'astral', 900); t.fighters[1].face = -1; Object.assign(t.fighters[0], {st: 'attack', move: 'uspecial', t: m.armor.f0, noUp: true}); Object.assign(t.fighters[1], {st: 'attack', move: 'jab1', t: MOVES.astral.jab1.hits[0].f0 - 1}); t = play(t, 3, 0, 0);
   assert.ok(t.fighters[0].dmg > 0); assert.equal(t.fighters[0].move, 'uspecial');

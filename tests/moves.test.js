@@ -4,6 +4,7 @@ import {LEFT, RIGHT, UP, DOWN, ATTACK, JUMP, RUN, C_RIGHT, C_LEFT, C_UP, C_DOWN,
 import {MOVES, PROJ} from '../js/sim/moves.js';
 import {CHARS} from '../js/sim/chars.js';
 import {spawn, run} from './helpers.js';
+import {createMatch, step} from '../js/sim/match.js';
 const IDS = ['jab1', 'jab2', 'jab3', 'dash', 'ftilt', 'utilt', 'dtilt', 'fsmash', 'usmash', 'dsmash', 'nair', 'fair', 'bair', 'uair', 'dair'];
 const AIR = ['nair', 'fair', 'bair', 'uair', 'dair'];
 const airborne = (char = 'astral') => { const f = spawn(char); run(f, CHARS[char].jumpSquat + 1, JUMP); run(f, 6, JUMP); return f; };
@@ -73,7 +74,7 @@ test('空中では方向に応じた空中攻撃が出る', () => {
 test('スマッシュは攻撃を押し続けると最大までたまり、離すと出る', () => {
   const m = MOVES.astral.fsmash;
   const full = spawn(); run(full, 1, RIGHT | ATTACK); let n = 1; while (full.st === 'attack' && n < 400) { run(full, 1, ATTACK); n++; }
-  assert.equal(n - 1, m.total + m.charge.max, 'ため最大のぶんだけ長くなる');
+  assert.equal(n - 1, m.total + m.charge.max + 120, 'ため最大のぶんだけ長くなる');
   const none = spawn(); run(none, 1, RIGHT | ATTACK); run(none, m.charge.from + 2, 0); assert.equal(none.charge, 0);
   const half = spawn(); run(half, 1, RIGHT | ATTACK); run(half, m.charge.from + 30, ATTACK); assert.equal(half.charge, 30); run(half, 1, 0); run(half, 3, 0); assert.equal(half.charge, 30); assert.equal(half.t, m.charge.from + 4);
 });
@@ -112,4 +113,10 @@ test('空中攻撃は発生が速く、全体も着地の隙も短い', () => {
   const row = (c, id) => { const m = MOVES[c][id]; return [m.hits[0].f0, m.total, m.landLag]; };
   assert.deepEqual(['nair', 'fair', 'bair', 'uair', 'dair'].map(id => row('astral', id)), [[7, 30, 4], [8, 25, 4], [8, 28, 7], [9, 28, 4], [13, 36, 9]]);
   assert.deepEqual(['nair', 'fair', 'bair', 'uair', 'dair'].map(id => row('elfin', id)), [[4, 25, 4], [4, 20, 4], [6, 22, 6], [4, 19, 4], [7, 28, 8]]);
+});
+
+test('スマッシュは最大まで溜めたあとも、押している間は 2 秒まで構えていられる。威力は 1.4 倍のまま', () => {
+  let s = createMatch({stage: 'altar', stocks: 2, players: [{char: 'astral'}, {char: 'elfin'}]}); Object.assign(s.fighters[0], {st: 'attack', move: 'fsmash', t: 0, ground: true, y: 0, plat: -1}); const from = MOVES.astral.fsmash.charge.from; let held = 0;
+  for (let i = 0; i < 400; i++) { s = step(s, [ATTACK, 0]); const f = s.fighters[0]; if (f.move === 'fsmash' && f.t === from) held++; if (held === 100) assert.equal(f.charge, 60); }
+  assert.ok(held >= 180 && held <= 182, '構えていた長さ ' + held);
 });

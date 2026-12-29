@@ -15,7 +15,7 @@ const lerp = (a, b, lv) => a + (b - a) * (lv - 1) / 8;
 export const cpuTraits = lv => ({react: Math.round(lerp(34, 3, lv)), attack: lerp(.22, .95, lv), guard: lerp(0, .85, lv), smart: lerp(.1, .95, lv), recover: lerp(.35, 1, lv), tech: lerp(0, .9, lv), idle: lerp(.5, 0, lv)});
 
 export class Cpu {
-  constructor(level = 3, seed = 1) { this.lv = Math.max(1, Math.min(9, level | 0)); this.T = cpuTraits(this.lv); this.s = (seed * 2654435761) >>> 0 || 1; this.wait = 0; this.queue = []; this.move = 0; this.guardT = 0; this.mash = 0; }
+  constructor(level = 3, seed = 1) { this.lv = Math.max(1, Math.min(9, level | 0)); this.T = cpuTraits(this.lv); this.s = (seed * 2654435761) >>> 0 || 1; this.wait = 0; this.queue = []; this.move = 0; this.guardT = 0; this.mash = 0; this.habit = {shield: 3, jump: 2, poke: 3, roll: 1}; this.seen = ''; this.calm = 0; }
   rnd() { this.s = (Math.imul(this.s, 1664525) + 1013904223) >>> 0; return this.s / 4294967296; }
   chance(p) { return this.rnd() < p; }
   // このスマッシュを今当てたら撃墜できそうか（実際の計算で飛ばしてみる）
@@ -23,6 +23,26 @@ export class Cpu {
     const s = clone(state), a = s.fighters[slot], v = s.fighters[foe.slot], h = MOVES[a.char][id].hits[0]; if (foe.dmg < 550) return false;
     v.st = 'idle'; v.inv = 0; land(s, a, v, h, 1000, v.x >= a.x ? 1 : -1, v.x, v.y + 1000);
     const none = new Array(s.fighters.length).fill(0); for (let i = 0; i < 130; i++) { stepMut(s, none); if (s.fighters[foe.slot].stocks < foe.stocks) return true; } return false;
+  }
+  // 人読み: 近くで動ける状態だった相手が、次に何をしたかを数える（古い記録は少しずつ忘れる）
+  watch(foe, me) {
+    const free = foe.st === 'idle' || foe.st === 'walk' || foe.st === 'dash' || foe.st === 'turn' || foe.st === 'crouch', near = Math.abs(foe.x - me.x) < 3200 && Math.abs(foe.y - me.y) < 1800;
+    if (free && foe.vx === 0) this.calm = Math.min(600, this.calm + 1); else this.calm = 0;   // ほとんど動かない相手なら、返し技を気にせず攻める
+    if (this.seen === 'free' && !free && near) { const k = foe.st === 'shield' ? 'shield' : foe.st === 'jumpsquat' || foe.st === 'air' ? 'jump' : foe.st === 'attack' || foe.st === 'grab' ? 'poke' : foe.st === 'dodge' ? 'roll' : ''; if (k) { for (const h in this.habit) this.habit[h] = Math.max(.6, this.habit[h] * .9); this.habit[k] += 1; } }
+    this.seen = free ? 'free' : foe.st;
+  }
+  // 先読みの中で相手がとる行動。動ける状態になってから、反応の遅れ（8F）をはさんで動く
+  reply(mode, f, me, t, prev, G) {
+    if (f.st === 'held') return t % 2 ? ATTACK : 0;
+    const home = f.x < (G.x0 + G.x1) / 2 ? RIGHT : LEFT, out = f.x < G.x0 || f.x > G.x1 || f.y < G.y - 200;
+    if (!f.ground && out) { if (f.st === 'attack' && MOVES[f.char][f.move].up) return UP | home; let i = home; if (f.st === 'air' && f.vy < 0) { if (f.jumps > 0) { if (!(prev & JUMP)) i |= JUMP; } else if (!f.noUp && f.vy < -60 && !(prev & SPECIAL)) i |= UP | SPECIAL; } return i; }   // 場外なら台へ戻ろうとする
+    if (!mode) return -1;
+    const free = f.st === 'idle' || f.st === 'walk' || f.st === 'dash' || f.st === 'turn' || f.st === 'crouch' || f.st === 'air' || f.st === 'shield'; if (!free) return mode === 'shield' && f.ground ? SHIELD : 0; if (t < 8) return -1;
+    const dir = me.x >= f.x ? 1 : -1, away = dir > 0 ? LEFT : RIGHT, near = Math.abs(me.x - f.x) < 1900 && Math.abs(me.y - f.y) < 1700;
+    if (mode === 'shield') return f.ground ? SHIELD : 0;
+    if (mode === 'jump') return f.ground ? (prev & JUMP ? away | JUMP : JUMP | away) : away;
+    if (mode === 'roll') return f.ground ? (t % 12 < 4 ? SHIELD : SHIELD | away) : 0;
+    if (!near) return 0; if (f.ground) return prev & (ATTACK | C_LEFT | C_RIGHT) ? 0 : ATTACK; return prev & (C_LEFT | C_RIGHT) ? 0 : dir > 0 ? C_RIGHT : C_LEFT;
   }
   // 何フレームか続ける入力を予約する（ボタンは 1 回押して離す）
   press(inp, hold = 2, after = 0) { this.queue.push({inp, n: hold}); if (after) this.queue.push({inp: 0, n: after}); }
@@ -60,6 +80,7 @@ export class Cpu {
     // 崖につかまっている: 動けるようになったら、相手の位置を見て上がり方を選ぶ
     if (me.st === 'ledge') {
       this.queue.length = 0;
+      if (this.lv >= 9 && me.t >= LEDGE.lock) { const r = this.pro(state, slot, me, foe, g); return r === null ? 0 : r; }
       if (me.t < LEDGE.lock + T.react) return 0;
       const near = Math.abs(foe.x - me.x) < 2200 && foe.ground;
       const r = this.rnd();
@@ -79,6 +100,13 @@ export class Cpu {
       return inp;
     }
     // 予約した入力があれば、それを続ける
+    if (this.lv >= 7) this.watch(foe, me);
+    // しばらく何も当たっていないのに台の上と下で止まっていたら、床を降りて仕掛ける
+    const tot = me.dmg + foe.dmg; if (tot !== this.tot) { this.tot = tot; this.dull = 0; } else this.dull = (this.dull || 0) + 1;
+    if (this.lv >= 9 && this.dull > 260 && !this.queue.length && me.plat >= 0 && foe.y < me.y - 600 && (me.st === 'idle' || me.st === 'walk' || me.st === 'crouch')) { this.dull = 160; this.tailN = 0; this.kept = undefined; this.keep = 0; this.press(DOWN, 5, 0); this.press(toward, 6, 0); }
+    if (this.hold && this.queue.length) { if (dist < 1900 && Math.abs(dy) < 1800 && foe.st !== 'hitstun' && foe.st !== 'tumble') this.queue.length = 0; } if (!this.queue.length) this.hold = false;
+    // Lv7・8 も、ときどき先読みで決める
+    if (this.lv >= 7 && this.lv < 9 && !this.queue.length && this.wait <= 0 && this.chance(this.lv === 8 ? .45 : .22)) { const r = this.pro(state, slot, me, foe, g); if (r !== null) { this.wait = 6; this.move = r & (LEFT | RIGHT | RUN | SHIELD); return r; } }
     if (this.lv >= 9 && !this.queue.length) {
       const r = this.pro(state, slot, me, foe, g); if (r !== null) return r;
       // 技の途中など: 選んだ行動の「押し続ける入力」を、先読みで試したのと同じ長さだけ続ける
@@ -160,6 +188,7 @@ export class Cpu {
       return face;
     }
     // 中くらいの距離: ときどき飛び道具や横必殺技、小ジャンプからの空中攻撃
+    if (me.char === 'elfin' && dist > 3600 && Math.abs(dy) < 1200 && this.lv >= 4 && this.chance(T.smart * .4)) { const r = this.rnd(), n = 12 + (this.rnd() * 44 | 0); this.hold = true; if (r < .2 && dist > 5000) this.press(SPECIAL | DOWN, 84, 6); else this.press(SPECIAL | (r < .6 ? 0 : toward) | (dir !== me.face ? toward : 0), n, 8); this.move = 0; return 0; }
     if (dist < 6500 && dist > 2200 && Math.abs(dy) < 900 && this.chance(T.smart * .35)) { this.press((this.chance(.6) ? SPECIAL : SPECIAL | toward) | (dir !== me.face ? toward : 0), 1, 10); this.move = 0; return 0; }
     if (dist < 2600 && dist > reach && this.chance(T.attack * .3) && this.lv >= 4) { this.press(JUMP | toward | (dir > 0 ? C_RIGHT : C_LEFT), 1, 0); this.move = toward; return toward; }
     if (dist < 2400 && dist > reach && me.st === 'dash' && me.tapX > 4 && this.chance(T.attack * .5)) { this.press(ATTACK | toward | RUN, 1, 6); return toward | RUN; }
@@ -171,15 +200,18 @@ export class Cpu {
   // ===== Lv9: 先読み =====
   // 今できる行動を 1 つずつ、実際の対戦の計算で少し先まで進めてみて、いちばん得をする行動を選ぶ。
   // 相手は「今の入力を続ける」と仮定する。当たれば続けて当たる技（コンボ）や、相手の攻撃を受け流してからの反撃は、ここから自然に選ばれる
-  simulate(state, slot, seq, H, extra) {
-    let s = clone(state); const n = state.fighters.length, inp = new Array(n), G = STAGES[state.stageId].ground, mid = (G.x0 + G.x1) / 2; let pj = 0;
+  simulate(state, slot, seq, H, extra, mode = '') {
+    let s = clone(state); const n = state.fighters.length, inp = new Array(n), last = state.fighters.map(f => f.lastInp), G = STAGES[state.stageId].ground, mid = (G.x0 + G.x1) / 2; let pj = 0;
     let k = 0, left = seq.length ? seq[0][1] : 0, cur = seq.length ? seq[0][0] : 0;
     for (let t = 0; t < H + extra; t++) {
       if (t === H) { const f = s.fighters; let fly = false; for (const x of f) if ((x.st === 'tumble' || x.st === 'hitstun') && !x.ground) fly = true; if (!fly) break; }   // 誰も吹っ飛んでいなければ、ここまで
       // 先読みの時間を過ぎたあとは、自分は台へ戻ろうとするものとして進める（相手が撃墜されるかを見るための延長）
       let mine = cur; if (t >= H) { const m = s.fighters[slot]; mine = 0; if (!m.ground && (m.x < G.x0 || m.x > G.x1 || m.y < G.y)) { const un = m.y < G.y && m.x > G.x0 && m.x < G.x1; mine = (m.x < mid) !== un ? RIGHT : LEFT; if (m.st === 'attack' && MOVES[m.char][m.move].up) mine = un ? UP : mine | UP; if (m.vy < 0 && m.st === 'air') { if (m.jumps > 0 && !pj) mine |= JUMP; else if (m.jumps === 0 && !m.noUp) mine |= UP | SPECIAL; } } pj = mine & JUMP; }
-      for (let i = 0; i < n; i++) inp[i] = i === slot ? mine : (t < 12 ? state.fighters[i].lastInp : state.fighters[i].lastInp & (SHIELD | LEFT | RIGHT));
-      stepMut(s, inp); this.budget--;
+      for (let i = 0; i < n; i++) {
+        if (i === slot) { inp[i] = mine; continue; } const v = s.fighters[i].st === 'dead' ? 0 : this.reply(mode, s.fighters[i], s.fighters[slot], t, last[i], G);
+        inp[i] = last[i] = v >= 0 ? v : t < 12 ? state.fighters[i].lastInp : state.fighters[i].lastInp & (SHIELD | LEFT | RIGHT);
+      }
+      stepMut(s, inp); if (--this.budget < -160) break;
       if (s.over) break;
       if (this.mark && t >= 3 && t < H && !this.freeAt) { const m = s.fighters[slot], st = m.st; if ((st === 'idle' || st === 'walk' || st === 'dash' || st === 'air' || st === 'hold') && k >= seq.length - 1) { this.freeAt = clone(s); this.freeT = t; } }
       if (--left <= 0 && k < seq.length - 1) { k++; cur = seq[k][0]; left = seq[k][1]; } else if (left <= 0) { cur = seq[seq.length - 1][2] ? cur : 0; left = 1e9; }
@@ -218,9 +250,12 @@ export class Cpu {
       if (me.t < 30) add('つかみ攻撃', [[ATTACK, 1], [0, 14]]);
       return o;
     }
+    if (me.st === 'ledge') { const f = me.face > 0 ? RIGHT : LEFT, b = me.face > 0 ? LEFT : RIGHT; add('崖待つ', [[0, 1, 1]], 8); add('崖上がり', [[f, 1], [0, 1]]); add('崖攻撃', [[ATTACK, 1], [0, 1]]); add('崖回避', [[SHIELD, 1], [0, 1]]); add('崖ジャンプ', [[JUMP, 1], [f, 1, 1]]); add('崖ジャンプ前', [[JUMP, 1], [f, 5], [(me.face > 0 ? C_RIGHT : C_LEFT) | f, 1], [f, 1, 1]]); add('崖離しJ', [[b, 1], [f, 2], [JUMP | f, 8], [f, 1, 1]]); return o; }
+    if (me.st === 'down') { add('ダウン待つ', [[0, 1, 1]], 5); add('起き上がり', [[UP, 1], [0, 1]]); add('起き前', [[tw, 1], [0, 1]]); add('起き後', [[aw, 1], [0, 1]]); add('起き攻撃', [[ATTACK, 1], [0, 1]]); return o; }
     if (me.ground) {
       add('待つ', [[0, 1, 1]], 2); add('歩く', [[tw, 1, 1]], 3); add('走る', [[tw | RUN, 1, 1]], 3); add('下がる', [[aw | RUN, 1, 1]], 4);
       add('ガード', [[SHIELD, 1, 1]], 2);
+      if (me.plat >= 0 && foe.y < me.y - 600) { add('床降り', [[DOWN, 5], [tw, 1, 1]], 14); add('床降り空N', [[DOWN, 5], [tw, 3], [ATTACK | tw, 1], [tw, 1, 1]]); add('床降り空前', [[DOWN, 5], [tw, 3], [ct | tw, 1], [tw, 1, 1]]); add('床降り空上', [[DOWN, 5], [tw, 12], [C_UP | tw, 1], [tw, 1, 1]]); }   // 台の下の相手へ
       for (const k of [3, 5, 8, 12]) add('ジャストガード' + k, [[SHIELD, k], [0, 1]]);
       add('その場回避', [[SHIELD | DOWN, 2], [0, 1]]); add('後ろ回避', [[SHIELD | aw, 2], [0, 1]]); add('前回避', [[SHIELD | tw, 2], [0, 1]]);
       add('弱', [[ATTACK, 1], [0, 9], [ATTACK, 1], [0, 9], [ATTACK, 1], [0, 1]]);
@@ -237,7 +272,9 @@ export class Cpu {
       // 高い所の相手を追う: 離れる向きに跳んで横の床へ、2 段ジャンプで上の床へ
       add('大J', [[JUMP | tw, 12], [tw, 1, 1]], 20); add('大J離', [[JUMP | aw, 12], [aw, 1, 1]], 20); add('2段J', [[JUMP | tw, 12], [tw, 9], [JUMP | tw, 10], [tw, 1, 1]], 30); add('2段J上', [[JUMP | tw, 12], [tw, 9], [JUMP | tw, 6], [C_UP | tw, 1], [tw, 1, 1]]);
       add('真上2段J', [[JUMP, 12], [0, 9], [JUMP, 10], [0, 1, 1]], 30); add('2段J止', [[JUMP | tw, 12], [tw, 4], [JUMP, 10], [0, 1, 1]], 30); add('真上J', [[JUMP, 12], [0, 1, 1]], 20);
-      add('NB', [[SPECIAL | (dir !== me.face ? tw : 0), 1], [0, 1]]); add('横B', [[SPECIAL | tw, 1], [0, 1]]); add('上B', [[SPECIAL | UP, 1], [0, 1]]); add('下B', [[SPECIAL | DOWN, 1], [0, 1]]);
+      add('NB', [[SPECIAL | (dir !== me.face ? tw : 0), 1], [0, 1]]);
+      // エルフィンの溜め必殺: 相手が遠い・動けないときだけ考える
+      if (me.char === 'elfin') { const far = Math.abs(foe.x - me.x), slow = !foe.ground || foe.st === 'down' || foe.st === 'stun' || foe.st === 'frozen' || foe.st === 'tumble'; if (far > (slow ? 2400 : 5000)) { add('溜めNB20', [[SPECIAL | (dir !== me.face ? tw : 0), 28], [0, 1]]); add('溜め横B20', [[SPECIAL | tw, 30], [0, 1]]); } if (far > (slow ? 2600 : 6500)) { add('溜めNB45', [[SPECIAL | (dir !== me.face ? tw : 0), 53], [0, 1]]); add('溜め横B45', [[SPECIAL | tw, 55], [0, 1]]); } if (far > (slow ? 3000 : 7500)) add('竜巻', [[SPECIAL | DOWN, 84], [0, 1]]); } add('横B', [[SPECIAL | tw, 1], [0, 1]]); add('上B', [[SPECIAL | UP, 1], [0, 1]]); add('下B', [[SPECIAL | DOWN, 1], [0, 1]]);
     } else {
       add('流れる', [[tw, 1, 1]], 3); add('離れる', [[aw, 1, 1]], 3); add('そのまま', [[0, 1, 1]], 2);
       add('空N', [[ATTACK | tw, 1], [tw, 1, 1]]); add('空前', [[(me.face === dir ? ct : ca) | tw, 1], [tw, 1, 1]]); add('空後', [[(me.face === dir ? ca : ct) | tw, 1], [tw, 1, 1]]);
@@ -249,9 +286,11 @@ export class Cpu {
     }
     return o;
   }
+  // 相手が今すぐには動けないか（読み合いではなく、確実に当てる場面）
+  busy(f) { return f.st === 'hitstun' || f.st === 'tumble' || f.st === 'held' || f.st === 'stun' || f.st === 'frozen' || f.st === 'land' || f.hitlag > 0 || (f.st === 'attack' && MOVES[f.char][f.move].total - f.t > 12); }
   // 行動を選ぶ。動ける状態でなければ null（ほかの決まりに任せる）
   pro(state, slot, me, foe, g) {
-    const free = me.st === 'idle' || me.st === 'walk' || me.st === 'dash' || me.st === 'crouch' || me.st === 'turn' || me.st === 'air' || me.st === 'hold' || me.st === 'shield';
+    const free = me.st === 'idle' || me.st === 'walk' || me.st === 'dash' || me.st === 'crouch' || me.st === 'turn' || me.st === 'air' || me.st === 'hold' || me.st === 'shield' || me.st === 'ledge' || (me.st === 'down' && me.t >= 2);
     if (!free) return null;
     if (this.keep > 0 && this.kept !== undefined && me.st !== 'hold') { this.keep--; return this.kept; }
     // 何人もの Lv9 が同じフレームに考えないよう、1 フレームおきにずらす
@@ -259,36 +298,45 @@ export class Cpu {
     const dx = foe.x - me.x, dist = Math.abs(dx) + Math.abs(foe.y - me.y), dir = dx >= 0 ? 1 : -1;
     let opts = this.options(me, foe, dir);
     // 遠いときは、近づき方と飛び道具だけを比べる（考える量を減らす）
-    if (Math.abs(dx) > 3600 && me.st !== 'hold') opts = opts.filter(o => /^(待つ|歩く|走る|下がる|NB|横B|流れる|そのまま|離れる|空J$|ガード$|走り|大J$|大J離|2段)/.test(o.name));
-    const H = me.st === 'hold' ? 50 : 42, cand = [];
+    if (Math.abs(dx) > 3600 && me.st !== 'hold') opts = opts.filter(o => /^(待つ|歩く|走る|下がる|NB|横B|下B|溜め|竜巻|床降り|流れる|そのまま|離れる|空J$|ガード$|走り|大J$|大J離|2段)/.test(o.name));
+    const H = me.st === 'hold' ? 50 : me.st === 'ledge' ? 54 : 42, cand = [], tried = [];
     let best = null, bs = -1e9;
     // 1 回に考える量の上限（計算を進める回数）。重くなりすぎないよう、超えたらそこまでで決める
-    this.budget = 2800;
+    const mix = this.lv >= 9 && !this.busy(foe) && me.st !== 'hold' && dist < 5200; this.budget = this.lv < 9 ? 900 : mix ? 1900 : 2600;
     // 攻撃の候補は毎回ちがう所から調べ始める（上限で打ち切られても、かたよらないように）
     const fixed = opts.filter(o => o.keep !== 99), rest = opts.filter(o => o.keep === 99), r0 = rest.length ? (this.rnd() * rest.length | 0) : 0; opts = fixed.concat(rest.slice(r0), rest.slice(0, r0));
     for (const o of opts) {
       if (this.budget <= 0) break;
       this.mark = true; this.freeAt = null;
-      const end = this.simulate(state, slot, o.seq, H, 80), sc = this.score(state, end, slot, g); this.mark = false;
+      const lead = /溜め|竜巻/.test(o.name) ? o.seq[0][1] : 0, end = this.simulate(state, slot, o.seq, lead ? Math.min(130, lead + 40) : /^NB|^下B/.test(o.name) && Math.abs(dx) > 2800 ? 62 : H, 80), sc0 = this.score(state, end, slot, g); let sc = sc0; this.mark = false;
       // 当たって、相手がまだひるんでいる間に自分が動けるなら、続きも調べる候補にする
-      if (this.freeAt) { const s1 = this.freeAt; let stun = false; for (const f of s1.fighters) if (f.slot !== slot && (f.st === 'hitstun' || f.st === 'tumble' || f.st === 'held') && f.dmg >= state.fighters[f.slot].dmg && (f.hitstun > 4 || f.st === 'held')) stun = true; if (stun && this.gain(state, s1, slot) > 0) cand.push({o, sc, s1}); }
+      if (this.freeAt) { const s1 = this.freeAt; let stun = false; for (const f of s1.fighters) if (f.slot !== slot && (f.st === 'hitstun' || f.st === 'tumble' || f.st === 'held') && f.dmg >= state.fighters[f.slot].dmg && (f.hitstun > 4 || f.st === 'held')) stun = true; if (stun && this.gain(state, s1, slot) > 0) cand.push({o, s1}); }
       // スマッシュは、先読みで撃墜になるとき（とガードが割れて動けない相手）だけ振る
       if (/スマ/.test(o.name)) { let ko = false; for (const f of end.fighters) if (f.slot !== slot && f.stocks < state.fighters[f.slot].stocks && state.fighters[f.slot].dmg >= 550) ko = true; if (!ko) { if (cand.length && cand[cand.length - 1].o === o) cand.pop(); continue; } }
-      o.sc = sc; if (sc > bs) { bs = sc; best = o; }
+      if (lead) sc -= lead * 1.6;   // 長い溜めは、そのぶん自由がなくなる
+      o.sc = sc; tried.push(o);
     }
+    // 上位の候補は、相手がガードした・跳んだ・攻撃を出した・回避したときの結果も調べ、その人がよくやる行動ほど重く見て平均する
+    if (mix) {
+      const H4 = this.habit, all = H4.shield + H4.jump + H4.poke + H4.roll, modes = Object.keys(H4).sort((a, b) => H4[b] - H4[a]).slice(0, 3); tried.sort((a, b) => b.sc - a.sc); this.budget = Math.max(0, this.budget) + 750;
+      const top = tried.slice(0, 5); let worst = 0;
+      for (const o of top) { let sum = 0, w = 0; for (const m of modes) { if (this.budget <= 0) break; const q = H4[m] / all; sum += q * this.score(state, this.simulate(state, slot, o.seq, /溜め|竜巻/.test(o.name) ? 60 : 38, 0, m), slot, g); w += q; } const mw = .55 * Math.max(.08, Math.min(1, 2 - this.calm / 120)); if (w > 0) o.sc = o.sc * (1 - mw) + sum / w * mw; worst = Math.min(worst, o.sc); }
+      for (const o of tried.slice(5)) o.sc = Math.min(o.sc * .45, worst) - 1;
+    }
+    for (const o of tried) if (o.sc > bs) { bs = o.sc; best = o; }
     // コンボ: 上位の候補について、動けるようになった瞬間から「次の一手」も先読みし、続けて当たるぶんを足す
-    cand.sort((a, b) => b.sc - a.sc); this.budget += 1400;
+    cand.sort((a, b) => b.o.sc - a.o.sc); this.budget = Math.max(0, this.budget) + (this.lv < 9 ? 300 : mix ? 800 : 1300);
     for (const c of cand.slice(0, 3)) {
       const m1 = c.s1.fighters[slot]; let f1 = null, bd = 1e12; for (const f of c.s1.fighters) if (f.slot !== slot && f.st !== 'dead') { const d = Math.abs(f.x - m1.x) + Math.abs(f.y - m1.y); if (d < bd) { bd = d; f1 = f; } }
       if (!f1) continue;
       let g2 = 0; for (const o2 of this.options(m1, f1, f1.x >= m1.x ? 1 : -1)) { if (/スマ/.test(o2.name)) continue; if (/^(待つ|歩く|下がる|ガード|ジャスト|その場|後ろ回避|前回避|流れる|離れる|そのまま|急降下|空中回避|NB|横B|下B)/.test(o2.name)) continue; if (this.budget <= 0) break; const v = this.gain(c.s1, this.simulate(c.s1, slot, o2.seq, 34, 70), slot); if (v > g2) g2 = v; }
-      const total = c.sc + g2 * .9; if (total > bs) { bs = total; best = c.o; this.combo = (this.combo || 0) + 1; }
+      const total = c.o.sc + g2 * .9; if (total > bs) { bs = total; best = c.o; this.combo = (this.combo || 0) + 1; }
     }
     if (!best) return null;
     this.last = best.name;
     const seq = best.seq;
     if (seq.length === 1 && seq[0][2]) { this.kept = seq[0][0]; this.keep = best.keep - 1; return this.kept; }   // 押し続ける種類の行動は、少しの間だけ続けて考え直す
-    this.kept = undefined; this.keep = 0; this.tail = 0; this.tailN = 0;
+    this.kept = undefined; this.keep = 0; this.tail = 0; this.tailN = 0; this.hold = /溜め|竜巻/.test(best.name);
     for (let i = 0; i < seq.length; i++) { const [inp, n, hold] = seq[i]; if (i === seq.length - 1) { if (hold) { this.tail = inp; this.tailN = H; } else if (inp) this.queue.push({inp, n}); } else this.queue.push({inp, n}); }
     const q = this.queue[0]; if (!q) return 0; if (--q.n <= 0) this.queue.shift(); return q.inp;
   }

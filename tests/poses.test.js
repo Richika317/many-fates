@@ -24,7 +24,7 @@ test('追加ポーズは関節ごとに [x, y, z] の数値を持つ', () => {
   for (const c of CHARS) for (const [n, p] of Object.entries(EXTRA[c])) for (const [j, v] of Object.entries(p)) {
     if (j === 'K') { let last = 0; for (const [t, o] of v) { assert.ok(t > last, `${c}.${n} の時刻は増えていく`); last = t; for (const [jn, a] of Object.entries(o)) if (!['B', 'Y', 'T', 'G', 'R'].includes(jn)) assert.ok(Array.isArray(a) && a.length === 3 && a.every(Number.isFinite), `${c}.${n}.${jn}`); } continue; }
     if (['P', 'H', 'Z', 'W', 'D'].includes(j)) { let last = -1; for (const [t, x] of v) { assert.ok(t > last && Number.isFinite(x), `${c}.${n}.${j}`); last = t; } continue; }
-    if (['sync', 'from', 'bob'].includes(j) || (j === 'N' && typeof v === 'number')) { assert.equal(typeof v, 'number'); continue; }
+    if (['sync', 'from', 'bob', 'jog'].includes(j) || (j === 'N' && typeof v === 'number')) { assert.equal(typeof v, 'number'); continue; }
     if (['Y', 'T', 'G', 'R'].includes(j)) assert.equal(typeof v, 'number', `${c}.${n}.${j}`);
     else if (j === 'N') assert.ok(v.n && v.t > 0);
     else assert.ok(Array.isArray(v) && v.length === 3 && v.every(Number.isFinite), `${c}.${n}.${j}`);
@@ -35,5 +35,5 @@ test('segmentAt は経過フレームに合う区間を返し、最後を過ぎ�
   assert.equal(segmentAt(segs, 0), 0); assert.equal(segmentAt(segs, 4), 0); assert.equal(segmentAt(segs, 5), 1); assert.equal(segmentAt(segs, 11), 1); assert.equal(segmentAt(segs, 12), 2); assert.equal(segmentAt(segs, 99), 2);
 });
 test('上・下方向の地上技は、構え→振り→振り抜き→戻りがつながった動き（クリップ）で作ってある', () => {
-  for (const c of CHARS) for (const id of ['utilt', 'usmash', 'uair', 'dtilt', 'dsmash']) { const seg = POSE_OF[c][id][0]; assert.ok(seg.clipAt > 0, `${c}.${id}`); assert.ok(EXTRA[c][seg.pose].K.length >= 5, `${c}.${id} のコマ数`); }
+  for (const c of CHARS) for (const id of ['utilt', 'usmash', 'uair', 'dtilt', 'dsmash']) { const seg = POSE_OF[c][id][0]; assert.ok(seg.clipAt > 0 || EXTRA[c][seg.pose].sync, `${c}.${id}`); assert.ok(EXTRA[c][seg.pose].K.length >= 5, `${c}.${id} のコマ数`); }
 });

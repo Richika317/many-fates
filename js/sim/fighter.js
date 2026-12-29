@@ -60,7 +60,7 @@ export const intangible = f => (f.st === 'dodge' && f.t >= f.di0 && f.t <= f.di1
 export function newFighter(slot, charId, spawn, stocks) {
   return {slot, char: charId, x: spawn.x, y: spawn.y, vx: 0, vy: 0, face: spawn.x > 0 ? -1 : 1, ground: true, plat: -1,
     st: 'idle', t: 0, jumps: 1, dmg: 0, stocks, inv: 0, hitlag: 0, hitstun: 0, move: '', hitIds: [], gauge: 0,
-    dropT: 0, lag: 0, ff: false, charge: 0, tapX: 99, tapY: 99,
+    dropT: 0, lag: 0, ff: false, charge: 0, chold: 0, tapX: 99, tapY: 99,
     dk: '', di0: 0, di1: 0, ddx: 0, ddy: 0, airDodged: false, stale: 0, staleT: 0, dmx: 0, sh: GUARD.max, q: [], shot: false, noUp: false, partner: -1, pc: 0, sj: false, lc: 0, lgT: 0, tkT: 0, tkL: 0, bi: 0, bt: 0, bx: 99, by: 99, fr: 0, rs: 0, la: 0, ls: 0, sdT: 0, gi: 0, lt: 0, sjq: 0, lastInp: 0};
 }
 
@@ -73,6 +73,9 @@ function leaveGround(f) { f.ground = false; f.plat = -2; f.t = 0; }
 
 function land(f, plat, y, ev, ix = 0) {
   const tumbling = f.st === 'tumble';
+  // 叩き切りながら降りる技: 着地しても技は続き、着地の衝撃の判定が出る
+  const dm = f.st === 'attack' ? MOVES[f.char][f.move].dive : null;
+  if (dm && f.t >= dm.from && f.t <= dm.hold) { f.ground = true; f.plat = plat; f.y = y; f.vx = 0; f.vy = 0; f.jumps = 1; f.ff = false; f.noUp = false; f.airDodged = false; f.dropT = 0; f.lc = 0; f.lt = 0; f.t = dm.land; if (ev) ev.push({k: 'impact', slot: f.slot, x: f.x, y: f.y, v: 0}); return; }
   const am = f.st === 'attack' ? MOVES[f.char][f.move] : null, lastHit = am && am.hits.length ? am.hits[am.hits.length - 1].f1 : 0;
   // オートキャンセル: 空中攻撃の出始め（3F 未満）か終わり際に着地したら、ふつうの小さい着地になる
   const auto = am && f.move.slice(-3) === 'air' && (f.t < 3 || f.t >= (lastHit + 1 > am.total - 7 ? lastHit + 1 : am.total - 7));
@@ -130,17 +133,19 @@ function startGrab(f, I) {
   f.st = 'grab'; f.t = 0; f.move = ''; f.hitIds = []; f.charge = 0; f.lag = 0; }
 
 // 攻撃中の進行。ため・つなぎ・終了を扱う
+const CHARGE_HOLD = 120;
 function attackControl(f, I, P, c) {
   const m = MOVES[f.char][f.move];
   if (m.cancel && I.attack && !P.attack && f.t >= m.cancel.f) { startAttack(f, m.cancel.to, I); return; }
   const held = m.charge && m.charge.sp ? I.special : I.attack || I.cx !== 0 || I.cy !== 0;
-  if (m.charge && f.t === m.charge.from && held && f.charge < m.charge.max) f.charge++;   // ためている間は進めない
+  if (m.charge && f.t === m.charge.from && held && f.charge < m.charge.max) { f.charge++; f.chold = 0; }   // ためている間は進めない
+  else if (m.charge && !m.charge.sp && f.t === m.charge.from && held && f.charge > 0 && f.chold < CHARGE_HOLD) f.chold++;   // ためきっても、押している間はさらに 2 秒まで構えていられる
   else f.t++;
   if (f.t >= m.total) { f.st = f.ground ? 'idle' : 'air'; f.t = 0; f.move = ''; f.hitIds = []; }
 }
 
 // 必殺技の「決まった速さで進む」区間。進んでいる間は true（落ちない）
-function specialMove(f, ix = 0, iy = 0, ev = null) {
+function specialMove(f, ix = 0, iy = 0, ev = null, g = null) {
   if (f.st !== 'attack') return false;
   const m = MOVES[f.char][f.move], mv = m.move;
   if (m.cut) {
@@ -151,6 +156,7 @@ function specialMove(f, ix = 0, iy = 0, ev = null) {
     if (f.t === C.turn[0] || f.t === C.turn[1]) f.face = -f.face;
     f.vx = C.slash.some(([a, b]) => f.t >= a && f.t <= b) ? f.face * C.vx : approach(f.vx, 0, 160); f.vy = 0; return true;
   }
+  const dv = m.dive; if (dv && g && !f.ground && f.t >= dv.from && f.t <= dv.hold + 1 && f.x > g.x0 && f.x < g.x1 && f.y > g.y) { if (f.t > dv.hold) f.t = dv.hold; f.vx = f.face * dv.vx; f.vy = dv.vy; f.ff = true; return true; }
   if (mv && mv.hang && f.t > mv.f1 && f.t <= mv.hang) { f.vx = approach(f.vx, 0, 12); f.vy = 12; return true; }   // 頂点で少し止まって、振り下ろす
   if (!mv || f.t < mv.f0 || f.t > mv.f1) return false;
   if (mv.warp) {
@@ -384,7 +390,7 @@ function move(f, inp, prevInp, stage, ev, use) {
     } else if (f.st === 'attack') {
       f.vx = approach(f.vx, 0, f.move === 'dash' ? DASH_ATTACK_FRICTION : c.friction * 3);   // 地上の攻撃中は踏ん張って早めに止まる（滑って相手を通り過ぎないように）
       attackControl(f, I, P, c);
-      noGravity = specialMove(f, I.x, I.y, ev) || noGravity;
+      noGravity = specialMove(f, I.x, I.y, ev, stage.ground) || noGravity;
     } else if (f.st === 'hitstun' || f.st === 'tumble') {
       f.vx = approach(f.vx, 0, c.friction);
       if (--f.hitstun <= 0) { f.hitstun = 0; f.st = 'idle'; f.t = 0; }
@@ -409,7 +415,7 @@ function move(f, inp, prevInp, stage, ev, use) {
     } else if (f.st === 'attack') {
       // 空中の必殺技は、出して 4F 以内に反対へ倒すと向きと横の勢いが反転する
       if (f.move.slice(-7) === 'special' && f.t >= 1 && f.t <= 4 && I.x === -f.face && I.x !== P.x) { f.face = -f.face; f.vx = -f.vx; }
-      airDrift(f, I, P, c); attackControl(f, I, P, c); noGravity = specialMove(f, I.x, I.y, ev) || noGravity; }
+      airDrift(f, I, P, c); attackControl(f, I, P, c); noGravity = specialMove(f, I.x, I.y, ev, stage.ground) || noGravity; }
   }
 
   const px = f.x, py = f.y;

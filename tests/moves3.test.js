@@ -47,7 +47,7 @@ test('空中後ろは強く飛ばす撃墜技: 台の中央から 140％ 前後'
   for (const c of ['astral', 'elfin']) { const k = koAt(c, MOVES[c].bair.hits[0]); assert.ok(k >= 132 && k <= 145, `${c} ${k}%`); assert.ok(MOVES[c].bair.hits[0].kb >= 55); }
 });
 test('空中下はメテオ: 空中の相手を真下へ、ふつうの落下より速く落とす', () => {
-  for (const c of ['astral', 'elfin']) for (const h of MOVES[c].dair.hits) { assert.equal(h.angle, 270); let s = duel(c, 0, 80); const v = s.fighters[1]; Object.assign(v, {x: 9500, y: 800, ground: false, plat: -2, st: 'air'}); land(s, s.fighters[0], v, h, 1000, 1, v.x, v.y); assert.equal(v.vx, 0); assert.ok(v.vy < -CHARS[v.char].fallMax, `${c} ${v.vy}`); v.hitlag = 0; s = step(s, [0, 0]); assert.ok(s.fighters[1].vy < -CHARS[v.char].fallMax, '頭打ちにならない'); }
+  for (const c of ['astral', 'elfin']) for (const h of MOVES[c].dair.hits.filter((h, i) => i === 0 || h.angle === 270)) { assert.equal(h.angle, 270); let s = duel(c, 0, 80); const v = s.fighters[1]; Object.assign(v, {x: 9500, y: 800, ground: false, plat: -2, st: 'air'}); land(s, s.fighters[0], v, h, 1000, 1, v.x, v.y); assert.equal(v.vx, 0); assert.ok(v.vy < -CHARS[v.char].fallMax, `${c} ${v.vy}`); v.hitlag = 0; s = step(s, [0, 0]); assert.ok(s.fighters[1].vy < -CHARS[v.char].fallMax, '頭打ちにならない'); }
 });
 test('空中上は、小ジャンプから出すと目の前の地上の相手に当たる', () => {
   for (const c of ['astral', 'elfin']) for (const gap of [700, 1100]) { let s = duel(c, gap); s = step(s, [JUMP | C_UP, 0]); let hit = false; for (let i = 0; i < 24; i++) { s = step(s, [0, 0]); if (s.fighters[1].dmg > 0) hit = true; } assert.ok(hit, `${c} ${gap}`); }

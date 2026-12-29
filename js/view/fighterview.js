@@ -9,7 +9,7 @@ import {MOVES, GRABS, THROWS} from '../sim/moves.js';
 import {intangible, warping, GUARD} from '../sim/fighter.js';
 import {POSE_OF, EXTRA, segmentAt} from './poses.js';
 import {FootLock} from './footlock.js';
-import {aimWeapon, holdUp, stance, reachL, clearFloor, layWeapon, STANCE} from './aim.js';
+import {aimWeapon, holdUp, stance, reachL, clearFloor, layWeapon, gripTwo, STANCE} from './aim.js';
 import {slashMat} from './vfx.js';
 import {makeShield} from './shield.js';
 import {iceBlock} from '../../ra/ice.js';
@@ -22,7 +22,7 @@ const YAW = 1.2;                                  // 横向きから少しだけ
 export const SLOT_COLOR = ['#ff5a5a', '#4f8dff', '#ffc93c', '#4fd07a'];
 
 // 進む速さ → 足の回転の速さ。足が床をすべりにくい値を tools/ugoki.mjs で測って決める
-export const STRIDE = {astral: {dash: .06, walk: .08, walkMax: 9}, elfin: {dash: .07, walk: .08, walkMax: 9}};
+export const STRIDE = {astral: {dash: .06, walk: .108, walkMax: 12}, elfin: {dash: .07, walk: .114, walkMax: 12}};
 // 頭の上の札（「1P」や「CPU」）を描く
 function drawTag(c, slot, text) {
   const g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height);
@@ -64,7 +64,7 @@ export class FighterView {
         if (f.t < 13) this.cut = ''; else if ((this.lastT || 0) <= 19 && f.t >= 47) this.cut = f.t >= 52 ? 'tripleMiss' : 'tripleStop'; this.lastT = f.t; if (this.cut) return {key: this.cut, seg: {pose: this.cut, rate: 99}};
       }
       const segs = POSE_OF[f.char][f.move], i = segmentAt(segs, f.t);
-      return {key: f.move + ':' + i, seg: segs[i]};
+      const set = this.rig.set[segs[i].pose]; return {key: f.move + ':' + i, seg: set && set.P ? {...segs[i], body: set} : segs[i]};
     }
     // 体ごと回る動き（転がる・倒れる・起きる・空中回避）
     if (f.st === 'down' && this.key.slice(0, 5) !== 'body:') { const up = this.pitchOf(f); this.prone = up > 0; } else if (f.st !== 'down' && f.st !== 'tech') this.prone = false;
@@ -93,7 +93,7 @@ export class FighterView {
     this.landOn = false;
     const air = !f.ground;
     if (f.st === 'hitstun' || f.st === 'tumble') return this.hurt(f);
-    if (f.st === 'walk') return {key: 'walk', seg: {pose: 'walkP', rate: 14}};
+    if (f.st === 'walk') { const p = Math.abs(f.vx) > 55 ? 'jogP' : 'walkP'; return {key: p, seg: {pose: p, rate: 14}}; }
     if (f.st === 'idle' && Math.abs(f.vx) > 45 && f.vx * f.face > 0 || f.st === 'turn') return {key: 'brake', seg: {pose: 'brakeP', rate: 30}};
     if (f.st === 'jumpsquat') return {key: 'squat', seg: {pose: 'crouchJ', rate: 60}};
     if (f.st === 'air') { const v = f.vy, p = f.ff ? 'diveP' : v > 130 ? 'jumpA' : v > 45 ? 'jump' : v > -70 ? 'apexP' : 'fall'; return {key: p, seg: {pose: p, rate: p === 'jumpA' ? 34 : 13}}; }
@@ -157,7 +157,9 @@ export class FighterView {
     this.body = seg.body || null;
     this.speed = this.clip ? (f.t <= this.clip.f0 ? this.clip.before : this.clip.after) : 1;
     // ためている間は振りを止める
-    const m = f.st === 'attack' ? MOVES[f.char][f.move] : null, charging = m && m.charge && f.t === m.charge.from && f.charge > 0 && f.charge < m.charge.max;
+    const m = f.st === 'attack' ? MOVES[f.char][f.move] : null, charging = m && m.charge && f.t === m.charge.from && f.charge > 0;
+    // スマッシュの溜め: 力をこめて小刻みに震え、一定の間隔で体が光る。溜まるほど震えも光も速く強くなる
+    const sm = charging && !m.charge.sp && !frozen, cu = sm ? f.charge / m.charge.max : 0; this.cn = sm ? (this.cn || 0) + 1 : 0; this.shiver = sm ? Math.sin(this.cn * 2.6) * (.006 + .016 * cu) : 0; this.glow = sm ? Math.max(0, 1 - (this.cn % Math.round(16 - 9 * cu)) / 5) * (.14 + .26 * cu) : 0;
     this.rig.cs = charging ? 1e-4 : this.speed;
     // 向き: ゆっくり振り向く。後ろ向きに出す技はその間だけ反転
     const want = (f.st === 'dodge' && f.dk === 'rollF' && f.t > f.lag * .7 ? -f.face : f.face) * YAW + (seg.back ? Math.PI * f.face : 0);
@@ -171,7 +173,7 @@ export class FighterView {
     // 吹っ飛び中は体ごと回る
     const D2R = Math.PI / 180; let bodyT = 0;
     if (this.body) {
-      const B = this.body, F0 = B.N / (f.st === 'down' ? B.N : Math.max(1, f.lag)); bodyT = f.t * F0;
+      const B = this.body, F0 = B.N / (f.st === 'down' || f.st === 'attack' ? B.N : Math.max(1, f.lag)); bodyT = f.t * F0;
       if (this.bkey !== key) { this.bkey = key; let d = this.pitchOf(f) - track(B.P, 0); d -= Math.round(d / 360) * 360; this.pd = B.D ? 0 : d; this.p0 = this.pitchOf(f); }
       let p = track(B.P, bodyT) + this.pd * Math.exp(-bodyT / 4);
       if (B.D) { const k = track(B.D, bodyT), up = f.ddy > 0 ? 1 : f.ddy < 0 ? -1 : 0, fw = f.ddx * f.face, to = up > 0 ? fw * 42 : up < 0 ? fw * -38 : fw * 74; p = to * k; }
@@ -196,7 +198,7 @@ export class FighterView {
     g.rotation.z = this.roll;
     // 体の中心で回るように、回したぶん位置をずらす。ヒットストップ中は細かく震える
     const hc = this.h / 2, shake = frozen && f.st !== 'attack' ? Math.sin(f.hitlag * 2.6) * Math.min(.1, .02 + f.hitlag * .006) : 0;
-    g.position.set(f.x / 1000 + Math.sin(this.roll) * hc + shake, f.y / 1000 + hc - Math.cos(this.roll) * hc, 0);
+    g.position.set(f.x / 1000 + Math.sin(this.roll) * hc + shake + (this.shiver || 0), f.y / 1000 + hc - Math.cos(this.roll) * hc, 0);
     if (this.off) { g.position.x += this.off.x; g.position.y += this.off.y; g.position.z += this.off.z; }
     this.tag.position.set(f.x / 1000, f.y / 1000 + this.h + .5, .2);
     // 歩きは小さな歩幅、ダッシュは全力の走り。足の回転を進む速さに合わせる
@@ -222,6 +224,7 @@ export class FighterView {
     if (vic && vic.k.nodes.chest) { const q = this.grip || (this.grip = new THREE.Vector3()); vic.k.nodes.chest.getWorldPosition(q); q.x -= f.face * .1; } if (this.rw > 0 && this.grip) reachL(N, this.grip, this.rw);
     // もがく: つかまれている間は脚をばたつかせる
     if (a && a.st === 'hold') { const s = Math.sin(state.frame * .35) * .3; for (const [k, d] of [['legR', s], ['legL', -s], ['shinR', Math.abs(s)], ['shinL', Math.abs(s)]]) if (N[k]) N[k].rotateX(d); }
+    gripTwo(N, ramp('tw2', f.char === 'astral' && f.st === 'attack' && f.move === 'uspecial' && (f.t < 13 || f.t > 27) && f.t < 58, 12));
     layWeapon(N, ramp('lw', f.st === 'down' && f.t > 3, 9)); if (f.ground) clearFloor(N, f.char, f.y / 1000);
     if (this.shield) this.holdShield(f, ds, adt, N);
     // 歩き・走りの間は、着いた足を床に止める
@@ -233,8 +236,8 @@ export class FighterView {
     // 無敵中は点滅、被弾時は白く光る
     this.flashT = Math.max(0, this.flashT - dt);
     // 回避で攻撃が当たらない間は、青白く光る
-    const ghost = intangible(f), dizzy = f.st === 'stun', am = mv && mv.armor && f.t >= mv.armor.f0 && f.t <= mv.armor.f1, sh = this.k.shared; sh.flashC.value.set(am ? '#fff6d0' : f.st === 'frozen' ? '#a8dcff' : dizzy ? '#ffe27a' : f.inv > 0 || ghost ? '#bfe4ff' : '#ffffff');
-    sh.flash.value = this.flashT > 0 ? .25 + .17 * this.flashK : am ? (f.t % 6 < 3 ? .3 : .08) : f.st === 'frozen' ? .3 : ghost ? .26 : dizzy ? (Math.floor(f.t / 8) % 2 ? .35 : .1) : f.inv > 0 ? (Math.floor(f.inv / 5) % 2 ? .45 : 0) : 0;
+    const ghost = intangible(f), dizzy = f.st === 'stun', am = mv && mv.armor && f.t >= mv.armor.f0 && f.t <= mv.armor.f1, sh = this.k.shared; sh.flashC.value.set(this.glow > 0 ? '#fff4c4' : am ? '#fff6d0' : f.st === 'frozen' ? '#a8dcff' : dizzy ? '#ffe27a' : f.inv > 0 || ghost ? '#bfe4ff' : '#ffffff');
+    sh.flash.value = this.flashT > 0 ? .25 + .17 * this.flashK : this.glow > 0 ? this.glow : am ? (f.t % 6 < 3 ? .3 : .08) : f.st === 'frozen' ? .3 : ghost ? .26 : dizzy ? (Math.floor(f.t / 8) % 2 ? .35 : .1) : f.inv > 0 ? (Math.floor(f.inv / 5) % 2 ? .45 : 0) : 0;
   }
   // 札の文字を変える（CPU のときなど）
   setLabel(slot, text) { if (this.label === text) return; this.label = text; drawTag(this.tag.material.map.image, slot, text); this.tag.material.map.needsUpdate = true; }

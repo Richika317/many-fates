@@ -53,3 +53,8 @@ test('Lv9 は先読みで戦い、Lv8 にもほぼ勝つ。ひるんでいる相
   }
   assert.ok(wins >= 3, 'Lv9 対 Lv8: ' + wins + '/4'); assert.ok(combo >= 4, '続けて当てた回数 ' + combo);
 });
+
+test('Lv9 は、相手がよくやる行動を覚える（人読み）。エルフィンは相手が遠くで動けないときに必殺を溜める', () => {
+  const c = new Cpu(9, 3), me = {x: 0, y: 0}, f = st => ({x: 1500, y: 0, st}); for (let i = 0; i < 12; i++) { c.watch(f('idle'), me); c.watch(f('shield'), me); } assert.ok(c.habit.shield > c.habit.jump * 2 && c.habit.shield > c.habit.poke * 2);
+  const names = x => c.options({char: 'elfin', st: 'idle', ground: true, x: 0, face: 1, tapX: 99}, {x, ground: true, st: 'frozen'}, 1).map(o => o.name); assert.ok(names(4000).includes('竜巻')); assert.ok(!names(1200).some(n => /溜め|竜巻/.test(n)));
+});
