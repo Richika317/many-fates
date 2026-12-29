@@ -59,6 +59,7 @@ export function land(state, a, v, h, mul, dir, hx, hy, proj = false, kbMul = mul
     if (am.guard) { const add = div(dmg * 13, 10); v.boost = v.boost + add > 400 ? 400 : v.boost + add; }
     if (!proj) a.hitlag = lag; v.hitlag = lag; state.events.push({k: 'hit', slot: v.slot, x: hx, y: hy, v: dmg}); return;
   }
+  v.ls = 0;
   if (h.drag) { v.vx = a.vx; v.vy = a.vy; v.ground = false; v.plat = -2; v.hitstun = 7; v.st = 'hitstun'; v.t = 0; v.move = ''; v.hitIds = []; v.dk = ''; v.lag = 0; if (!proj) a.hitlag = 2; v.hitlag = 2; state.events.push({k: 'hit', slot: v.slot, x: hx, y: hy, v: dmg}); return; }
   let kb = knockback(v.dmg, CHARS[v.char].weight, h, kbMul); if (v.st === 'crouch') kb = div(kb * CROUCH_KB, 100);
   const heat = a.dmg <= HEAT_FROM ? 0 : a.dmg >= HEAT_TO ? HEAT_TO - HEAT_FROM : a.dmg - HEAT_FROM; kb = div(kb * (1000 + div(HEAT_MAX * 10 * heat, HEAT_TO - HEAT_FROM)), 1000);
@@ -68,6 +69,9 @@ export function land(state, a, v, h, mul, dir, hx, hy, proj = false, kbMul = mul
   if (v.ground && v.vy < 0) v.vy = div(-v.vy * 4, 5);   // 地上で下向きに打たれたら跳ね返る
   if (v.vy > 0) { v.ground = false; v.plat = -2; }
   v.hitstun = div(kb * STUN, 10) < STUN_MIN ? STUN_MIN : div(kb * STUN, 10);
+  // ベクトル変更の対象: 強く飛ばされて空中にいて、角度が浅すぎないとき。ヒットストップが終わる瞬間に applyDI がかける
+  const ha = ((h.angle % 360) + 360) % 360;
+  v.ls = kb > TUMBLE_KB && !v.ground && ha >= DI.minAngle && ha <= 360 - DI.minAngle ? sp : 0; v.la = dir > 0 ? ha : (540 - ha) % 360; v.sdT = 0;
   v.st = kb >= TUMBLE_KB ? 'tumble' : 'hitstun';
   v.t = 0; v.move = ''; v.hitIds = []; v.charge = 0; v.ff = false; v.lag = 0; v.dk = ''; v.airDodged = false; v.noUp = false; v.sj = false;
   if (!proj) a.hitlag = lag; v.hitlag = lag;
@@ -134,6 +138,37 @@ export function resolveGrabs(state, inputs, prev) {
       state.events.push({k: 'hit', slot: v.slot, x: v.x, y: v.y + 1000, v: GRABS.pummel});
     } else if (a.t >= a.lag) release(a, v);
   }
+}
+
+// ベクトル変更: turn 角度の変わる最大（度）、minAngle これより浅い吹っ飛びには効かない、lsiBelow 変更後の角度がこれ未満なら速さも変わる（上で up/1000 倍、下で down/1000 倍）
+export const DI = {turn: 10, minAngle: 10, lsiBelow: 65, up: 1095, down: 920};
+// ヒットストップずらし: shift 1 回で動く距離、gap 次のずらしまでの間隔、auto 最後のフレームに自動で動く距離
+export const SDI = {shift: 600, gap: 4, auto: 300};
+const stick = inp => [inp & 1 ? -1 : inp & 2 ? 1 : 0, inp & 4 ? 1 : inp & 8 ? -1 : 0];
+// 吹っ飛ぶ向きと速さを、倒している方向で変える（ヒットストップが終わる瞬間に 1 回）
+export function applyDI(f, inp) {
+  if (f.ls <= 0) return;
+  const [x, y] = stick(inp), k = x !== 0 && y !== 0 ? 724 : 1024;
+  // 吹っ飛ぶ向きに垂直な成分（× 1024）。左回りが正
+  const p = div((-x * sind(f.la) + y * cosd(f.la)) * k, 1024);
+  const la = f.la + div(p * DI.turn + (p >= 0 ? 512 : -512), 1024), a = ((la % 360) + 360) % 360, elev = a <= 90 ? a : a <= 180 ? 180 - a : 0;
+  let sp = f.ls; if (elev < DI.lsiBelow && y !== 0) sp = div(sp * (y > 0 ? DI.up : DI.down), 1000);
+  f.vx = div(sp * cosd(la), 1024); f.vy = div(sp * sind(la), 1024); f.ls = 0;
+}
+// ずらし: ひるんでいる側を (dx, dy) 方向へ dist だけ動かす。地上にいるときは横だけ、地面にはめり込まない
+function nudge(f, x, y, dist, ground) {
+  const d = x !== 0 && y !== 0 ? div(dist * 724, 1024) : dist;
+  f.x += x * d;
+  if (!f.ground) { const ny = f.y + y * d; f.y = ny < ground.y && f.y >= ground.y && f.x >= ground.x0 && f.x <= ground.x1 ? ground.y : ny; }
+}
+// ヒットストップ中の 1 フレーム（match から呼ぶ）: ずらしと、終わる瞬間のベクトル変更
+export function hitlagFrame(f, inp, prev, ground) {
+  if (f.sdT > 0) f.sdT--;
+  if (f.st !== 'hitstun' && f.st !== 'tumble') return;
+  const [x, y] = stick(inp), [px, py] = stick(prev);
+  if (f.hitlag > 0) { if ((x !== 0 || y !== 0) && (x !== px || y !== py) && f.sdT === 0) { nudge(f, x, y, SDI.shift, ground); f.sdT = SDI.gap; } return; }
+  if (x !== 0 || y !== 0) nudge(f, x, y, SDI.auto, ground);
+  applyDI(f, inp);
 }
 
 // そのフレームに当たった組をすべて集めてから、まとめて反映する（相打ちを公平にするため）
