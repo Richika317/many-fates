@@ -17,7 +17,7 @@ const KEYS = `<table class="keys">
 const NOTE = {altar: '足場が3枚。上を取り合う、読み合いの多いステージ', summit: '足場のない平らな床。まっすぐ向き合って戦うステージ'};
 const FACE = {astral: 46, elfin: 53};   // 立ち絵の中で、顔のまん中がある位置（左から %）
 
-export function createMenu({ui, cfg, controls, profiles, useProfiles, players, au, view, stages, showStage, showOverlay, hideOverlay, onStart}) {
+export function createMenu({ui, cfg, controls, profiles, useProfiles, players, au, music, view, stages, showStage, showOverlay, hideOverlay, onStart}) {
   const box = document.createElement('div'); ui.append(box);
   let screen = 'title', active = 0, shots = null, T = 0, padWas = {}, padAt = 0, picked = -1;
   const who = (p, i) => p.kind === 'cpu' ? 'CPU' : i + 1 + 'P', M = {};
@@ -31,7 +31,7 @@ export function createMenu({ui, cfg, controls, profiles, useProfiles, players, a
         <button class="mode m2" disabled style="--c:#2b59b8"><b>オンライン</b><small>準備中です</small></button>
         <button class="mode m3" data-cfg="0" style="--c:#e0a021"><b>操作設定</b><small>キーとボタンの割り当て</small></button>
         <button class="mode m4" data-help="1" style="--c:#2f8f63"><b>あそびかた</b><small>操作と基本のルール</small></button></div>
-      <button class="back float" data-go="title">もどる</button>`,
+      <button class="back float" data-go="title">もどる</button><button class="back float snd" data-vol="1">音量</button>`,
     chars: () => {
       const P = players(), hum = P.filter(p => p.kind === 'human').length, need = hum - 1 - controls.padCount();
       const lane = (p, i) => `<section class="lane ${i === active ? 'act' : ''} ${i === picked ? 'new' : ''}" data-panel="${i}" style="--c:${SLOT_COLOR[i]}"><div class="in">
@@ -81,12 +81,18 @@ export function createMenu({ui, cfg, controls, profiles, useProfiles, players, a
   const FIRST = {title: '.start', home: '.m1', chars: '.tile.on', stage: '.scard.on'};
   function go(to, focus = false) {
     if (to === 'fight') { onStart(); return; }
-    screen = to; T = 0; if (to !== 'title') { au.init(); au.sfx('step', {v: .5}); } draw(true); if (focus) box.querySelector(FIRST[to])?.focus();
+    screen = to; T = 0; if (to !== 'title') { au.init(); au.sfx('step', {v: .5}); music.menu(to); } draw(true); if (focus) box.querySelector(FIRST[to])?.focus();
+  }
+  function volume(focus) {
+    const row = (k, name) => `<div class="vrow"><span>${name}</span><div class="pips">${Array.from({length: 11}, (_, n) => `<button data-a="${k}:${n}" class="${n && n <= Math.round(music.get(k) * 10) ? 'on' : ''}" aria-label="${name} ${n}">${n ? '' : '×'}</button>`).join('')}</div></div>`;
+    showOverlay(`<div class="help"><h3>音量</h3>${row('bgm', '曲')}${row('sfx', '効果音')}<button data-a="x">とじる</button></div>`, a => { if (a === 'x') { hideOverlay(); box.querySelector('.snd')?.focus(); return; } const [k, n] = a.split(':'); music.set(k, n / 10); if (k === 'sfx') au.sfx('hit', {v: .6}); volume(a); });
+    ui.querySelector(`.overlay [data-a="${focus || 'bgm:' + Math.round(music.get('bgm') * 10)}"]`)?.focus();
   }
   function act(b) {
     const d = b.dataset;
     if (d.go) return go(d.go, keyed);
     if (d.help) return showOverlay(`<div class="help"><h3>あそびかた</h3><p>攻撃を当てて％をためるほど、相手は遠くへ飛びます。画面の外まで飛ばすと撃墜です。先にストックがなくなった人の負け、8分たったら残りのストックが多い人の勝ちです。</p>${KEYS}<button data-a="x">とじる</button></div>`, () => { hideOverlay(); box.querySelector('.m4')?.focus(); });
+    if (d.vol) return volume();
     if (d.cfg !== undefined) { box.hidden = true; openKeyConfig({root: ui, profiles, controls, slot: +d.cfg, onClose: () => { useProfiles(); box.hidden = false; draw(); }}); return; }
     if (d.pick) { cfg.slots[active].char = d.pick; picked = active; active = (active + 1) % cfg.count; au.sfx('ok', {v: .5}); }
     else if (d.kind) { const [i, k] = d.kind.split(':'); cfg.slots[+i].kind = k; active = +i; }
@@ -131,7 +137,7 @@ export function createMenu({ui, cfg, controls, profiles, useProfiles, players, a
     // 後ろの3D: タイトルとステージ選択では、ステージのまわりをゆっくり動く
     camera(v, dt) {
       T += dt; const t = performance.now() / 1000, c = v.camera;
-      if (screen === 'title') { c.position.set(Math.sin(t * .12) * 7, 2.2 + Math.sin(t * .1), 21); c.lookAt(0, 3.4, 0); }
+      if (screen === 'title') { c.position.set(Math.sin(t * .12) * 5, 2.0 + Math.sin(t * .1) * .6, 25); c.lookAt(0, .2, 0); }
       else { const k = 1 - Math.exp(-T * 1.6), a = Math.sin(t * .16) * .2; c.position.set(Math.sin(a) * 30, 6.5 - 1.6 * k + Math.sin(t * .2) * .3, (36 - 7 * k) * Math.cos(a)); c.lookAt(0, 1.0, 0); }
     },
   });

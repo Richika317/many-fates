@@ -1,6 +1,6 @@
 // メニュー、試合の開始と終了、毎フレームの流れ
 import {createScene} from '../view/scene.js';
-import {buildStage, LOOKS} from '../view/stageview.js';
+import {buildStage, lightStage, LOOKS} from '../view/stageview.js';
 import {FighterView, SLOT_COLOR, STRIDE} from '../view/fighterview.js';
 import {FxView} from '../view/fxview.js';
 import {Hud} from '../view/hud.js';
@@ -13,13 +13,14 @@ import {Cpu} from './ai.js';
 import {makeLoop} from './loop.js';
 import {Profiles} from './profiles.js';
 import {createMenu} from './menu.js';
+import {createMusic} from './music.js';
 import {Victory, SHOW} from '../view/victory.js';
 
 const $ = id => document.getElementById(id), ui = $('ui');
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
 const view = createScene($('cv')), controls = new Controls(), hud = new Hud(ui);
-const stages = Object.fromEntries(Object.keys(STAGES).map(id => [id, buildStage(view.scene, STAGES[id], LOOKS[id])]));
-const showStage = id => { for (const k in stages) stages[k].group.visible = k === id; };
+const stages = Object.fromEntries(Object.keys(STAGES).map(id => [id, buildStage(view, STAGES[id], LOOKS[id])]));
+const showStage = id => { for (const k in stages) stages[k].group.visible = k === id; lightStage(view, LOOKS[id]); };
 const fx = new FxView(view.scene);
 const size = () => { const s = view.resize(); fx.resize(s.h, s.pr); }; addEventListener('resize', size); size();
 
@@ -33,6 +34,7 @@ const safeStorage = (() => { try { return window.localStorage; } catch { return 
 const profiles = new Profiles(safeStorage);
 const useProfiles = () => controls.setProfiles([0, 1, 2, 3].map(i => profiles.get(profiles.selected(i))));
 useProfiles();
+const music = createMusic(au, safeStorage);
 let state = null, views = [], mode = 'menu', countdown = 0, paused = false, endT = 0, stats = [], slowK = 0, final = null, victory = null;
 const cache = new Map();   // スロットとキャラごとに、読み込んだ見た目を使い回す
 window.__game = {quick() { menu.screen = 'stage'; start(); }, get state() { return state; }, set state(s) { state = s; }, get mode() { return mode; }, cfg, controls, profiles};   // 動作確認用
@@ -44,7 +46,7 @@ const wipe = el('div', 'wipe'); ui.append(wipe);                               /
 const INTRO = 110, COUNT = 150, SLOW = .25;
 function showOverlay(html, onClick) { overlay.innerHTML = html; overlay.hidden = false; overlay.onclick = e => { const b = e.target.closest('button'); if (b && onClick) onClick(b.dataset.a); }; if (mode !== 'count') overlay.querySelector('button')?.focus(); }
 
-const menu = createMenu({ui, cfg, controls, profiles, useProfiles, players, au, view, stages, showStage, showOverlay, hideOverlay: () => { overlay.hidden = true; }, onStart: () => start()});
+const menu = createMenu({ui, cfg, controls, profiles, useProfiles, players, au, music, view, stages, showStage, showOverlay, hideOverlay: () => { overlay.hidden = true; }, onStart: () => start()});
 overlay.remove(); ui.append(overlay);
 
 // ---- 試合 ----
@@ -75,18 +77,19 @@ async function start() {
   const side = i => `<div class="sp sp${i}" style="--c:${SLOT_COLOR[i]}"><img src="./img/cut_${cfg.chars[i]}.webp" alt=""><div class="spn"><b>${who(i)}</b>${CHARS[cfg.chars[i]].name}</div></div>`;
   splash.className = 'splash n' + cfg.count;
   splash.innerHTML = `${players().map((_, i) => side(i)).join('')}<div class="spv">VS</div><div class="sps">${STAGES[cfg.stage].name}</div>`; splash.hidden = false; splash.classList.remove('out'); void splash.offsetWidth; splash.classList.add('in');
+  splash.querySelector('.sps').insertAdjacentHTML('beforeend', `<small>♪ ${music.battle(cfg.stage)}</small>`);
   hud.box.classList.add('pre'); au.sfx('ready', {v: .7});
   mode = 'count'; countdown = INTRO + COUNT; paused = false; loop.reset();
 }
 function endVictory() { if (victory) victory.end(); victory = null; }
-function toMenu(to = 'chars') { endVictory(); mode = 'menu'; overlay.hidden = true; splash.hidden = true; hud.hide(); for (const v of views) v.hide(); state = null; menu.show(to); }
+function toMenu(to = 'chars') { endVictory(); mode = 'menu'; overlay.hidden = true; splash.hidden = true; hud.hide(); for (const v of views) v.hide(); state = null; menu.show(to); music.menu(to); }
 // 決着のあと: 白い光で場面を切り替え、勝った人が勝ちポーズを取る。決まったところで成績を並べる
 const winner = () => { const r = final && result(final); return r && r.type === 'win' ? r.slot : -1; };
 const order = () => [...final.fighters].sort((a, b) => (b.slot === winner()) - (a.slot === winner()) || b.stocks - a.stocks || a.dmg - b.dmg);
 function celebrate() {
   wipe.classList.remove('on'); void wipe.offsetWidth; wipe.classList.add('on');
   hud.say(''); hud.hide(); fx.clear(); mode = 'result';
-  victory = new Victory(views, order().map(f => f.slot), winner(), {fx, sfx: (n, o) => au.sfx(n, o)}); setTimeout(() => au.sfx('win', {v: .8}), 250);
+  victory = new Victory(views, order().map(f => f.slot), winner(), {fx, sfx: (n, o) => au.sfx(n, o)}); if (winner() >= 0) music.win(); else music.menu('chars');
   if (winner() < 0) finish();
 }
 function finish() {
@@ -132,17 +135,17 @@ function stepFn() {
       flash.classList.remove('on'); void flash.offsetWidth; flash.classList.add('on');
     }
   }
-  if (state.over) { mode = 'end'; endT = 118; slowK = 0; final = state; hud.say(state.timer <= 0 ? 'TIME UP' : 'GAME SET', 'call fin'); hud.box.classList.add('fin'); }
+  if (state.over) { mode = 'end'; endT = 118; slowK = 0; final = state; music.stop(1.2); hud.say(state.timer <= 0 ? 'TIME UP' : 'GAME SET', 'call fin'); hud.box.classList.add('fin'); }
 }
 // 60Hz より速い画面では、計算のコマとコマの間も動かして見せる（計算は毎秒 60 回のまま）
-let ema = 16.7, slow = 0, before = null;
+let lite = false, ema = 16.7, slow = 0, before = null;
 const between = (f, i, k) => {
   const p = before && before.fighters[i]; if (!p || k <= 0 || f.hitlag > 0 || f.st !== p.st || f.move !== p.move || f.t === p.t) return f; const dx = f.x - p.x, dy = f.y - p.y; if (Math.abs(dx) > 600 || Math.abs(dy) > 600) return f;
   return {...f, x: f.x + dx * k, y: f.ground ? f.y : f.y + dy * k, t: f.t + k};
 };
 function renderFn(dt, k = 0) {
   // 重いパソコンでは、描く細かさを自動で少しずつ下げる
-  if (dt > 0 && dt < .2 && mode === 'fight') { ema += (dt * 1000 - ema) * .04; slow = ema > 21 ? slow + 1 : 0; if (slow > 80 && view.q > .5) { view.q *= .8; slow = 0; ema = 16.7; size(); } }
+  if (dt > 0 && dt < .2 && mode === 'fight') { ema += (dt * 1000 - ema) * .04; slow = ema > 21 ? slow + 1 : 0; if (slow > 80 && view.q > .5) { view.q *= .8; if (view.q < .7 && !lite) { lite = true; for (const k in stages) stages[k].lite(); } slow = 0; ema = 16.7; size(); } }
   if (mode === 'end') k = slowK; else if (ema > 13.5 || mode !== 'fight') k = 0;
   dt = Math.min(dt, .05); menu.pad();
   for (const k in stages) if (stages[k].group.visible) stages[k].update(dt);
@@ -163,6 +166,7 @@ const loop = makeLoop({stepFn, renderFn, now: () => performance.now()});
 window.__game.tick = () => loop.tick();
 window.__game.render = () => renderFn(1 / 60);
 window.__game.view = () => ({views, STRIDE});
+window.__game.scene = () => view.scene;
 window.__game.step1 = () => stepFn();
 window.__game.debug = () => ({cam: view.camera.position.toArray().map(v => Math.round(v * 100) / 100), fx: fx.fx.items.length, projs: fx.projs.size, tris: view.renderer.info.render.triangles, calls: view.renderer.info.render.calls});
 // 動作確認用: n フレーム進める。draw が true なら毎フレーム描く
@@ -170,4 +174,4 @@ window.__game.advance = (n, draw = true) => { for (let i = 0; i < n; i++) { step
 // 動作確認用: ?manual を付けると自動では進めない
 // 途中で何か失敗しても画面が止まったままにならないよう、次のフレームは必ず予約する
 if (!new URLSearchParams(location.search).has('manual')) (function frame() { requestAnimationFrame(frame); try { loop.tick(); } catch (e) { console.error(e); } })();
-document.addEventListener('visibilitychange', () => loop.reset());
+document.addEventListener('visibilitychange', () => { loop.reset(); if (!au.idle() || !document.hidden) au.suspend(document.hidden); });

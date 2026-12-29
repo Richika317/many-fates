@@ -34,11 +34,11 @@ export function sfx(n,{v=1,rate=1}={}){window.__sl?.(n,v,rate);
     else{const o=C.createOscillator();o.type=T[k];o.frequency.setValueAtTime(a*rate,now);o.frequency.exponentialRampToValueAtTime(b*rate,now+l);o.connect(g);o.start(now);o.stop(now+l)}}
 }
 let cur=null,want=null;
-export function stopBgm(f=1){if(!cur)return;const c=cur;cur=null;clearInterval(c.iv);c.g.gain.cancelScheduledValues(C.currentTime);c.g.gain.setValueAtTime(c.g.gain.value,C.currentTime);c.g.gain.linearRampToValueAtTime(0,C.currentTime+f);setTimeout(()=>{c.src?.forEach(s=>{try{s.stop()}catch{}});c.g.disconnect()},f*1000+100)}
+export function stopBgm(f=1){want=null;if(!cur)return;const c=cur;cur=null;clearInterval(c.iv);c.g.gain.cancelScheduledValues(C.currentTime);c.g.gain.setValueAtTime(c.g.gain.value,C.currentTime);c.g.gain.linearRampToValueAtTime(0,C.currentTime+f);setTimeout(()=>{c.src?.forEach(s=>{try{s.stop()}catch{}});c.g.disconnect()},f*1000+100)}
 // 曲は端を重ねて繋ぐ
 export function bgm(n,boss=0){
-  if(!C||!ready){want={n,boss};return}if(cur&&cur.n===n&&cur.boss===boss)return;stopBgm(.8);want={n,boss};
-  if(mus[n]&&!mbuf[n]){const me=cur={n,boss,g:C.createGain(),src:[]};fetch('audio/'+mus[n]).then(r=>r.arrayBuffer()).then(b=>C.decodeAudioData(b)).then(b=>{for(const k in mbuf)if(k!=='title')delete mbuf[k];mbuf[n]=b;if(cur===me){cur=null;bgm(n,boss)}}).catch(()=>{delete mus[n];if(cur===me){cur=null;bgm(n,boss)}});return}
+  if(!C||!ready){want={n,boss};return}if(cur&&cur.n===n&&cur.boss===boss)return;stopBgm(.8);if(!mus[n]){want=null;return}want={n,boss};
+  if(mus[n]&&!mbuf[n]){const me=cur={n,boss,g:C.createGain(),src:[]};fetch('audio/'+mus[n]).then(r=>r.arrayBuffer()).then(b=>C.decodeAudioData(b)).then(b=>{for(const k in mbuf)if(k!=='title')delete mbuf[k];mbuf[n]=b;if(cur===me){cur=null;bgm(n,boss)}}).catch(()=>{if(cur===me)cur=want=null});return}
   const g=C.createGain();g.gain.value=0;g.gain.linearRampToValueAtTime(1,C.currentTime+.6);g.connect(musBus);const me=cur={n,boss,g,src:[]};
   if(mbuf[n]){want=null;const b=mbuf[n],X=1.6;let at=C.currentTime+.05;const go=()=>{while(at<C.currentTime+4){const s=C.createBufferSource(),q=C.createGain();s.buffer=b;q.gain.setValueAtTime(0,at);q.gain.linearRampToValueAtTime(1,at+(me.src.length?X:.05));q.gain.setValueAtTime(1,at+b.duration-X);q.gain.linearRampToValueAtTime(0,at+b.duration);s.connect(q).connect(g);s.start(at);me.src.push(s);at+=b.duration-X}};go();me.iv=setInterval(go,1000);return}
   // 仮BGM(簡易シーケンサ)

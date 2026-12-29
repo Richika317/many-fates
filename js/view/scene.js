@@ -33,12 +33,6 @@ export function createScene(canvas) {
   Object.assign(sun.shadow.camera, {left: -11, right: 11, top: 11, bottom: -6, near: 1, far: 70});
   sun.shadow.bias = -.0006; sun.shadow.normalBias = .04;
   scene.add(hemi, sun);
-  // 空: 上が深い青、地平が朝焼けの色
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(400, 24, 16), new THREE.ShaderMaterial({side: THREE.BackSide, depthWrite: false, fog: false,
-    vertexShader: 'varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: 'varying vec3 p;void main(){float h=normalize(p).y;vec3 a=vec3(.13,.17,.42),b=vec3(.42,.52,.86),c=vec3(1.,.80,.66);vec3 col=h>0.?mix(b,a,pow(h,.55)):mix(b,c,clamp(-h*2.6,0.,1.));col=mix(col,c,exp(-abs(h+.06)*9.)*.85);gl_FragColor=vec4(col,1.);}'}));
-  scene.add(sky);
-  scene.fog = new THREE.Fog('#b9c0ee', 60, 260);
   const cam = {x: 0, y: 4, d: 30, ready: false};
   const glow = new Glow(renderer);
   function resize() {
@@ -58,6 +52,6 @@ export function createScene(canvas) {
     cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k; cam.d += (d - cam.d) * k;
     camera.position.set(cam.x, cam.y + cam.d * .035, cam.d); camera.lookAt(cam.x, cam.y, 0);
   }
-  const out = {q: 1, renderer, scene, camera, sun, resize, frameCamera, render: lit => { renderer.setRenderTarget(null); renderer.render(scene, camera); if (lit) glow.draw(scene, camera, 1); }, snap: () => { cam.ready = false; }};
+  const out = {q: 1, renderer, scene, camera, sun, hemi, resize, frameCamera, render: lit => { renderer.setRenderTarget(null); renderer.render(scene, camera); if (lit) glow.draw(scene, camera, 1); }, snap: () => { cam.ready = false; }};
   return out;
 }
