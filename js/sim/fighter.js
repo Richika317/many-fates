@@ -29,7 +29,7 @@ export const DODGE = {
 export const GUARD = {max: 5000, drain: 15, regen: 8, dmgMul: 119, minHold: 3, release: 11, just: 5, pop: 300, stun: 360, stunMin: 90, mash: 4, after: 1500};
 // 崖つかまり: lock つかまってから動けないフレーム、noInv 無敵のない最初のフレーム数、inv 何回目のつかまりかで決まる無敵フレーム（6 回目はつかめない）、
 // regrab 離してからつかみ直せるまで、hang つかまっていられる上限、up その場上がり・roll 回避上がりの全体フレーム、jumpInv ジャンプ上がりの無敵
-export const LEDGE = {lock: 19, noInv: 2, inv: [60, 46, 32, 18, 6], regrab: 30, hang: 360, up: 32, roll: 46, jumpInv: 12, hangX: 350, hangY: 1650, reachX: 750, upX: 500, rollX: 2000, atkX: 600};
+export const LEDGE = {lock: 19, noInv: 2, inv: [60, 46, 32, 18, 6], regrab: 60, upWait: 20, hang: 360, up: 32, roll: 46, jumpInv: 12, hangX: 350, hangY: 1650, reachX: 750, upX: 500, rollX: 2000, atkX: 600};
 // 受け身とダウン: early 接触の何フレーム前までの入力が有効か、lockout 一度押してから次を受け付けないフレーム、
 // spot その場受け身・roll 移動受け身の全体、inv どちらも無敵のフレーム、downWait ダウンしてから起き上がれるまで、downAuto 放置で自動的に起き上がるまで、
 // riseS その場起き上がり・riseR 転がり起き上がりの全体、riseInv 起き上がりの無敵
@@ -60,7 +60,7 @@ export function newFighter(slot, charId, spawn, stocks) {
   return {slot, char: charId, x: spawn.x, y: spawn.y, vx: 0, vy: 0, face: spawn.x > 0 ? -1 : 1, ground: true, plat: -1,
     st: 'idle', t: 0, jumps: 1, dmg: 0, stocks, inv: 0, hitlag: 0, hitstun: 0, move: '', hitIds: [], gauge: 0,
     dropT: 0, lag: 0, ff: false, charge: 0, tapX: 99, tapY: 99,
-    dk: '', di0: 0, di1: 0, ddx: 0, ddy: 0, airDodged: false, stale: 0, staleT: 0, dmx: 0, sh: GUARD.max, q: [], shot: false, noUp: false, pull: 0, pvx: 0, pvy: 0, boost: 0, partner: -1, pc: 0, sj: false, lc: 0, lgT: 0, tkT: 0, tkL: 0, bi: 0, bt: 0, bx: 99, by: 99, fr: 0, lastInp: 0};
+    dk: '', di0: 0, di1: 0, ddx: 0, ddy: 0, airDodged: false, stale: 0, staleT: 0, dmx: 0, sh: GUARD.max, q: [], shot: false, noUp: false, pull: 0, pvx: 0, pvy: 0, boost: 0, partner: -1, pc: 0, sj: false, lc: 0, lgT: 0, tkT: 0, tkL: 0, bi: 0, bt: 0, bx: 99, by: 99, fr: 0, rs: 0, lastInp: 0};
 }
 
 // 今立っている面（地面か床）
@@ -384,7 +384,7 @@ function move(f, inp, prevInp, stage, ev, use) {
     f.x += f.vx; f.y += f.vy;
     const g = stage.ground;
     // 崖つかまり: 落ちながら、台の端のすぐ外・少し下に来たらつかまる（下を入れている間はつかまらない）
-    if (f.vy <= 0 && I.y >= 0 && f.lgT === 0 && f.lc < LEDGE.inv.length && f.pull === 0 && (f.st === 'air' || (f.st === 'attack' && MOVES[f.char][f.move].up))
+    if (f.vy <= 0 && I.y >= 0 && f.lgT === 0 && f.lc < LEDGE.inv.length && f.pull === 0 && (f.st === 'air' || (f.st === 'attack' && MOVES[f.char][f.move].up && f.t >= LEDGE.upWait))
         && f.y <= g.y - 200 && f.y >= g.y - 1900) {
       const side = f.x < g.x0 && f.x >= g.x0 - LEDGE.reachX ? 1 : f.x > g.x1 && f.x <= g.x1 + LEDGE.reachX ? -1 : 0;
       if (side !== 0) {

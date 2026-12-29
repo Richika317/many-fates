@@ -117,6 +117,9 @@ export function resolveGrabs(state, inputs, prev) {
     if (a.st !== 'hold' || a.partner < 0) continue;
     const v = fs[a.partner], inp = inputs[a.slot] | 0, old = prev[a.slot] | 0;
     v.x = a.x + a.face * GRABS.offset; v.y = a.y; v.ground = a.ground; v.plat = a.plat; v.face = -a.face; v.vx = 0; v.vy = 0;
+    // つかみ抜け: つかまれた側が方向を入れ直すと 8F、ボタンを押すと 14F、つかんでいられる時間が縮む（1 フレームに 1 回。同時なら方向ぶん）
+    const vi = inputs[v.slot] | 0, vo = prev[v.slot] | 0, vd = vi & 15, vb = vi & ~vo & (16 | 32 | 64 | 128 | 256);
+    if (vd !== 0 && vd !== (vo & 15)) a.lag -= GRABS.mashStick; else if (vb !== 0) a.lag -= GRABS.mashButton;
     if (a.hitlag > 0) continue;
     const x = inp & 1 ? -1 : inp & 2 ? 1 : 0, y = inp & 4 ? 1 : inp & 8 ? -1 : 0, px = old & 1 ? -1 : old & 2 ? 1 : 0, py = old & 4 ? 1 : old & 8 ? -1 : 0;
     const fresh = (x !== 0 && x !== px) || (y !== 0 && y !== py);

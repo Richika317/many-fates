@@ -6,7 +6,8 @@ import {MOVES, PROJ} from './moves.js';
 
 export const MATCH_FRAMES = 28800;   // 8 分
 const RESPAWN_WAIT = 60;             // 撃墜から復帰までのフレーム
-const RESPAWN_INV = 120;             // 復帰後の無敵フレーム
+const RESPAWN_INV = 300;             // 復帰後の無敵フレーム（最大）
+const RESPAWN_ACT_INV = 6;           // 復帰後に攻撃・ガード・回避・つかみをすると、無敵はここまで縮む
 
 export function createMatch({stage, stocks, players}) {
   const st = STAGES[stage];
@@ -20,7 +21,7 @@ export function clone(s) {
 }
 
 // 状態の指紋（32bit）。通信で全員の状態が同じか照合するのに使う
-const NUM = ['x', 'y', 'vx', 'vy', 'face', 'plat', 't', 'jumps', 'dmg', 'stocks', 'inv', 'hitlag', 'hitstun', 'gauge', 'dropT', 'lag', 'charge', 'tapX', 'tapY', 'lastInp', 'di0', 'di1', 'ddx', 'ddy', 'stale', 'staleT', 'sh', 'dmx', 'pull', 'pvx', 'pvy', 'boost', 'partner', 'pc', 'lc', 'lgT', 'tkT', 'tkL', 'bi', 'bt', 'bx', 'by', 'fr'];
+const NUM = ['x', 'y', 'vx', 'vy', 'face', 'plat', 't', 'jumps', 'dmg', 'stocks', 'inv', 'hitlag', 'hitstun', 'gauge', 'dropT', 'lag', 'charge', 'tapX', 'tapY', 'lastInp', 'di0', 'di1', 'ddx', 'ddy', 'stale', 'staleT', 'sh', 'dmx', 'pull', 'pvx', 'pvy', 'boost', 'partner', 'pc', 'lc', 'lgT', 'tkT', 'tkL', 'bi', 'bt', 'bx', 'by', 'fr', 'rs'];
 export function hash(s) {
   let h = 2166136261;
   const mix = n => { h = Math.imul(h ^ (n & 0xffff), 16777619); h = Math.imul(h ^ ((n >> 16) & 0xffff), 16777619); };
@@ -42,13 +43,13 @@ export const result = s => s.res;
 function knockOut(f, s) {
   s.events.push({k: 'ko', slot: f.slot, x: f.x, y: f.y, v: 0});
   f.stocks--; f.dmg = 0; f.gauge = 0;
-  f.st = 'dead'; f.t = 0; f.vx = 0; f.vy = 0; f.move = ''; f.hitIds = []; f.hitstun = 0; f.hitlag = 0; f.charge = 0; f.lag = 0; f.ff = false; f.dk = ''; f.airDodged = false; f.stale = 0; f.staleT = 0; f.sh = GUARD.max; f.q = []; f.noUp = false; f.shot = false; f.pull = 0; f.boost = 0; f.pc = 0; f.sj = false; f.lc = 0; f.lgT = 0; f.tkT = 0; f.tkL = 0; f.bt = 0; f.fr = 0;
+  f.st = 'dead'; f.t = 0; f.vx = 0; f.vy = 0; f.move = ''; f.hitIds = []; f.hitstun = 0; f.hitlag = 0; f.charge = 0; f.lag = 0; f.ff = false; f.dk = ''; f.airDodged = false; f.stale = 0; f.staleT = 0; f.sh = GUARD.max; f.q = []; f.noUp = false; f.shot = false; f.pull = 0; f.boost = 0; f.pc = 0; f.sj = false; f.lc = 0; f.lgT = 0; f.tkT = 0; f.tkL = 0; f.bt = 0; f.fr = 0; f.rs = 0;
   f.ground = false; f.plat = -2;
 }
 
 function respawn(f, stage) {
   f.x = stage.respawn.x; f.y = stage.respawn.y; f.vx = 0; f.vy = 0; f.face = 1;
-  f.st = 'air'; f.t = 0; f.jumps = 1; f.inv = RESPAWN_INV;
+  f.st = 'air'; f.t = 0; f.jumps = 1; f.inv = RESPAWN_INV; f.rs = 1;
 }
 
 // 時間切れの勝敗: ストックが多い人 → 同数なら％が低い人 → それも同じなら引き分け
@@ -107,6 +108,7 @@ export function step(state, inputs) {
       if (f.stocks > 0 && f.t >= RESPAWN_WAIT) respawn(f, stage);
     } else if (f.hitlag > 0) { f.hitlag--; bufferInput(f, inp, f.lastInp); }
     else stepMovement(f, inp, f.lastInp, stage, s.events);
+    if (f.rs === 1) { if (f.inv === 0) f.rs = 0; else if (f.st === 'attack' || f.st === 'shield' || f.st === 'dodge' || f.st === 'grab') { f.rs = 0; if (f.inv > RESPAWN_ACT_INV) f.inv = RESPAWN_ACT_INV; } }
     f.lastInp = inp;
   }
   resolveHits(s);

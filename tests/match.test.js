@@ -25,7 +25,7 @@ test('上下の撃墜ラインでも撃墜になる', () => {
 test('撃墜から 60 フレーム後に上から復帰し、120 フレーム無敵になる', () => {
   let s = mk(3); out(s.fighters[1]); s = play(s, 1); s = play(s, 59); assert.equal(s.fighters[1].st, 'dead');
   s = play(s, 1); const f = s.fighters[1];
-  assert.notEqual(f.st, 'dead'); assert.equal(f.x, STAGES.altar.respawn.x); assert.ok(f.y > 5000); assert.equal(f.inv, 120); assert.equal(f.vx, 0);
+  assert.notEqual(f.st, 'dead'); assert.equal(f.x, STAGES.altar.respawn.x); assert.ok(f.y > 5000); assert.equal(f.inv, 300); assert.equal(f.vx, 0);
   s = play(s, 300); assert.equal(s.fighters[1].ground, true); assert.equal(s.fighters[1].inv, 0);
 });
 test('2 ストックで 2 回撃墜すると相手の勝ちになる', () => {
