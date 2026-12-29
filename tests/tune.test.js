@@ -14,16 +14,20 @@ const advantage = (atk, inp, pct, gap = 900) => {
   for (let i = 1; i < 200 && (fa < 0 || fv < 0); i++) { s = step(s, [0, 0]); const [a, v] = s.fighters; if (v.dmg > pct * 10) hit = true; if (hit && fa < 0 && a.st === 'idle') fa = i; if (hit && fv < 0 && v.st !== 'hitstun' && v.st !== 'tumble' && v.st !== 'land' && v.st !== 'down' && v.st !== 'tech') fv = i; }
   assert.ok(hit, atk + ' の技が当たらなかった'); return fv - fa;
 };
-test('コンボ用の技: 当てたあと、0％ でも 80％ でも当てた側が先に動ける。相手は近くに浮き、撃墜はしにくい', () => {
+test('コンボ用の技: 序盤（0〜30％）は当てた側が先に動けて相手も近い。後半（120％）は遠くへ飛んでつながらない', () => {
+  // 当てたあと、当てた側が動けるようになった瞬間の、相手までの距離
+  const farAt = (atk, inp, pct, gap) => { let s = createMatch({stage: 'summit', stocks: 2, players: [{char: atk}, {char: other(atk)}]}); s.fighters[0].x = 0; s.fighters[0].face = 1; s.fighters[1].x = gap; s.fighters[1].dmg = pct * 10; s = step(s, [inp, 0]);
+    for (let i = 1; i < 200; i++) { s = step(s, [0, 0]); const [a, v] = s.fighters; if (v.dmg > pct * 10 && a.st === 'idle') return {d: Math.hypot(v.x - a.x, v.y - a.y), st: v.st}; } return {d: 0, st: ''}; };
   for (const [c, id, inp] of [['astral', 'dtilt', C_DOWN | CTILT], ['astral', 'utilt', C_UP | CTILT], ['elfin', 'dtilt', C_DOWN | CTILT], ['elfin', 'utilt', C_UP | CTILT]]) {
-    const h = MOVES[c][id].hits[0]; assert.ok(h.angle >= 70 && h.angle <= 90, `${c}.${id} 角度 ${h.angle}`); assert.ok(koAt(c, h) >= 220, `${c}.${id} は撃墜技ではない: ${koAt(c, h)}%`);
-    for (const p of [0, 40, 80]) { const adv = advantage(c, inp, p, id === 'utilt' ? 300 : 900); assert.ok(adv >= 5, `${c}.${id} @${p}%: 有利 ${adv}F`); }
+    const h = MOVES[c][id].hits[0], gap = id === 'utilt' ? 300 : 900; assert.ok(h.angle >= 70 && h.angle <= 90, `${c}.${id} 角度 ${h.angle}`); assert.ok(koAt(c, h) >= 180, `${c}.${id} は撃墜技ではない: ${koAt(c, h)}%`);
+    for (const p of [0, 30]) { const adv = advantage(c, inp, p, gap), near = farAt(c, inp, p, gap); assert.ok(adv >= 5, `${c}.${id} @${p}%: 有利 ${adv}F`); assert.ok(near.d < 2600, `${c}.${id} @${p}%: 距離 ${Math.round(near.d)}`); }
+    const late = farAt(c, inp, 120, gap); assert.equal(late.st, 'tumble', `${c}.${id} @120% は大きく吹っ飛ぶ`); assert.ok(late.d > 3000, `${c}.${id} @120%: 距離 ${Math.round(late.d)}`);
   }
 });
 test('弱攻撃は 1 段目から 2 段目へ間に合う長さ。空中攻撃のコンボ技は着地の隙が短い', () => {
   assert.ok(MOVES.astral.jab1.total <= 18 && MOVES.astral.jab2.total <= 18);
   for (const [c, id, lag] of [['astral', 'nair', 6], ['astral', 'uair', 7], ['elfin', 'nair', 6], ['elfin', 'uair', 6], ['elfin', 'fair', 7]]) assert.ok(MOVES[c][id].landLag <= lag, `${c}.${id} 着地 ${MOVES[c][id].landLag}F`);
-  for (const [c, id] of [['astral', 'nair'], ['elfin', 'nair'], ['elfin', 'uair']]) assert.ok(koAt(c, MOVES[c][id].hits[0]) >= 220, `${c}.${id}`);
+  for (const [c, id] of [['astral', 'nair'], ['elfin', 'nair'], ['elfin', 'uair']]) assert.ok(koAt(c, MOVES[c][id].hits[0]) >= 200, `${c}.${id}`);
 });
 test('撃墜用の技: 台の中央から、決めた％のあたりで撃墜できる（強すぎず弱すぎず）', () => {
   const want = {astral: {fsmash: [85, 100], usmash: [105, 120], dsmash: [125, 145], bair: [110, 125], fair: [135, 150], ftilt: [140, 160], dash: [155, 175]}, elfin: {fsmash: [100, 120], usmash: [120, 140], dsmash: [140, 160], bair: [130, 145]}};
@@ -34,12 +38,16 @@ test('投げ: 下投げと上投げはコンボ用（先に動ける・撃墜し
   const adv = (dir, pct) => { let s = createMatch({stage: 'summit', stocks: 2, players: [{char: 'astral'}, {char: 'elfin'}]}); s.fighters[0].x = 0; s.fighters[0].face = 1; s.fighters[1].x = 900; s.fighters[1].dmg = pct * 10;
     s = step(s, [GRAB, 0]); for (let i = 0; i < GRABS.stand.f1 + 8; i++) s = step(s, [0, 0]); s = step(s, [dir, 0]); let fa = -1, fv = -1, out = false;
     for (let i = 1; i < 200 && (fa < 0 || fv < 0); i++) { s = step(s, [0, 0]); const [a, v] = s.fighters; if (v.st !== 'held') out = true; if (fa < 0 && a.st === 'idle') fa = i; if (out && fv < 0 && v.st !== 'hitstun' && v.st !== 'tumble' && v.st !== 'land' && v.st !== 'down' && v.st !== 'tech') fv = i; } return fv - fa; };
-  for (const p of [0, 50]) { assert.ok(adv(DOWN, p) >= 8, '下投げ @' + p + '%: ' + adv(DOWN, p)); assert.ok(adv(4, p) >= 6, '上投げ @' + p + '%: ' + adv(4, p)); }
+  for (const p of [0, 30]) { assert.ok(adv(DOWN, p) >= 8, '下投げ @' + p + '%: ' + adv(DOWN, p)); assert.ok(adv(4, p) >= 6, '上投げ @' + p + '%: ' + adv(4, p)); }
   assert.ok(koAt('astral', THROWS.d) >= 300); const b = koAt('astral', THROWS.b); assert.ok(b >= 135 && b <= 155, '後ろ投げ ' + b + '%'); assert.ok(koAt('astral', THROWS.f) >= 185);
 });
 test('弱い攻撃でひるんだまま着地しても、ひるみは残りの時間だけ続く（着地で消えない）', () => {
-  let s = createMatch({stage: 'summit', stocks: 2, players: [{char: 'elfin'}, {char: 'astral'}]}); s.fighters[0].x = 0; s.fighters[0].face = 1; s.fighters[1].x = 900;
-  s = step(s, [C_DOWN | CTILT, 0]); let landed = -1, stun = 0;
-  for (let i = 1; i < 60 && landed < 0; i++) { const pre = s.fighters[1]; s = step(s, [0, 0]); const v = s.fighters[1]; if (!pre.ground && v.ground) { landed = i; stun = pre.hitstun; assert.equal(v.st, 'hitstun'); assert.ok(v.hitstun >= stun - 1 && v.hitstun > 0); } }
-  assert.ok(landed > 0 && stun > 2, '着地したとき、まだひるみが残っている: ' + stun);
+  let s = createMatch({stage: 'summit', stocks: 2, players: [{char: 'elfin'}, {char: 'astral'}]});
+  Object.assign(s.fighters[1], {x: 900, y: 60, vx: 0, vy: -80, ground: false, plat: -2, st: 'hitstun', hitstun: 15});
+  s = step(s, [0, 0]); const v = s.fighters[1]; assert.equal(v.ground, true); assert.equal(v.st, 'hitstun'); assert.equal(v.hitstun, 14);
+  for (let i = 0; i < 13; i++) s = step(s, [0, 0]); assert.equal(s.fighters[1].st, 'hitstun'); s = step(s, [0, 0]); assert.equal(s.fighters[1].st, 'idle');
+});
+test('吹っ飛ぶ速さ: 同じ強さなら前より大きく飛ぶ（強さ × 3 が 1 フレームの速さ）', () => {
+  const s = createMatch({stage: 'summit', stocks: 2, players: [{char: 'astral'}, {char: 'elfin'}]}), [a, v] = s.fighters; v.dmg = 1000;
+  land(s, a, v, {dmg: 100, angle: 90, kb: 60, kbg: 100}, 1000, 1, v.x, v.y + 1000); const kb = Math.round(v.hitstun / .4); assert.ok(Math.abs(v.vy - kb * 3) <= 8, `vy ${v.vy} kb ${kb}`);
 });

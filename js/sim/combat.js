@@ -4,7 +4,7 @@ import {CHARS} from './chars.js';
 import {MOVES, GRABS, THROWS} from './moves.js';
 import {intangible, breakGuard, GUARD} from './fighter.js';
 
-const SPEED = 196;        // 吹っ飛ばしの強さ → 速度（kb × SPEED / 100 単位/フレーム）
+const SPEED = 300;        // 吹っ飛ばしの強さ → 速度（kb × SPEED / 100 単位/フレーム）
 const STUN_MIN = 6;       // ひるみの最低フレーム
 const STUN = 4;           // ひるみ = kb × STUN / 10
 const CROUCH_KB = 85;     // しゃがんでいる相手への吹っ飛ばしは 0.85 倍
