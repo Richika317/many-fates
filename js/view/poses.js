@@ -1,5 +1,6 @@
 import {bodyClips} from './body.js';
 import {MOVES} from '../sim/moves.js';
+import {SETS} from '../../ra/motion.js';
 // 技ごとのポーズの並び。対戦の計算が出した「どの技の何フレーム目か」から、見た目のポーズを選ぶ
 // 書式は 10の試練 と同じ: 関節ごとに [x, y, z]（度）。x: + で前へ倒れる / 腕と脚は - で前へ上がる、
 // fore は - で曲がる、shin は + で曲がる、z は横へ開く。Y: 体の上下、T: 武器を回す速さ
@@ -384,6 +385,15 @@ export const POSE_OF = {
     dspecial: clip(36, 'castK', .25),
   },
 };
+
+// 拍手をする人の立ち方
+for (const c of ['astral', 'elfin']) EXTRA[c].clapP = {hips: [0, 0, 0], chest: [3, 0, 0], head: [2, 0, 3], armR: [-30, 0, -12], foreR: [-80, 0, 0], armL: [-30, 0, 12], foreL: [-80, 0, 0], legR: [-1, 0, -4], shinR: [3, 0, 0], legL: [1, 0, 4], shinL: [3, 0, 0]};
+// エルフィンの勝ちポーズ: 杖を引き寄せて沈む → のび上がって頭上へ掲げる → ゆっくり下ろして、10の試練の決めポーズで一息つく
+{
+  const W = SETS.elfin.win, dip = {hips: [12, -16, 0], chest: [14, -14, 0], head: [6, 10, 0], armR: [-34, 0, -10], foreR: [-96, 0, 0], handR: [10, 0, 0], armL: [-36, 0, 10], foreL: [-92, 0, 0], legR: [-34, 0, -5], shinR: [62, 0, 0], legL: [-22, 0, 5], shinL: [56, 0, 0]};
+  const up = {hips: [-4, 10, 3], chest: [-12, 8, -4], head: [-14, 4, 6], armR: [-168, 0, -10], foreR: [-8, 0, 0], handR: [10, 0, 0], armL: [-30, 0, 48], foreL: [-34, 0, 0], legR: [-2, 0, -4], shinR: [4, 0, 0], legL: [-20, 0, 5], shinL: [48, 0, 0]};
+  EXTRA.elfin.win = {...W, K: [[.28, dip], [.4, dip], [.62, up], [.78, {...up, head: [-18, 6, 10], hips: [-6, 14, 4]}], [1.12, up], [1.5, {...W, hips: [6, -4, 2], chest: [6, 4, 2], legR: [-14, 14, -5], shinR: [28, 0, 0], legL: [-14, -14, 5], shinL: [28, 0, 0]}], [1.78, W], [2.3, W]]};
+}
 
 // 経過フレーム t が入る区間の番号（最後を過ぎたら最後の区間）
 export function segmentAt(segs, t) {
