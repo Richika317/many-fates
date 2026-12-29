@@ -54,7 +54,7 @@ export function land(state, a, v, h, mul, dir, hx, hy, proj = false) {
   if (v.vy > 0) { v.ground = false; v.plat = -2; }
   v.hitstun = div(kb * STUN, 10) < STUN_MIN ? STUN_MIN : div(kb * STUN, 10);
   v.st = kb >= TUMBLE_KB ? 'tumble' : 'hitstun';
-  v.t = 0; v.move = ''; v.hitIds = []; v.charge = 0; v.ff = false; v.lag = 0; v.dk = ''; v.airDodged = false; v.noUp = false;
+  v.t = 0; v.move = ''; v.hitIds = []; v.charge = 0; v.ff = false; v.lag = 0; v.dk = ''; v.airDodged = false; v.noUp = false; v.sj = false;
   if (!proj) a.hitlag = lag; v.hitlag = lag;
   state.events.push({k: 'hit', slot: v.slot, x: hx, y: hy, v: dmg});
 }

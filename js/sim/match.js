@@ -29,7 +29,7 @@ export function hash(s) {
   for (const p of s.projs) { mix(p.id); mix(p.owner); mix(p.x); mix(p.y); mix(p.dir); mix(p.t); str(p.kind); for (const h of p.hit) mix(h); }
   for (const f of s.fighters) {
     for (const k of NUM) mix(f[k]);
-    mix(f.ground ? 1 : 0); mix(f.ff ? 1 : 0); mix(f.airDodged ? 1 : 0); mix(f.noUp ? 1 : 0); mix(f.shot ? 1 : 0); str(f.st); str(f.move); str(f.char); str(f.dk);
+    mix(f.ground ? 1 : 0); mix(f.ff ? 1 : 0); mix(f.airDodged ? 1 : 0); mix(f.noUp ? 1 : 0); mix(f.shot ? 1 : 0); mix(f.sj ? 1 : 0); str(f.st); str(f.move); str(f.char); str(f.dk);
     for (const id of f.hitIds) mix(id);
     for (const m of f.q) str(m);
     mix(-2);
@@ -42,7 +42,7 @@ export const result = s => s.res;
 function knockOut(f, s) {
   s.events.push({k: 'ko', slot: f.slot, x: f.x, y: f.y, v: 0});
   f.stocks--; f.dmg = 0; f.gauge = 0;
-  f.st = 'dead'; f.t = 0; f.vx = 0; f.vy = 0; f.move = ''; f.hitIds = []; f.hitstun = 0; f.hitlag = 0; f.charge = 0; f.lag = 0; f.ff = false; f.dk = ''; f.airDodged = false; f.stale = 0; f.staleT = 0; f.sh = GUARD.max; f.q = []; f.noUp = false; f.shot = false; f.pull = 0; f.boost = 0; f.pc = 0;
+  f.st = 'dead'; f.t = 0; f.vx = 0; f.vy = 0; f.move = ''; f.hitIds = []; f.hitstun = 0; f.hitlag = 0; f.charge = 0; f.lag = 0; f.ff = false; f.dk = ''; f.airDodged = false; f.stale = 0; f.staleT = 0; f.sh = GUARD.max; f.q = []; f.noUp = false; f.shot = false; f.pull = 0; f.boost = 0; f.pc = 0; f.sj = false;
   f.ground = false; f.plat = -2;
 }
 

@@ -8,7 +8,7 @@ const WALK_ACCEL = 14, DASH_ACCEL = 40;
 const DASH_INIT = 14;                      // ダッシュの出だしの長さ。この間は反対へすぐ切り返せる   // 地上の加速（単位/フレーム²）
 const AIR_FRICTION = 2;                    // 空中で入力がないときの減速
 const AIR_OVER_DECAY = 3;                  // 空中の最高速を超えているときの減速
-const LAND_LAG = 4, FF_LAND_LAG = 6;       // ジャンプの着地の硬直（ふつう / 急降下で着地）
+const LAND_LAG = 4, SHORT_LAND_LAG = 2;    // 着地の硬直（大ジャンプ・急降下・空中ジャンプ後など / 小ジャンプ）
 const DROP_FRAMES = 12;                    // 床を降りたあと、床を無視するフレーム数
 const SMASH_WINDOW = 3;                    // 方向を入れてからこのフレーム以内の攻撃はスマッシュになる
 const DASH_ATTACK_FRICTION = 5;
@@ -39,7 +39,7 @@ export function newFighter(slot, charId, spawn, stocks) {
   return {slot, char: charId, x: spawn.x, y: spawn.y, vx: 0, vy: 0, face: spawn.x > 0 ? -1 : 1, ground: true, plat: -1,
     st: 'idle', t: 0, jumps: 1, dmg: 0, stocks, inv: 0, hitlag: 0, hitstun: 0, move: '', hitIds: [], gauge: 0,
     dropT: 0, lag: 0, ff: false, charge: 0, tapX: 99, tapY: 99,
-    dk: '', di0: 0, di1: 0, ddx: 0, ddy: 0, airDodged: false, stale: 0, staleT: 0, dmx: 0, sh: GUARD.max, q: [], shot: false, noUp: false, pull: 0, pvx: 0, pvy: 0, boost: 0, partner: -1, pc: 0, lastInp: 0};
+    dk: '', di0: 0, di1: 0, ddx: 0, ddy: 0, airDodged: false, stale: 0, staleT: 0, dmx: 0, sh: GUARD.max, q: [], shot: false, noUp: false, pull: 0, pvx: 0, pvy: 0, boost: 0, partner: -1, pc: 0, sj: false, lastInp: 0};
 }
 
 // 今立っている面（地面か床）
@@ -50,10 +50,10 @@ const approach = (v, target, step) => v < target ? (v + step > target ? target :
 function leaveGround(f) { f.ground = false; f.plat = -2; f.t = 0; }
 
 function land(f, plat, y, ev) {
-  const lag = f.st === 'attack' ? (MOVES[f.char][f.move].landLag || LAND_LAG) : f.st === 'tumble' ? TUMBLE_LAND_LAG : f.st === 'dodge' ? AIR_DODGE_LAND_LAG : f.ff ? FF_LAND_LAG : LAND_LAG;
+  const lag = f.st === 'attack' ? (MOVES[f.char][f.move].landLag || LAND_LAG) : f.st === 'tumble' ? TUMBLE_LAND_LAG : f.st === 'dodge' ? AIR_DODGE_LAND_LAG : f.sj && !f.ff ? SHORT_LAND_LAG : LAND_LAG;
   f.hitstun = 0; f.dk = ''; f.airDodged = false; f.noUp = false;
   const broken = f.st === 'break';
-  f.ground = true; f.plat = plat; f.y = y; f.vy = 0; f.jumps = 1; f.ff = false; f.dropT = 0;
+  f.ground = true; f.plat = plat; f.y = y; f.vy = 0; f.jumps = 1; f.ff = false; f.dropT = 0; f.sj = false;
   f.st = broken ? 'stun' : 'land'; f.t = 0; f.lag = broken ? GUARD.stun : lag; f.move = ''; f.hitIds = [];
   if (ev) ev.push({k: 'land', slot: f.slot, x: f.x, y: f.y, v: 0});
 }
@@ -170,7 +170,7 @@ function groundControl(f, I, P, c, ev) {
 // 空中での操作（横移動・空中ジャンプ・急降下）
 function airControl(f, I, P, c, ev) {
   if (I.jump && !P.jump && f.jumps > 0) {
-    f.jumps--; f.vy = c.airJumpV; f.ff = false;
+    f.jumps--; f.vy = c.airJumpV; f.ff = false; f.sj = false;
     if (I.x !== 0) f.vx = I.x * c.airSpeed;
     if (ev) ev.push({k: 'jump', slot: f.slot, x: f.x, y: f.y, v: 1});
   }
@@ -195,7 +195,7 @@ export function stepMovement(f, inp, prevInp, stage, ev) {
     if (f.st === 'jumpsquat') {
       f.vx = approach(f.vx, 0, c.friction >> 1);
       if (f.t >= c.jumpSquat) {
-        leaveGround(f); f.st = 'air'; f.vy = I.jump ? c.jumpV : c.shortV; f.jumps = 1;
+        leaveGround(f); f.st = 'air'; f.vy = I.jump ? c.jumpV : c.shortV; f.jumps = 1; f.sj = !I.jump;
         f.vx = clamp(f.vx, -c.airSpeed, c.airSpeed);
         if (ev) ev.push({k: 'jump', slot: f.slot, x: f.x, y: f.y, v: 0});
       }

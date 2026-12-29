@@ -47,5 +47,12 @@ test('つかみ中の関係も状態の一部（コピーとハッシュ）', ()
 test('ジャンプの着地には硬直がある。急降下で着地すると少し長い', () => {
   const A = CHARS.astral, f = spawn(); run(f, A.jumpSquat + 1, JUMP); while (!f.ground) run(f, 1, 0); assert.equal(f.st, 'land'); assert.equal(f.lag, 4);
   run(f, 3, RIGHT | RUN); assert.equal(f.st, 'land', '硬直中は動けない'); assert.equal(f.vx, 0); run(f, 1, 0); assert.equal(f.st, 'idle');
-  const g = spawn(); run(g, A.jumpSquat + 1, JUMP); while (g.vy > -20) run(g, 1, 0); run(g, 1, DOWN); while (!g.ground) run(g, 1, DOWN); assert.equal(g.lag, 6);
+  const g = spawn(); run(g, A.jumpSquat + 1, JUMP); while (g.vy > -20) run(g, 1, 0); run(g, 1, DOWN); while (!g.ground) run(g, 1, DOWN); assert.equal(g.lag, 4);
+});
+test('小ジャンプの着地は 2F。小ジャンプでも急降下や空中ジャンプをすると 4F', () => {
+  const A = CHARS.astral, hop = () => { const f = spawn(); run(f, 1, JUMP); run(f, A.jumpSquat, 0); assert.equal(f.vy, A.shortV - A.gravity); return f; };
+  const f = hop(); while (!f.ground) run(f, 1, 0); assert.equal(f.lag, 2); run(f, 1, 0); assert.equal(f.st, 'land'); run(f, 1, 0); assert.equal(f.st, 'idle');
+  const g = hop(); while (g.vy > -20) run(g, 1, 0); run(g, 1, DOWN); while (!g.ground) run(g, 1, DOWN); assert.equal(g.lag, 4);
+  const d = hop(); run(d, 6, 0); run(d, 1, JUMP); while (!d.ground) run(d, 1, 0); assert.equal(d.lag, 4);
+  const w = hop(); while (!w.ground) run(w, 1, 0); run(w, 3, 0); run(w, A.jumpSquat + 1, JUMP); while (!w.ground) run(w, 1, 0); assert.equal(w.lag, 4, '次の大ジャンプには持ち越さない');
 });
