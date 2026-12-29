@@ -46,6 +46,8 @@ export class FxView {
     else if (e.k === 'break') { p.y += .9; for (let i = 0; i < 3; i++) fx.burst(36, p, {c: i ? '#ffffff' : SLOT_COLOR[e.slot], v: 9 + i * 5, up: 1, life: .7, size: .5, g: -3}); fx.glow?.(p, {r: 4, c: '#ffffff', life: .4}); this.shake = .8; au.sfx('gshat', {v: 1}); }
     else if (e.k === 'shoot') { fx.glow?.(p, {r: 1, c: '#fff2c0', life: .18}); au.sfx('cast', {v: .6}); }
     else if (e.k === 'counter') { fx.burst(22, p, {c: '#ffe27a', v: 8, up: 1, life: .4, size: .4, g: -2}); fx.glow?.(p, {r: 2.4, c: '#ffffff', life: .25}); this.shake = Math.max(this.shake, .4); au.sfx('jguard', {v: .9}); }
+    else if (e.k === 'grab') { fx.burst(8, p, {c: '#ffffff', v: 3, up: .3, life: .25, size: .26, g: 0}); au.sfx('dodge', {v: .6, rate: .8}); }
+    else if (e.k === 'throw') { fx.burst(12, p, {c: '#ffe27a', v: 6, up: .6, life: .3, size: .3, g: -2}); au.sfx('dash', {v: .7}); }
     else if (e.k === 'tether') { fx.burst(14, p, {c: '#ffe27a', v: 5, up: 1, life: .35, size: .3, g: -2}); au.sfx('dash', {v: .7}); }
     else if (e.k === 'dodge') { p.y += .8; fx.burst(8, p, {c: '#bfe4ff', v: 3, up: .3, life: .3, size: .26, g: 0}); au.sfx('dodge', {v: .5}); }
     else if (e.k === 'jump') { p.z = 0; fx.burst(e.v ? 10 : 5, p, {c: e.v ? '#bfe4ff' : '#e8e2f4', v: 2.5, up: .2, life: .28, size: .22, g: -2}); au.sfx('jump', {v: .4}); }

@@ -2,13 +2,13 @@
 import {clamp, sign, abs, div} from './fix.js';
 import {unpack} from './input.js';
 import {CHARS} from './chars.js';
-import {MOVES} from './moves.js';
+import {MOVES, GRABS} from './moves.js';
 
 const WALK_ACCEL = 14, DASH_ACCEL = 40;
 const DASH_INIT = 14;                      // ダッシュの出だしの長さ。この間は反対へすぐ切り返せる   // 地上の加速（単位/フレーム²）
 const AIR_FRICTION = 2;                    // 空中で入力がないときの減速
 const AIR_OVER_DECAY = 3;                  // 空中の最高速を超えているときの減速
-const LAND_LAG = 3;                        // ふつうの着地の硬直
+const LAND_LAG = 4, FF_LAND_LAG = 6;       // ジャンプの着地の硬直（ふつう / 急降下で着地）
 const DROP_FRAMES = 12;                    // 床を降りたあと、床を無視するフレーム数
 const SMASH_WINDOW = 3;                    // 方向を入れてからこのフレーム以内の攻撃はスマッシュになる
 const DASH_ATTACK_FRICTION = 5;
@@ -39,7 +39,7 @@ export function newFighter(slot, charId, spawn, stocks) {
   return {slot, char: charId, x: spawn.x, y: spawn.y, vx: 0, vy: 0, face: spawn.x > 0 ? -1 : 1, ground: true, plat: -1,
     st: 'idle', t: 0, jumps: 1, dmg: 0, stocks, inv: 0, hitlag: 0, hitstun: 0, move: '', hitIds: [], gauge: 0,
     dropT: 0, lag: 0, ff: false, charge: 0, tapX: 99, tapY: 99,
-    dk: '', di0: 0, di1: 0, ddx: 0, ddy: 0, airDodged: false, stale: 0, staleT: 0, dmx: 0, sh: GUARD.max, q: [], shot: false, noUp: false, pull: 0, pvx: 0, pvy: 0, boost: 0, lastInp: 0};
+    dk: '', di0: 0, di1: 0, ddx: 0, ddy: 0, airDodged: false, stale: 0, staleT: 0, dmx: 0, sh: GUARD.max, q: [], shot: false, noUp: false, pull: 0, pvx: 0, pvy: 0, boost: 0, partner: -1, pc: 0, lastInp: 0};
 }
 
 // 今立っている面（地面か床）
@@ -50,7 +50,7 @@ const approach = (v, target, step) => v < target ? (v + step > target ? target :
 function leaveGround(f) { f.ground = false; f.plat = -2; f.t = 0; }
 
 function land(f, plat, y, ev) {
-  const lag = f.st === 'attack' ? (MOVES[f.char][f.move].landLag || LAND_LAG) : f.st === 'tumble' ? TUMBLE_LAND_LAG : f.st === 'dodge' ? AIR_DODGE_LAND_LAG : LAND_LAG;
+  const lag = f.st === 'attack' ? (MOVES[f.char][f.move].landLag || LAND_LAG) : f.st === 'tumble' ? TUMBLE_LAND_LAG : f.st === 'dodge' ? AIR_DODGE_LAND_LAG : f.ff ? FF_LAND_LAG : LAND_LAG;
   f.hitstun = 0; f.dk = ''; f.airDodged = false; f.noUp = false;
   const broken = f.st === 'break';
   f.ground = true; f.plat = plat; f.y = y; f.vy = 0; f.jumps = 1; f.ff = false; f.dropT = 0;
@@ -82,6 +82,8 @@ function startAttack(f, id, I) {
   if (MOVES[f.char][id].up) { f.noUp = true; f.jumps = 0; f.ff = false; }
   f.st = 'attack'; f.move = id; f.t = 0; f.hitIds = []; f.charge = 0; f.shot = false;
 }
+
+function startGrab(f) { f.st = 'grab'; f.t = 0; f.move = ''; f.hitIds = []; f.charge = 0; f.lag = 0; }
 
 // 攻撃中の進行。ため・つなぎ・終了を扱う
 function attackControl(f, I, P, c) {
@@ -183,6 +185,8 @@ export function stepMovement(f, inp, prevInp, stage, ev) {
   if (f.dropT > 0) f.dropT--;
   if (f.stale > 0 && --f.staleT <= 0) { f.stale--; f.staleT = STALE_STEP; }
   let noGravity = false;
+  if (f.pc > 0) f.pc--;
+  if (f.st === 'held') { f.vx = 0; f.vy = 0; return; }   // つかまれている間は動けない（位置はつかんだ側に合わせる）
   if (f.st !== 'shield' && f.st !== 'break' && f.st !== 'stun' && f.sh < GUARD.max) f.sh = f.sh + GUARD.regen > GUARD.max ? GUARD.max : f.sh + GUARD.regen;
   f.tapX = I.x !== 0 && I.x !== P.x ? 0 : f.tapX < 99 ? f.tapX + 1 : 99;
   f.tapY = I.y !== 0 && I.y !== P.y ? 0 : f.tapY < 99 ? f.tapY + 1 : 99;
@@ -195,9 +199,14 @@ export function stepMovement(f, inp, prevInp, stage, ev) {
         f.vx = clamp(f.vx, -c.airSpeed, c.airSpeed);
         if (ev) ev.push({k: 'jump', slot: f.slot, x: f.x, y: f.y, v: 0});
       }
-    } else if (f.st === 'land' || f.st === 'shieldoff') {
+    } else if (f.st === 'land' || f.st === 'shieldoff' || f.st === 'throw') {
       f.vx = approach(f.vx, 0, c.friction);
       if (f.t >= f.lag) { f.st = 'idle'; f.t = 0; f.lag = 0; }
+    } else if (f.st === 'grab') {
+      f.vx = approach(f.vx, 0, c.friction * 2);
+      if (f.t >= GRABS.total) { f.st = 'idle'; f.t = 0; }
+    } else if (f.st === 'hold') {
+      f.vx = approach(f.vx, 0, c.friction * 3);
     } else if (f.st === 'stun') {
       f.vx = approach(f.vx, 0, c.friction);
       if (f.t >= f.lag) { f.st = 'idle'; f.t = 0; f.lag = 0; f.sh = GUARD.after; }
@@ -206,7 +215,8 @@ export function stepMovement(f, inp, prevInp, stage, ev) {
       if (f.hitstun > 0) f.hitstun--;   // 攻撃を受けた直後は、解くことも動くこともできない
       else {
         const dg = pickDodge(f, I, P);
-        if (dg) startDodge(f, dg, I, ev);
+        if ((I.attack && !P.attack) || (I.grab && !P.grab)) startGrab(f);
+        else if (dg) startDodge(f, dg, I, ev);
         else if (I.jump && !P.jump) { f.st = 'jumpsquat'; f.t = 0; }
         else if (!I.shield && f.t > GUARD.minHold) { f.st = 'shieldoff'; f.t = 0; f.lag = GUARD.release; }
       }
@@ -217,7 +227,7 @@ export function stepMovement(f, inp, prevInp, stage, ev) {
       else if (f.vx === 0 || f.t >= 12) { f.st = 'idle'; f.t = 0; if (I.x !== 0) { f.face = I.x; if (I.run) { f.st = 'dash'; f.vx = I.x * div(c.dash * 9, 10); } } }
     } else if (f.st === 'idle' || f.st === 'walk' || f.st === 'dash' || f.st === 'crouch') {
       const id = pickMove(f, inp, prevInp), dg = id ? '' : pickDodge(f, I, P);
-      if (id) startAttack(f, id, I); else if (dg) startDodge(f, dg, I, ev); else if (I.shield) { f.st = 'shield'; f.t = 0; } else groundControl(f, I, P, c, ev);
+      if (I.grab && !P.grab) startGrab(f); else if (id) startAttack(f, id, I); else if (dg) startDodge(f, dg, I, ev); else if (I.shield) { f.st = 'shield'; f.t = 0; } else groundControl(f, I, P, c, ev);
     } else if (f.st === 'dodge') {
       // 前後回避は決まった間だけ進む。前方回避は終わると振り向く
       const roll = f.dk === 'rollF' || f.dk === 'rollB';

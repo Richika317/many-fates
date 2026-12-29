@@ -1,0 +1,51 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {LEFT, RIGHT, UP, DOWN, ATTACK, JUMP, SHIELD, GRAB, RUN} from '../js/sim/input.js';
+import {CHARS} from '../js/sim/chars.js';
+import {GRABS, THROWS} from '../js/sim/moves.js';
+import {createMatch, step, hash, clone} from '../js/sim/match.js';
+import {spawn, run} from './helpers.js';
+const duel = (gap = 900) => { const s = createMatch({stage: 'summit', stocks: 3, players: [{char: 'astral'}, {char: 'elfin'}]}); s.fighters[0].x = 0; s.fighters[0].face = 1; s.fighters[1].x = gap; return s; };
+const play = (s, n, a = 0, b = 0) => { for (let i = 0; i < n; i++) s = step(s, [a, b]); return s; };
+const held = (b = 0) => { let s = play(duel(), 1, GRAB, b); return play(s, GRABS.f1 + 1, 0, b); };
+test('つかみボタンでつかみが出て、空振りすると隙がある', () => {
+  const f = spawn(); run(f, 1, GRAB); assert.equal(f.st, 'grab'); run(f, GRABS.total - 1, 0); assert.equal(f.st, 'grab'); run(f, 1, 0); assert.equal(f.st, 'idle');
+});
+test('ガードを押しながら攻撃でも、つかみが出る', () => { const f = spawn(); run(f, 4, SHIELD); run(f, 1, SHIELD | ATTACK); assert.equal(f.st, 'grab'); });
+test('近くの相手をつかむと、相手は動けなくなり目の前に固定される', () => {
+  const s = held(RIGHT | JUMP | ATTACK); const [a, v] = s.fighters;
+  assert.equal(a.st, 'hold'); assert.equal(v.st, 'held'); assert.equal(a.partner, 1); assert.equal(v.partner, 0); assert.equal(v.x, a.x + 800); assert.ok(s.events.length >= 0);
+  const t = play(s, 10, 0, LEFT | JUMP | ATTACK); assert.equal(t.fighters[1].st, 'held'); assert.equal(t.fighters[1].x, v.x);
+});
+test('つかみはガードしている相手にも通る', () => { let s = play(duel(), 6, 0, SHIELD); s = play(s, 1, GRAB, SHIELD); s = play(s, GRABS.f1 + 1, 0, SHIELD); assert.equal(s.fighters[1].st, 'held'); });
+test('届かない相手や回避中の相手はつかめない', () => {
+  let s = play(duel(2500), 1, GRAB); s = play(s, 12); assert.equal(s.fighters[0].st, 'grab'); assert.equal(s.fighters[1].st, 'idle');
+  let t = play(duel(), 1, GRAB, SHIELD | DOWN); t = play(t, 12); assert.notEqual(t.fighters[1].st, 'held');
+});
+test('つかんでいる間に攻撃で、つかみ攻撃（少しずつダメージ）', () => {
+  let s = held(); s = play(s, 1, ATTACK); assert.equal(s.fighters[1].dmg, GRABS.pummel); s = play(s, 2, 0); s = play(s, 1, ATTACK); assert.equal(s.fighters[1].dmg, GRABS.pummel, '連打には間隔がある');
+  s = play(s, GRABS.pummelGap, 0); s = play(s, 1, ATTACK); assert.equal(s.fighters[1].dmg, GRABS.pummel * 2); assert.equal(s.fighters[1].st, 'held');
+});
+test('方向を入れると、その向きへ投げる（前・後ろ・上・下）', () => {
+  const thrown = dir => { let s = held(); s = play(s, 8, 0); s = play(s, 1, dir); const v = s.fighters[1]; return {s, v}; };
+  let r = thrown(RIGHT); assert.equal(r.v.dmg, THROWS.f.dmg); assert.ok(r.v.vx > 0 && r.v.vy > 0); assert.equal(r.s.fighters[0].st, 'throw'); assert.equal(r.v.partner, -1);
+  r = thrown(LEFT); assert.equal(r.v.dmg, THROWS.b.dmg); assert.ok(r.v.vx < 0);
+  r = thrown(UP); assert.equal(r.v.dmg, THROWS.u.dmg); assert.ok(r.v.vy > Math.abs(r.v.vx) * 3);
+  r = thrown(DOWN); assert.equal(r.v.dmg, THROWS.d.dmg); assert.ok(r.v.vy > 0, '地面に叩きつけて浮かせる');
+  const after = play(r.s, 40); assert.equal(after.fighters[0].st, 'idle');
+});
+test('何もしないと時間切れで放す。相手の％が高いほど長くつかめる', () => {
+  let s = held(); const lag = s.fighters[0].lag; s = play(s, lag + 2); assert.notEqual(s.fighters[1].st, 'held'); assert.notEqual(s.fighters[0].st, 'hold'); assert.equal(s.fighters[1].dmg, 0);
+  let t = duel(); t.fighters[1].dmg = 800; t = play(t, 1, GRAB); t = play(t, GRABS.f1 + 1); assert.ok(t.fighters[0].lag > lag);
+});
+test('つかんでいる側が攻撃されると、相手は放される', () => {
+  let s = createMatch({stage: 'summit', stocks: 3, players: [{char: 'astral'}, {char: 'elfin'}, {char: 'astral'}]}); s.fighters[0].x = 0; s.fighters[0].face = 1; s.fighters[1].x = 900; s.fighters[2].x = -1100; s.fighters[2].face = 1;
+  const p = (n, a = 0, b = 0, c = 0) => { for (let i = 0; i < n; i++) s = step(s, [a, b, c]); };
+  p(1, GRAB); p(GRABS.f1 + 1); assert.equal(s.fighters[1].st, 'held'); p(1, 0, 0, ATTACK); p(12); assert.ok(s.fighters[0].dmg > 0); assert.notEqual(s.fighters[1].st, 'held');
+});
+test('つかみ中の関係も状態の一部（コピーとハッシュ）', () => { const s = held(), c = clone(s); assert.equal(hash(c), hash(s)); c.fighters[1].partner = -1; assert.notEqual(hash(c), hash(s)); assert.deepEqual(JSON.parse(JSON.stringify(s)), s); });
+test('ジャンプの着地には硬直がある。急降下で着地すると少し長い', () => {
+  const A = CHARS.astral, f = spawn(); run(f, A.jumpSquat + 1, JUMP); while (!f.ground) run(f, 1, 0); assert.equal(f.st, 'land'); assert.equal(f.lag, 4);
+  run(f, 3, RIGHT | RUN); assert.equal(f.st, 'land', '硬直中は動けない'); assert.equal(f.vx, 0); run(f, 1, 0); assert.equal(f.st, 'idle');
+  const g = spawn(); run(g, A.jumpSquat + 1, JUMP); while (g.vy > -20) run(g, 1, 0); run(g, 1, DOWN); while (!g.ground) run(g, 1, DOWN); assert.equal(g.lag, 6);
+});

@@ -1,7 +1,7 @@
 // 当たり判定、ダメージ、吹っ飛び、ヒットストップ
 import {div, clamp, cosd, sind} from './fix.js';
 import {CHARS} from './chars.js';
-import {MOVES} from './moves.js';
+import {MOVES, GRABS, THROWS} from './moves.js';
 import {intangible, breakGuard, GUARD} from './fighter.js';
 
 const SPEED = 196;        // 吹っ飛ばしの強さ → 速度（kb × SPEED / 100 単位/フレーム）
@@ -66,6 +66,56 @@ export function touches(v, hx, hy, r0) {
   return dx * dx + dy * dy <= r * r;
 }
 export const hittable = v => v.st !== 'dead' && v.inv === 0 && !intangible(v);
+
+// つかみ関係を解く。つかんだ側は少し隙ができ、つかまれた側は軽く浮いて離れる
+function release(a, v) {
+  a.partner = -1; v.partner = -1;
+  if (a.st === 'hold') { a.st = 'land'; a.t = 0; a.lag = GRABS.releaseLag; }
+  if (v.st === 'held') { v.st = 'air'; v.t = 0; v.ground = false; v.plat = -2; v.vx = a.face * 70; v.vy = 110; v.jumps = 1; }
+}
+// つかみの進行: つかむ → つかみ攻撃 / 投げ / 時間切れで放す。inputs は今の入力、prev は 1 フレーム前の入力
+export function resolveGrabs(state, inputs, prev) {
+  const fs = state.fighters;
+  // どちらかが役を外れていたら（攻撃された・撃墜されたなど）関係を解く
+  for (const f of fs) {
+    if (f.partner < 0) continue;
+    const p = fs[f.partner], ok = p.partner === f.slot && ((f.st === 'hold' && p.st === 'held') || (f.st === 'held' && p.st === 'hold'));
+    if (!ok) { if (f.st === 'hold') release(f, p); else if (p.st === 'hold') release(p, f); else { if (p.partner === f.slot) release(p, f); else release(f, f); } }
+  }
+  for (const a of fs) {
+    if (a.st !== 'grab' || a.hitlag > 0 || a.t < GRABS.f0 || a.t > GRABS.f1) continue;
+    let best = null, bd = 0;
+    for (const v of fs) {
+      if (v === a || !hittable(v) || v.partner >= 0 || v.st === 'break') continue;
+      const dx = (v.x - a.x) * a.face, dy = v.y - a.y;
+      if (dx < -150 || dx > GRABS.reach + CHARS[v.char].width || dy < -900 || dy > 1100) continue;
+      if (!best || dx < bd) { best = v; bd = dx; }
+    }
+    if (!best) continue;
+    const v = best;
+    a.st = 'hold'; a.t = 0; a.vx = 0; a.partner = v.slot; a.pc = 0; a.lag = GRABS.hold + div(v.dmg, 10);
+    v.st = 'held'; v.t = 0; v.partner = a.slot; v.move = ''; v.hitIds = []; v.charge = 0; v.hitstun = 0; v.dk = ''; v.lag = 0; v.ff = false; v.vx = 0; v.vy = 0; v.pull = 0;
+    state.events.push({k: 'grab', slot: a.slot, x: v.x, y: v.y + 1000, v: 0});
+  }
+  for (const a of fs) {
+    if (a.st !== 'hold' || a.partner < 0) continue;
+    const v = fs[a.partner], inp = inputs[a.slot] | 0, old = prev[a.slot] | 0;
+    v.x = a.x + a.face * GRABS.offset; v.y = a.y; v.ground = a.ground; v.plat = a.plat; v.face = -a.face; v.vx = 0; v.vy = 0;
+    if (a.hitlag > 0) continue;
+    const x = inp & 1 ? -1 : inp & 2 ? 1 : 0, y = inp & 4 ? 1 : inp & 8 ? -1 : 0, px = old & 1 ? -1 : old & 2 ? 1 : 0, py = old & 4 ? 1 : old & 8 ? -1 : 0;
+    const fresh = (x !== 0 && x !== px) || (y !== 0 && y !== py);
+    if ((x !== 0 || y !== 0) && a.t >= 2 && (fresh || a.t >= 14)) {
+      const id = y > 0 ? 'u' : y < 0 ? 'd' : x === a.face ? 'f' : 'b';
+      if (id === 'b') { a.face = -a.face; v.x = a.x + a.face * GRABS.offset; }
+      a.partner = -1; v.partner = -1; a.st = 'throw'; a.t = 0; a.lag = GRABS.throwLag; v.st = 'hitstun';
+      state.events.push({k: 'throw', slot: a.slot, x: v.x, y: v.y + 1000, v: 0});
+      land(state, a, v, THROWS[id], 1000, a.face, v.x, v.y + 1000);
+    } else if ((inp & 16) && !(old & 16) && a.pc === 0) {
+      v.dmg = v.dmg + GRABS.pummel > MAX_DMG ? MAX_DMG : v.dmg + GRABS.pummel; a.pc = GRABS.pummelGap;
+      state.events.push({k: 'hit', slot: v.slot, x: v.x, y: v.y + 1000, v: GRABS.pummel});
+    } else if (a.t >= a.lag) release(a, v);
+  }
+}
 
 // そのフレームに当たった組をすべて集めてから、まとめて反映する（相打ちを公平にするため）
 export function resolveHits(state) {
