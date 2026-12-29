@@ -26,7 +26,7 @@ export const DODGE = {
 // ガード: 体を包むバリア。max 耐久の上限、drain 出している間に毎フレーム減る量、regen 出していない間に毎フレーム戻る量、
 // dmgMul 受けた技のダメージ × この値だけ耐久が減る、minHold 最低限出るフレーム、release 解くときの隙、
 // pop 割れたときに打ち上がる速さ、stun 割れて着地したあと動けないフレーム、after 動けるようになったときの耐久
-export const GUARD = {max: 5000, drain: 14, regen: 7, dmgMul: 12, minHold: 3, release: 11, just: 5, pop: 300, stun: 240, after: 1500};
+export const GUARD = {max: 5000, drain: 15, regen: 8, dmgMul: 119, minHold: 3, release: 11, just: 5, pop: 300, stun: 360, stunMin: 90, mash: 4, after: 1500};
 // 崖つかまり: lock つかまってから動けないフレーム、noInv 無敵のない最初のフレーム数、inv 何回目のつかまりかで決まる無敵フレーム（6 回目はつかめない）、
 // regrab 離してからつかみ直せるまで、hang つかまっていられる上限、up その場上がり・roll 回避上がりの全体フレーム、jumpInv ジャンプ上がりの無敵
 export const LEDGE = {lock: 19, noInv: 2, inv: [60, 46, 32, 18, 6], regrab: 30, hang: 360, up: 32, roll: 46, jumpInv: 12, hangX: 350, hangY: 1650, reachX: 750, upX: 500, rollX: 2000, atkX: 600};
@@ -76,7 +76,7 @@ function land(f, plat, y, ev, ix = 0) {
   f.hitstun = 0; f.dk = ''; f.airDodged = false; f.noUp = false;
   const broken = f.st === 'break';
   f.ground = true; f.plat = plat; f.y = y; f.vy = 0; f.jumps = 1; f.ff = false; f.dropT = 0; f.sj = false; f.lc = 0;
-  f.st = broken ? 'stun' : 'land'; f.t = 0; f.lag = broken ? GUARD.stun : lag; f.move = ''; f.hitIds = [];
+  f.st = broken ? 'stun' : 'land'; f.t = 0; f.lag = broken ? (GUARD.stun - div(f.dmg, 10) < GUARD.stunMin ? GUARD.stunMin : GUARD.stun - div(f.dmg, 10)) : lag; f.move = ''; f.hitIds = [];
   if (tumbling) {
     // 吹っ飛ばされて地面に落ちた: 直前にガード（つかみ）を押していれば受け身、そうでなければダウン
     f.lag = 0; f.vx = 0;
@@ -309,6 +309,8 @@ function move(f, inp, prevInp, stage, ev, use) {
       f.vx = approach(f.vx, 0, c.friction * 3);
     } else if (f.st === 'stun') {
       f.vx = approach(f.vx, 0, c.friction);
+      // ボタンを押す・方向を入れ直すたびに少し早く動けるようになる（1 フレームに 1 回ぶん）
+      if ((inp & ~prevInp & EDGE) !== 0 || (I.x !== 0 && I.x !== P.x) || (I.y !== 0 && I.y !== P.y)) f.lag -= GUARD.mash;
       if (f.t >= f.lag) { f.st = 'idle'; f.t = 0; f.lag = 0; f.sh = GUARD.after; }
     } else if (f.st === 'shield') {
       f.vx = approach(f.vx, 0, c.friction);

@@ -70,7 +70,7 @@ test('回避で攻撃をすり抜け、当たらない時間が切れた後は�
   let s = duel(); s = step(s, [0, SHIELD | DOWN]); for (let i = 0; i < DODGE.spot.i0 - h.f0 + 1; i++) s = step(s, [0, 0]); s = step(s, [ATTACK, 0]); for (let i = 0; i < h.f1 + 2; i++) s = step(s, [0, 0]);
   assert.equal(s.fighters[1].dmg, 0, 'すり抜ける');
   let t = duel(); t = step(t, [0, SHIELD | DOWN]); for (let i = 0; i < DODGE.spot.i1 - h.f0 + 1; i++) t = step(t, [0, 0]); t = step(t, [ATTACK, 0]); for (let i = 0; i < h.f1 + 2; i++) t = step(t, [0, 0]);
-  assert.equal(t.fighters[1].dmg, h.dmg, '終わり際の隙には当たる');
+  assert.equal(t.fighters[1].dmg, Math.trunc(h.dmg * 1.05), '終わり際の隙には当たる');
 });
 test('攻撃を受けると、空中回避がもう一度使えるようになる', () => {
   let s = createMatch({stage: 'altar', stocks: 3, players: [{char: 'astral'}, {char: 'elfin'}]}); s.fighters[0].x = 0; s.fighters[0].face = 1;

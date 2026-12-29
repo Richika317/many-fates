@@ -22,7 +22,7 @@ test('ガードは出してすぐには解けない（一瞬だけ押しても�
 test('ガード中に攻撃を受けると、％は増えず、耐久が技の強さぶん減る', () => {
   let s = duel(); s = play(s, 3, 0, SHIELD); const before = s.fighters[1].sh; s = play(s, 1, ATTACK, SHIELD); s = play(s, jab.f0, 0, SHIELD);
   const [a, v] = s.fighters;
-  assert.equal(v.dmg, 0); assert.equal(v.st, 'shield'); assert.equal(v.sh, before - GUARD.drain * (jab.f0 + 1) - jab.dmg * GUARD.dmgMul);
+  assert.equal(v.dmg, 0); assert.equal(v.st, 'shield'); assert.equal(v.sh, before - GUARD.drain * (jab.f0 + 1) - Math.trunc(Math.trunc(jab.dmg * 1.05) * GUARD.dmgMul / 10));
   assert.ok(a.hitlag > 0 && v.hitlag > 0); assert.ok(v.hitstun > 0); assert.ok(v.vx > 0, '攻撃側から離れる向きに押される');
   assert.ok(s.events.some(e => e.k === 'guard' && e.slot === 1)); assert.ok(!s.events.some(e => e.k === 'hit'));
 });
@@ -37,12 +37,12 @@ test('耐久が尽きるとガードが割れて打ち上げられ、着地後�
   assert.ok(s.events.some(e => e.k === 'break' && e.slot === 1));
   while (!s.fighters[1].ground) s = play(s, 1, 0, LEFT | JUMP | ATTACK);
   assert.equal(s.fighters[1].st, 'stun'); const x = s.fighters[1].x;
-  s = play(s, GUARD.stun - 2, 0, RIGHT | JUMP); assert.equal(s.fighters[1].st, 'stun'); assert.equal(s.fighters[1].x, x, '動けない');
+  s = play(s, GUARD.stun - 2, 0, 0); assert.equal(s.fighters[1].st, 'stun'); assert.equal(s.fighters[1].x, x, '動けない');
   s = play(s, 3, 0, 0); assert.equal(s.fighters[1].st, 'idle'); assert.ok(s.fighters[1].sh >= GUARD.after && s.fighters[1].sh < GUARD.max);
 });
 test('ガードが割れて動けない間は攻撃が当たる', () => {
   let s = duel(); s.fighters[1].st = 'stun'; s.fighters[1].lag = GUARD.stun; s.fighters[1].sh = 0;
-  s = play(s, 1, ATTACK, SHIELD); s = play(s, jab.f0 + 1, 0, SHIELD); assert.equal(s.fighters[1].dmg, jab.dmg);
+  s = play(s, 1, ATTACK, SHIELD); s = play(s, jab.f0 + 1, 0, SHIELD); assert.equal(s.fighters[1].dmg, Math.trunc(jab.dmg * 1.05));
 });
 test('押しっぱなしで耐久が尽きても割れる', () => { const f = spawn(); f.sh = GUARD.drain * 5; run(f, 4, SHIELD); assert.equal(f.st, 'shield'); run(f, 4, SHIELD); assert.equal(f.st, 'break'); assert.equal(f.sh, 0); });
 test('ガードから方向を入れると前後回避、下でその場回避、ジャンプで跳べる', () => {

@@ -10,8 +10,6 @@ const STUN = 4;           // ひるみ = kb × STUN / 10
 const CROUCH_KB = 85;     // しゃがんでいる相手への吹っ飛ばしは 0.85 倍
 const TUMBLE_KB = 80;
 const REPEAT_MEMORY = 9;  // 直近何回ぶんの「当てた技」を覚えておくか
-const REPEAT_STEP = 60;   // 同じ技が記録に 1 回あるごとに、ダメージ（と吹っ飛ばし）が 6％ 下がる
-const REPEAT_MIN = 550;   // 下がっても 55％ まで
 const HEAT_FROM = 350, HEAT_TO = 1500, HEAT_MAX = 10;   // 自分の％が 35％ を超えると吹っ飛ばしが伸び、150％ で最大 +10％    // これ以上で「吹っ飛び」状態になる
 const MAX_DMG = 9990;     // ％の上限（999.0％）
 const CHARGE_BONUS = 400; // 最大ためでダメージ 1.4 倍
@@ -27,7 +25,16 @@ export function knockback(dmgAfter, weight, hit, chargeMul) {
 }
 
 // 1 回ぶんの「当たった」を反映する。a: 当てた側（飛び道具なら撃った人、ヒットストップは受けない）、dir: 飛ばす向き
-export function land(state, a, v, h, mul, dir, hx, hy, proj = false) {
+// ワンパターン相殺の倍率（× 100000）。q: 直近に当てた技（新しいものが後ろ）。記録に無ければ 1.05 倍、あれば新しい位置ほど大きく下がる
+const STALE = [9000, 8545, 7635, 6790, 5945, 5035, 4255, 3345, 2500];
+export function staleMul(q, move) {
+  let cut = 0;
+  for (let i = 0; i < q.length && i < STALE.length; i++) if (q[q.length - 1 - i] === move) cut += STALE[i];
+  return cut === 0 ? 105000 : 100000 - cut;
+}
+// 吹っ飛ばしの計算に使うダメージの倍率: 相殺で変わったぶんの 0.3 倍だけ変わる
+export const kbDamageMul = rep => 100000 + div(3 * (rep - 100000), 10);
+export function land(state, a, v, h, mul, dir, hx, hy, proj = false, kbMul = mul) {
   // ヒットストップ = INT(ダメージ × 0.65 + 6)。ガード硬直 = INT(ダメージ × 0.8 + 2)、最大 59F。どちらも補正は今はどの技も 1
   const dmg = div(h.dmg * mul, 1000), lag = div((dmg * 65 + 6000) * (h.hl || 100) * (h.elec ? 15 : 10), 1000000);   // 補正 = 技ごとの倍率 hl（％）× 電撃なら 1.5
   if (v.st === 'shieldoff' && v.t < GUARD.just) {
@@ -38,7 +45,7 @@ export function land(state, a, v, h, mul, dir, hx, hy, proj = false) {
   }
   if (v.st === 'shield') {
     // ガードで受けた: ％は増えず、耐久が減って少し押される。尽きたら割れる
-    v.sh -= dmg * GUARD.dmgMul; v.hitstun = div(dmg * 8, 100) + 2 > 59 ? 59 : div(dmg * 8, 100) + 2; v.vx = dir * (40 + div(dmg * 6, 10));
+    v.sh -= div(dmg * GUARD.dmgMul, 10); v.hitstun = div(dmg * 8, 100) + 2 > 59 ? 59 : div(dmg * 8, 100) + 2; v.vx = dir * (40 + div(dmg * 6, 10));
     const gl = div(lag * 67, 100);   // ガードさせたときは 0.67 倍
     if (!proj) a.hitlag = gl; v.hitlag = gl;
     state.events.push({k: 'guard', slot: v.slot, x: hx, y: hy, v: dmg});
@@ -53,7 +60,7 @@ export function land(state, a, v, h, mul, dir, hx, hy, proj = false) {
     if (!proj) a.hitlag = lag; v.hitlag = lag; state.events.push({k: 'hit', slot: v.slot, x: hx, y: hy, v: dmg}); return;
   }
   if (h.drag) { v.vx = a.vx; v.vy = a.vy; v.ground = false; v.plat = -2; v.hitstun = 7; v.st = 'hitstun'; v.t = 0; v.move = ''; v.hitIds = []; v.dk = ''; v.lag = 0; if (!proj) a.hitlag = 2; v.hitlag = 2; state.events.push({k: 'hit', slot: v.slot, x: hx, y: hy, v: dmg}); return; }
-  let kb = knockback(v.dmg, CHARS[v.char].weight, h, mul); if (v.st === 'crouch') kb = div(kb * CROUCH_KB, 100);
+  let kb = knockback(v.dmg, CHARS[v.char].weight, h, kbMul); if (v.st === 'crouch') kb = div(kb * CROUCH_KB, 100);
   const heat = a.dmg <= HEAT_FROM ? 0 : a.dmg >= HEAT_TO ? HEAT_TO - HEAT_FROM : a.dmg - HEAT_FROM; kb = div(kb * (1000 + div(HEAT_MAX * 10 * heat, HEAT_TO - HEAT_FROM)), 1000);
   const sp = div(kb * SPEED, 100);
   v.vx = div(sp * cosd(h.angle) * dir, 1024);
@@ -145,9 +152,10 @@ export function resolveHits(state) {
   }
   for (const {a, v, h, m, hx, hy, key} of found) {
     // 同じ技を続けて当てるほど弱くなる。1 回の振りにつき記録は 1 つ
-    if (a.rep === undefined || a.repT !== a.move + ':' + state.frame) { const n = a.q.filter(x => x === a.move).length; a.rep = 1000 - REPEAT_STEP * n < REPEAT_MIN ? REPEAT_MIN : 1000 - REPEAT_STEP * n; a.repT = a.move + ':' + state.frame; a.bonus = a.boost; a.boost = 0; if (a.hitIds.length === 0) { a.q.push(a.move); if (a.q.length > REPEAT_MEMORY) a.q.shift(); } }
+    if (a.rep === undefined || a.repT !== a.move + ':' + state.frame) { a.rep = staleMul(a.q, a.move); a.repT = a.move + ':' + state.frame; a.bonus = a.boost; a.boost = 0; if (a.hitIds.length === 0) { a.q.push(a.move); if (a.q.length > REPEAT_MEMORY) a.q.shift(); } }
     // アース・ガードでためたぶん（受けたダメージの 1.3 倍）を、この 1 回の斬撃に上乗せする
-    const mul = div(div((m.charge ? 1000 + div(CHARGE_BONUS * a.charge, m.charge.max) : 1000) * a.rep, 1000) * (h.dmg + (a.bonus || 0)), h.dmg);
+    const cm0 = m.charge ? 1000 + div(CHARGE_BONUS * a.charge, m.charge.max) : 1000;
+    const mul = div(div(cm0 * a.rep, 100000) * (h.dmg + (a.bonus || 0)), h.dmg), kbMul = div(div(cm0 * kbDamageMul(a.rep), 100000) * (h.dmg + (a.bonus || 0)), h.dmg);
     a.hitIds.push(key);
     // 反撃の構え中に攻撃された: 構えた側は無傷で、攻撃した側が受ける
     const cm = v.st === 'attack' ? MOVES[v.char][v.move].counter : null;
@@ -157,7 +165,7 @@ export function resolveHits(state) {
       land(state, v, a, {dmg: back < 80 ? 80 : back, angle: 45, kb: 45, kbg: 85}, 1000, dir, a.x, a.y + 1000);
       continue;
     }
-    land(state, a, v, h, mul, a.face, hx, hy);
+    land(state, a, v, h, mul, a.face, hx, hy, false, kbMul);
   }
   for (const f of fs) { delete f.rep; delete f.repT; delete f.bonus; }
 }

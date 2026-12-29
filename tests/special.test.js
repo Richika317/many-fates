@@ -77,5 +77,5 @@ test('アース・ガード: 構えている間は吹き飛ばされず、受け
   let s = mk('astral', 'astral', 1000); s.fighters[1].face = -1; s = play(s, 5, SPECIAL | DOWN, 0); s = play(s, 1, 0, ATTACK); s = play(s, 10);
   const a = s.fighters[0]; assert.ok(a.dmg > 0); assert.equal(a.move, 'dspecial'); assert.equal(a.x, 0, '動かされない'); assert.ok(a.boost > 0);
   s = play(s, 80); Object.assign(s.fighters[1], {x: 1100, st: 'idle', hitstun: 0, hitlag: 0, vx: 0, vy: 0, y: 0, ground: true, plat: -1}); const before = s.fighters[1].dmg, boost = s.fighters[0].boost;
-  s = play(s, 1, ATTACK); s = play(s, 20); assert.equal(s.fighters[1].dmg - before, MOVES.astral.jab1.hits[0].dmg + boost, '受けたぶんの 1.3 倍が上乗せされる'); assert.equal(boost, Math.trunc(MOVES.astral.jab1.hits[0].dmg * 1.3)); assert.equal(s.fighters[0].boost, 0, '1 回で消える');
+  s = play(s, 1, ATTACK); s = play(s, 20); assert.equal(s.fighters[1].dmg - before, Math.trunc((MOVES.astral.jab1.hits[0].dmg + boost) * 1.05), '受けたぶんの 1.3 倍が上乗せされる'); assert.equal(boost, Math.trunc(Math.trunc(MOVES.astral.jab1.hits[0].dmg * 1.05) * 1.3)); assert.equal(s.fighters[0].boost, 0, '1 回で消える');
 });
