@@ -1,6 +1,6 @@
 // ファイター 1 体の状態と移動。ここは整数だけで計算する
 import {clamp, sign, abs, div} from './fix.js';
-import {unpack} from './input.js';
+import {unpack, ATTACK, SPECIAL, JUMP, SHIELD, GRAB, C_LEFT, C_RIGHT, C_UP, C_DOWN, RUN, LEFT, RIGHT, UP, DOWN} from './input.js';
 import {CHARS} from './chars.js';
 import {MOVES, GRABS} from './moves.js';
 
@@ -34,6 +34,19 @@ export const LEDGE = {lock: 19, noInv: 2, inv: [60, 46, 32, 18, 6], regrab: 30, 
 // spot その場受け身・roll 移動受け身の全体、inv どちらも無敵のフレーム、downWait ダウンしてから起き上がれるまで、downAuto 放置で自動的に起き上がるまで、
 // riseS その場起き上がり・riseR 転がり起き上がりの全体、riseInv 起き上がりの無敵
 export const TECH = {early: 12, lockout: 28, spot: 26, roll: 40, inv: 20, downWait: 25, downAuto: 90, riseS: 30, riseR: 35, riseInv: 22, speed: 64};
+// 先行入力: frames 動けるようになる何フレーム前から受け付けるか（押したフレームを含む）、dashFrom ダッシュはこのフレーム前から、dashHold 最低これだけ倒し続ける
+export const BUFFER = {frames: 10, dashFrom: 6, dashHold: 2};
+const EDGE = ATTACK | SPECIAL | JUMP | SHIELD | GRAB | C_LEFT | C_RIGHT | C_UP | C_DOWN;   // 「押した瞬間」を見るボタン
+const FREE = {idle: 1, walk: 1, dash: 1, crouch: 1, turn: 1, air: 1};                        // 自由に動ける状態
+const BUSY = {land: 1, shieldoff: 1, attack: 1, dodge: 1, hitstun: 1, tumble: 1, throw: 1, tech: 1, getup: 1, grab: 1, stun: 1};   // 終わると動けるようになる状態
+// 動けない間に押したボタンを覚える（ヒットストップ中も呼ぶ）
+export function bufferInput(f, inp, prevInp) {
+  if (f.bt > 0) f.bt--;
+  if ((inp & ~prevInp & EDGE) === 0) return false;
+  const x = inp & LEFT ? -1 : inp & RIGHT ? 1 : 0, y = inp & UP ? 1 : inp & DOWN ? -1 : 0, px = prevInp & LEFT ? -1 : prevInp & RIGHT ? 1 : 0, py = prevInp & UP ? 1 : prevInp & DOWN ? -1 : 0;
+  f.bi = inp; f.bt = BUFFER.frames; f.bx = x !== 0 && x !== px ? 0 : f.tapX; f.by = y !== 0 && y !== py ? 0 : f.tapY;
+  return true;
+}
 const ROLL_SPEED = 110, ROLL_FROM = 4, ROLL_TO = 19;   // 前後回避で進む速さと、進むフレームの範囲
 const AIR_DODGE_SPEED = 300, AIR_DODGE_MOVE = 18;       // 方向つき空中回避の初速と、進むフレーム数（その間は落ちない）
 const AIR_DODGE_LAND_LAG = 10;                          // その場の空中回避中に着地したときの硬直
@@ -47,7 +60,7 @@ export function newFighter(slot, charId, spawn, stocks) {
   return {slot, char: charId, x: spawn.x, y: spawn.y, vx: 0, vy: 0, face: spawn.x > 0 ? -1 : 1, ground: true, plat: -1,
     st: 'idle', t: 0, jumps: 1, dmg: 0, stocks, inv: 0, hitlag: 0, hitstun: 0, move: '', hitIds: [], gauge: 0,
     dropT: 0, lag: 0, ff: false, charge: 0, tapX: 99, tapY: 99,
-    dk: '', di0: 0, di1: 0, ddx: 0, ddy: 0, airDodged: false, stale: 0, staleT: 0, dmx: 0, sh: GUARD.max, q: [], shot: false, noUp: false, pull: 0, pvx: 0, pvy: 0, boost: 0, partner: -1, pc: 0, sj: false, lc: 0, lgT: 0, tkT: 0, tkL: 0, lastInp: 0};
+    dk: '', di0: 0, di1: 0, ddx: 0, ddy: 0, airDodged: false, stale: 0, staleT: 0, dmx: 0, sh: GUARD.max, q: [], shot: false, noUp: false, pull: 0, pvx: 0, pvy: 0, boost: 0, partner: -1, pc: 0, sj: false, lc: 0, lgT: 0, tkT: 0, tkL: 0, bi: 0, bt: 0, bx: 99, by: 99, fr: 0, lastInp: 0};
 }
 
 // 今立っている面（地面か床）
@@ -67,7 +80,7 @@ function land(f, plat, y, ev, ix = 0) {
   if (tumbling) {
     // 吹っ飛ばされて地面に落ちた: 直前にガード（つかみ）を押していれば受け身、そうでなければダウン
     f.lag = 0; f.vx = 0;
-    if (f.tkT > 0) { f.st = 'tech'; f.dk = ix !== 0 ? 'techR' : 'techS'; f.ddx = ix; f.lag = ix !== 0 ? TECH.roll : TECH.spot; f.inv = TECH.inv; f.tkT = 0; if (ev) ev.push({k: 'tech', slot: f.slot, x: f.x, y: f.y, v: 0}); }
+    if (f.tkT > 0) { f.st = 'tech'; f.dk = ix !== 0 ? 'techR' : 'techS'; f.ddx = ix; f.lag = ix !== 0 ? TECH.roll : TECH.spot; f.inv = TECH.inv; f.tkT = 0; f.bt = 0; if (ev) ev.push({k: 'tech', slot: f.slot, x: f.x, y: f.y, v: 0}); }
     else { f.st = 'down'; if (ev) ev.push({k: 'down', slot: f.slot, x: f.x, y: f.y, v: 0}); }
   }
   if (ev) ev.push({k: 'land', slot: f.slot, x: f.x, y: f.y, v: 0});
@@ -228,6 +241,25 @@ function getupStep(f, stage) {
 
 // 1 フレーム進める。ev を渡すと、着地などの出来事を積む
 export function stepMovement(f, inp, prevInp, stage, ev) {
+  const st0 = f.st, fresh = bufferInput(f, inp, prevInp), free = FREE[f.st] === 1;
+  let use = false;
+  if (free) {
+    if (fresh) f.bt = 0;   // 動けるときに押したボタンは、そのまま今の入力として使う
+    else if (f.bt > 0) { inp = f.bi; prevInp = f.bi & ~EDGE; f.bt = 0; use = true; }   // 覚えていた入力を、今押したものとして使う
+    else if (f.fr === 1) {
+      // 押しっぱなし: 動ける最初のフレームに、ジャンプ・弱攻撃（方向なし）・空中回避が出る
+      let m = inp & JUMP;
+      if (!f.ground) m |= inp & SHIELD;
+      else if ((inp & (LEFT | RIGHT | UP | DOWN | C_LEFT | C_RIGHT | C_UP | C_DOWN)) === 0) m |= inp & ATTACK;
+      prevInp &= ~m;
+      // ダッシュ: 動ける少し前から倒し始めて、倒し続けているときだけ
+      if (f.ground && (inp & (LEFT | RIGHT)) !== 0 && f.tapX + 1 >= BUFFER.dashHold - 1 && f.tapX + 1 <= BUFFER.dashFrom && (inp & (LEFT | RIGHT)) === (prevInp & (LEFT | RIGHT))) inp |= RUN;
+    }
+  }
+  move(f, inp, prevInp, stage, ev, use);
+  f.fr = BUSY[st0] === 1 && FREE[f.st] === 1 ? 1 : 0;   // 次のフレームが「動ける最初のフレーム」か
+}
+function move(f, inp, prevInp, stage, ev, use) {
   const c = CHARS[f.char], I = unpack(inp), P = unpack(prevInp);
   if (f.st !== 'attack') f.t++;   // 攻撃中の時間は attackControl が進める（ためで止まるため）
   if (f.inv > 0) f.inv--;
@@ -245,6 +277,7 @@ export function stepMovement(f, inp, prevInp, stage, ev) {
   if (f.st !== 'shield' && f.st !== 'break' && f.st !== 'stun' && f.sh < GUARD.max) f.sh = f.sh + GUARD.regen > GUARD.max ? GUARD.max : f.sh + GUARD.regen;
   f.tapX = I.x !== 0 && I.x !== P.x ? 0 : f.tapX < 99 ? f.tapX + 1 : 99;
   f.tapY = I.y !== 0 && I.y !== P.y ? 0 : f.tapY < 99 ? f.tapY + 1 : 99;
+  if (use) { f.tapX = f.bx; f.tapY = f.by; }   // 覚えていた入力は、押したときのはじき具合で扱う
 
   if (f.ground) {
     if (f.st === 'jumpsquat') {
@@ -365,7 +398,7 @@ export function stepMovement(f, inp, prevInp, stage, ev) {
       else if (px >= g.x1) { f.x = g.x1; f.vx = 0; }
       else { f.y = g.y - g.depth; if (f.vy > 0) f.vy = 0; }
       // 壁・天井への受け身: その場で止まって、すぐ動けるようになる
-      if (f.st === 'tumble' && f.tkT > 0) { f.vx = 0; f.vy = 0; f.st = 'air'; f.t = 0; f.hitstun = 0; f.inv = TECH.inv; f.tkT = 0; if (ev) ev.push({k: 'tech', slot: f.slot, x: f.x, y: f.y + 900, v: 0}); }
+      if (f.st === 'tumble' && f.tkT > 0) { f.vx = 0; f.vy = 0; f.st = 'air'; f.t = 0; f.hitstun = 0; f.inv = TECH.inv; f.tkT = 0; f.bt = 0; if (ev) ev.push({k: 'tech', slot: f.slot, x: f.x, y: f.y + 900, v: 0}); }
     }
     if (f.vy <= 0) {
       if (py >= g.y && f.y <= g.y && f.x >= g.x0 && f.x <= g.x1) land(f, -1, g.y, ev, I.x);

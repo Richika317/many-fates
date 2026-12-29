@@ -44,7 +44,7 @@ test('落下中に下を弾くと急降下する', () => {
 test('上昇中に下を押しても急降下しない', () => { const f = spawn(); run(f, A.jumpSquat + 1, JUMP); run(f, 2, DOWN); assert.ok(f.vy > 0); });
 test('すり抜け床は下から通り抜けて上に着地でき、下を弾くと降りられる', () => {
   const f = spawn('astral', PX, 0); run(f, A.jumpSquat + 1, JUMP);
-  let passed = false; for (let i = 0; i < 200; i++) { run(f, 1, JUMP); if (!f.ground && f.y > P0.y) passed = true; }
+  let passed = false; for (let i = 0; i < 200; i++) { run(f, 1, i < 20 ? JUMP : 0); if (!f.ground && f.y > P0.y) passed = true; }
   assert.ok(passed, '床より上まで上がる'); assert.equal(f.y, P0.y); assert.equal(f.plat, 0); assert.equal(f.ground, true); assert.equal(f.st, 'idle');
   run(f, 3, DOWN); assert.equal(f.ground, false, '床から降りる');
   run(f, 200, 0); assert.equal(f.y, 0); assert.equal(f.plat, -1);
