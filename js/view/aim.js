@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import {MOVES} from '../sim/moves.js';
 import {solveLeg} from './footlock.js';
+import {smooth, BLADE} from './heavy.js';
 const D = Math.PI / 180, v = () => new THREE.Vector3(), Q = () => new THREE.Quaternion();
 // キー: [フレーム, どの判定をねらうか（null なら e をそのまま使う）, e（ねらいからのずれ）, a]
 const flat = (h, i, a0, a1) => [[h.f0 - 6, i, 8, a0 * 2.4], [h.f0, i, 0, a0], [h.f1, i, 0, a1], [h.f1 + 4, i, 4, a1 * 2]];      // 横に薙ぐ
@@ -52,13 +53,12 @@ const ROD = {
   dair: () => [[3, null, -70, 10, .4], [5.4, null, -84, 4, .3], [7, null, -88, 0, .97], [10, null, -88, 0, .99], [18, null, -88, 0, .96]],
 };
 const plans = {};
-const planOf = (c, id) => { const k = c + id; if (!(k in plans)) { const m = MOVES[c][id], p = (c === 'astral' ? SWORD : ROD)[id] || (ONLY[id] ? ONLY[id][c] : PLAN[id]); plans[k] = p && m ? p(m, c) : null; } return plans[k]; };
-const at = (K, t, S, hits, face, x, y) => {
-  let i = 0; while (i < K.length - 2 && t > K[i + 1][0]) i++;
-  const [p, q] = [K[i], K[i + 1]], u = THREE.MathUtils.clamp((t - p[0]) / (q[0] - p[0]), 0, 1);
-  const elev = k => { if (k[1] === null) return k[2]; const h = hits[k[1]], dx = Math.abs(x + h.x * face - S.x * 1000), dy = y + h.y - S.y * 1000; return Math.atan2(dy, Math.max(250, dx)) / D + k[2]; };
-  const e = (elev(p) + (elev(q) - elev(p)) * u) * D, a = (p[3] + (q[3] - p[3]) * u) * D;
-  at.reach = p[4] === undefined ? 0 : p[4] + (q[4] - p[4]) * u;
+const planOf = (c, id) => { const k = c + id; if (!(k in plans)) { const m = MOVES[c][id], p = c === 'astral' && BLADE[id] ? () => BLADE[id] : (c === 'astral' ? SWORD : ROD)[id] || (ONLY[id] ? ONLY[id][c] : PLAN[id]); plans[k] = p && m ? p(m, c) : null; } return plans[k]; };
+// part: 0 = 刃、1 = 腕（キーに腕の角度があればそれを使い、なければ刃と同じ通り道を少し先に通る）
+const at = (K, t, S, hits, face, x, y, part = 0) => {
+  const X = K.map(k => k[0]), elev = k => { if (k[1] === null) return k[2]; const h = hits[k[1]], dx = Math.abs(x + h.x * face - S.x * 1000), dy = y + h.y - S.y * 1000; return Math.atan2(dy, Math.max(250, dx)) / D + k[2]; };
+  const own = part && K[0].length > 6, e = smooth(X, K.map(k => own ? k[5] : elev(k)), t) * D, a = smooth(X, K.map(k => own ? k[6] : k[3]), t) * D;
+  at.reach = K[0][4] === undefined ? 0 : smooth(X, K.map(k => k[4]), t);
   return v().set(Math.cos(e) * Math.cos(a) * face, Math.sin(e), Math.cos(e) * Math.sin(a) * face);
 };
 const S = v(), P = v(), T = v(), B = v(), C = v(), pq = Q(), q = Q();
@@ -69,10 +69,11 @@ function point(n, d, w) { n.weaponR.localToWorld(B.copy(TIP)); n.weaponR.localTo
 // t: 技の何フレーム目か（小数可）
 export function aimWeapon(n, f, t) {
   const K = planOf(f.char, f.move); if (f.skipAim || !K || !n.armR || !n.foreR || !n.handR || !n.weaponR) return;
-  const t0 = K[0][0], t1 = K[K.length - 1][0], ts = Math.max(0, t0 - 5), w0 = THREE.MathUtils.clamp(Math.min((t - ts) / Math.min(5, Math.max(2, t0 + 1.5 - ts)), (t1 + 9 - t) / 9), 0, 1), w = w0 * w0 * (3 - 2 * w0); if (w <= 0) return;
+  const t0 = K[0][0], t1 = K[K.length - 1][0], out = Math.max(9, MOVES[f.char][f.move].total - t1), ts = Math.max(0, t0 - 5), w0 = THREE.MathUtils.clamp(Math.min((t - ts) / Math.min(5, Math.max(2, t0 + 1.5 - ts)), (t1 + out - t) / out), 0, 1), w = w0 * w0 * (3 - 2 * w0); if (w <= 0) return;
   const hits = MOVES[f.char][f.move].hits; n.armR.getWorldPosition(S); n.handR.getWorldPosition(P);
   // 肩 → ひじ → 手首の順に動き、武器の先は少し遅れてついてくる
-  const arm = at(K, t + 1, S, hits, f.face, f.x, f.y), blade = at(K, t, S, hits, f.face, f.x, f.y), hit = hits.some(h => t >= h.f0 - 2 && t <= h.f1 + 1), len = n.armR.getWorldPosition(v()).distanceTo(n.foreR.getWorldPosition(B)) + n.foreR.getWorldPosition(B).distanceTo(P);
+  // 振りはじめは腕が刃より大きく先に行き、当たるころに刃が追いつく
+  const h0 = hits.length ? hits[0].f0 : 0, lead = !h0 ? 1 : f.char === 'astral' ? 1.9 : 1.4, arm = at(K, K[0].length > 6 ? t : t + lead, S, hits, f.face, f.x, f.y, 1), blade = at(K, t, S, hits, f.face, f.x, f.y), hit = hits.some(h => t >= h.f0 - 2 && t <= h.f1 + 1), len = n.armR.getWorldPosition(v()).distanceTo(n.foreR.getWorldPosition(B)) + n.foreR.getWorldPosition(B).distanceTo(P);
   T.copy(S).addScaledVector(arm, len * (at.reach || (hit ? .95 : .78))).lerp(P, 1 - w); solveLeg(n.armR, n.foreR, n.handR, T); point(n, blade, w);
 }
 // 杖を立てて持つ（つかみ・投げ・ジャンプなど、杖で攻撃していない間）

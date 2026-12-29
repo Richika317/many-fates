@@ -34,6 +34,10 @@ function tag(slot) {
   const s = new THREE.Sprite(new THREE.SpriteMaterial({map: new THREE.CanvasTexture(c), depthTest: false, transparent: true})); s.scale.set(.9, .45, 1); s.renderOrder = 10; return s;
 }
 
+// 溜めの点滅の拍。溜まるほど速く、強くなる。n: 何回目の光か、k: いまの明るさ
+export function chargeBeat(f, m) {
+  const u = Math.min(1, f.charge / m.charge.max), hold = f.chold || 0, q = u < 1 ? f.charge / 11 + 3.2 * u * u : m.charge.max / 11 + 3.2 + hold / 5, n = Math.floor(q), p = q - n; return {n, k: (p < .5 ? 1 : .22) * (.40 + .30 * u)};
+}
 export class FighterView {
   static async create(scene, charId, slot) {
     const k = await makeGirl(charId, true), v = new FighterView(); v.scene = scene;
@@ -160,7 +164,7 @@ export class FighterView {
     // ためている間は振りを止める
     const m = f.st === 'attack' ? MOVES[f.char][f.move] : null, charging = m && m.charge && f.t === m.charge.from && f.charge > 0;
     // スマッシュの溜め: 力をこめて小刻みに震え、一定の間隔で体が光る。溜まるほど震えも光も速く強くなる
-    const sm = charging && !m.charge.sp && !frozen, cu = sm ? f.charge / m.charge.max : 0; this.cn = sm ? (this.cn || 0) + 1 : 0; this.shiver = sm ? Math.sin(this.cn * 2.6) * (.006 + .016 * cu) : 0; this.glow = sm ? Math.max(0, 1 - (this.cn % Math.round(16 - 9 * cu)) / 5) * (.14 + .26 * cu) : 0;
+    const sm = charging && !m.charge.sp && !frozen, cu = sm ? f.charge / m.charge.max : 0; this.cn = sm ? (this.cn || 0) + 1 : 0; this.shiver = sm ? Math.sin(this.cn * 2.6) * (.006 + .016 * cu) : 0; this.glow = sm ? chargeBeat(f, m).k : 0;
     this.rig.cs = charging ? 1e-4 : this.speed;
     // 向き: ゆっくり振り向く。後ろ向きに出す技はその間だけ反転
     const want = (f.st === 'dodge' && f.dk === 'rollF' && f.t > f.lag * .7 ? -f.face : f.face) * YAW + (seg.back ? Math.PI * f.face : 0);
@@ -225,7 +229,7 @@ export class FighterView {
     if (vic && vic.k.nodes.chest) { const q = this.grip || (this.grip = new THREE.Vector3()); vic.k.nodes.chest.getWorldPosition(q); q.x -= f.face * .1; } if (this.rw > 0 && this.grip) reachL(N, this.grip, this.rw);
     // もがく: つかまれている間は脚をばたつかせる
     if (a && a.st === 'hold') { const s = Math.sin(state.frame * .35) * .3; for (const [k, d] of [['legR', s], ['legL', -s], ['shinR', Math.abs(s)], ['shinL', Math.abs(s)]]) if (N[k]) N[k].rotateX(d); }
-    gripTwo(N, ramp('tw2', f.st === 'attack' && f.char === 'elfin' && f.move === 'dair' && f.t < 20 || f.char === 'astral' && f.st === 'attack' && (f.move === 'uspecial' && (f.t < 13 || f.t > 27) && f.t < 58 || f.move === 'sspecial' && f.t < 13), 12));
+    gripTwo(N, ramp('tw2', f.st === 'attack' && f.char === 'elfin' && f.move === 'dair' && f.t < 20 || f.char === 'astral' && f.st === 'attack' && (f.move === 'fsmash' && f.t < 47 || f.move === 'usmash' && f.t < 28 || f.move === 'ftilt' && f.t < 14 || f.move === 'dash' && f.t < 17 || f.move === 'uspecial' && (f.t < 13 || f.t > 27) && f.t < 58 || f.move === 'sspecial' && f.t < 13), 12));
     layWeapon(N, ramp('lw', f.st === 'down' && f.t > 3, 9)); if (f.ground) clearFloor(N, f.char, f.y / 1000);
     if (this.shield) this.holdShield(f, ds, adt, N);
     // 歩き・走りの間は、着いた足を床に止める
@@ -238,7 +242,7 @@ export class FighterView {
     // 無敵中は点滅、被弾時は白く光る
     this.flashT = Math.max(0, this.flashT - dt);
     // 回避で攻撃が当たらない間は、青白く光る
-    const ghost = intangible(f), dizzy = f.st === 'stun', am = mv && mv.armor && f.t >= mv.armor.f0 && f.t <= mv.armor.f1, sh = this.k.shared; sh.flashC.value.set(this.glow > 0 ? '#fff4c4' : am ? '#fff6d0' : f.st === 'frozen' ? '#a8dcff' : dizzy ? '#ffe27a' : f.inv > 0 || ghost ? '#bfe4ff' : '#ffffff');
+    const ghost = intangible(f), dizzy = f.st === 'stun', am = mv && mv.armor && f.t >= mv.armor.f0 && f.t <= mv.armor.f1, sh = this.k.shared; sh.flashC.value.set(this.glow > 0 ? '#ffe98a' : am ? '#fff6d0' : f.st === 'frozen' ? '#a8dcff' : dizzy ? '#ffe27a' : f.inv > 0 || ghost ? '#bfe4ff' : '#ffffff');
     sh.flash.value = this.flashT > 0 ? .25 + .17 * this.flashK : this.glow > 0 ? this.glow : am ? (f.t % 6 < 3 ? .3 : .08) : f.st === 'frozen' ? .3 : ghost ? .26 : dizzy ? (Math.floor(f.t / 8) % 2 ? .35 : .1) : f.inv > 0 ? (Math.floor(f.inv / 5) % 2 ? .45 : 0) : 0;
   }
   // 札の文字を変える（CPU のときなど）

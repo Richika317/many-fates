@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import {FX} from '../../ra/fx.js';
 import * as au from '../../ra/audio.js';
-import {SLOT_COLOR} from './fighterview.js';
+import {SLOT_COLOR, chargeBeat} from './fighterview.js';
 import {MOVES} from '../sim/moves.js';
 import {Vfx, makeShot, dropShot} from './vfx.js';
 
@@ -83,14 +83,26 @@ export class FxView {
   }
   // アストラルの必殺技: コマに合わせて出す。同じコマで 2 回出さない
 // スマッシュの溜め: 足元で土ぼこりが巻き、光の筋が武器へ集まる。溜まりきった瞬間に大きく光る
+  // スマッシュの溜め。始まり: 剣先がきらりと光る → 溜め中: 体の点滅（fighterview の charge）と同じ拍で、刃が光り、金属の音が高くなっていく
+  // → 最大: 大きな光と高い音 → 放した瞬間: 光がはじける
   smash(f, now) {
-    const m = MOVES[f.char][f.move], T = this.trailT, key = 'sm' + f.slot; if (!m.charge || m.charge.sp || f.t !== m.charge.from || T[key] === now) return; T[key] = now;
-    const V = THREE.Vector3, v = this.v, x = f.x / 1000, y = f.y / 1000, u = f.charge / m.charge.max, pal = f.char === 'astral' ? 'sword' : 'staff', c = new V(x - f.face * .35, y + .9, .4);
-    if (f.charge === 1) au.sfx('charge', {v: .45});
-    if (now % 5 === 0) { const a = Math.random() * 6.28, r = 1.1 + Math.random() * .5; v.streak(new V(c.x + Math.cos(a) * r, c.y + Math.sin(a) * r, .4), new V(c.x + Math.cos(a) * .35, c.y + Math.sin(a) * .35, .4), Math.random() < .5 ? 'light' : pal, .02 + .025 * u, .14); }
-    if (now % 9 === 0) v.dust(new V(x + (Math.random() - .5) * .9, y, 0), 1 + Math.round(u * 2), {v: 2 + 2 * u, size: .2 + .1 * u});
-    if (f.charge === m.charge.max && !f.chold) { v.quad('star', 'light', c, 1.1, 1.1, .3, .24, null, 8); v.quad('ring', pal, c, 1.2, 1.2, 0, .3); au.sfx('charge', {v: .6, rate: 1.7}); this.shake = Math.max(this.shake, .08); }
+    const m = MOVES[f.char][f.move], T = this.trailT, key = 'sm' + f.slot, H = this.holds || (this.holds = {}); if (!m.charge || m.charge.sp || T[key] === now) return; T[key] = now;
+    const V = THREE.Vector3, v = this.v, w = this.views[f.slot], n = w && w.k.nodes.weaponR; if (!n) return;
+    const tip = n.localToWorld(new V(0, 0, 1.0)), hilt = n.localToWorld(new V(0, 0, .12)), x = f.x / 1000, y = f.y / 1000, u = f.charge / m.charge.max, pal = f.char === 'astral' ? 'light' : 'staff', body = new V(x, y + .75, .4); tip.z += .3; hilt.z += .3;
+    if (f.t !== m.charge.from) {
+      if (H[f.slot]) { H[f.slot].stop(); delete H[f.slot]; const k = .7 + .6 * u; v.quad('star', pal, body, 1.5 * k, 1.5 * k, Math.random(), .2, null, 8); v.quad('ring', pal, body, .7, 1.9 * k, 0, .28); v.dust(new V(x, y, 0), 6 + Math.round(8 * u), {v: 4 + 4 * u, size: .3}); au.sfx('heavy', {v: .5 + .4 * u, rate: 1.05 - .2 * u}); if (u > .5) this.shake = Math.max(this.shake, .06 + .08 * u); }
+      return;
+    }
+    if (f.charge < 3) return; let h = H[f.slot];
+    if (!h) { h = H[f.slot] = {stop: au.hold('charge', {v: .75, rate: 1.6}), beat: 0, full: false}; au.sfx('gshat', {v: .75, rate: 1.15}); v.quad('star', 'light', tip, 1.15, 1.15, .4, .26, null, 9); v.quad('ring', pal, tip, .25, .95, 0, .24); v.glitter(tip, 12, .3, 'light'); }
+    // 刃にそって走る光と、体へ吸いこまれる光
+    if (now % 3 === 0) v.streak(hilt, tip, now % 6 ? 'light' : pal, .05 + .07 * u, .1);
+    if (now % 2 === 0) { const a = Math.random() * 6.28, r = 1.2 + Math.random() * .6; v.streak(new V(body.x + Math.cos(a) * r, body.y + Math.sin(a) * r, .4), new V(body.x + Math.cos(a) * .4, body.y + Math.sin(a) * .4, .4), Math.random() < .6 ? 'light' : pal, .03 + .035 * u, .15); }
+    const b = chargeBeat(f, m).n; if (b !== h.beat) { h.beat = b; au.sfx('gshat', {v: .16 + .16 * u, rate: 1.3 + .9 * u}); v.quad('star', 'light', tip, .35 + .35 * u, .35 + .35 * u, Math.random(), .12, null, 8); if (b % 2 === 0) { v.quad('ring', pal, new V(x, y + .06, .3), .4, 1.0 + .5 * u, 0, .3); v.dust(new V(x, y, 0), 2 + Math.round(u * 3), {v: 2 + 2 * u, size: .18 + .12 * u}); } }
+    if (f.charge >= m.charge.max && !h.full) { h.full = true; v.quad('star', 'light', tip, 1.9, 1.9, .3, .32, null, 9); v.quad('star', 'light', body, 1.6, 1.6, .8, .24, null, 8); v.quad('ring', pal, body, .6, 2.1, 0, .36); v.glitter(body, 26, .8, 'light'); au.sfx('jguard', {v: .8, rate: 1.45}); this.shake = Math.max(this.shake, .1); }
   }
+  // 溜めている途中で攻撃を受けたときなどは、音を止める
+  dropHolds(state) { for (const k in this.holds || {}) { const f = state && state.fighters[k]; if (!f || f.st !== 'attack' || !f.charge) { this.holds[k].stop(); delete this.holds[k]; } } }
     special(f, now) {
     const T = this.trailT, key = 'sp' + f.slot; const at = f.move + f.t + (f.move === 'uspecial' && f.t === 40 && !f.ground ? now : ''); if (T[key] === at) return; T[key] = at;   // ヒットストップで止まっていても、同じコマでは 1 回だけ
     const V = THREE.Vector3, x = f.x / 1000, y = f.y / 1000, F = f.face, v = this.v, foot = new V(x, y, 0);
@@ -146,7 +158,7 @@ export class FxView {
       live.add(p.id); let m = this.projs.get(p.id); if (!m) { m = makeShot(p.kind); this.scene.add(m.o); this.projs.set(p.id, m); } m.kind = p.kind;
       m.o.position.set(p.x / 1000, p.y / 1000, .1); m.step(p, dt, this.v);
     }
-    if (state) for (const f of state.fighters) if (f.st === 'attack' && f.charge > 0 && f.hitlag <= 0) this.smash(f, state.frame);
+    this.dropHolds(state); if (state) for (const f of state.fighters) if (f.st === 'attack' && f.charge > 0 && f.hitlag <= 0) this.smash(f, state.frame);
     if (state) for (const f of state.fighters) if (f.st === 'attack') (f.char === 'astral' ? this.special(f, state.frame) : this.magic(f, state.frame));
     // 振っている間、武器の先からきらめきと火の粉（エルフィンは若葉）がこぼれる
     if (state) for (const f of state.fighters) {

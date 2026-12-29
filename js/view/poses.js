@@ -1,5 +1,6 @@
 import {bodyClips} from './body.js';
 import {MOVES} from '../sim/moves.js';
+import {HEAVY, chain} from './heavy.js';
 import {SETS} from '../../ra/motion.js';
 // 技ごとのポーズの並び。対戦の計算が出した「どの技の何フレーム目か」から、見た目のポーズを選ぶ
 // 書式は 10の試練 と同じ: 関節ごとに [x, y, z]（度）。x: + で前へ倒れる / 腕と脚は - で前へ上がる、
@@ -326,6 +327,9 @@ for (const c of ['astral', 'elfin']) {
       let K = E0.K; for (let k = 1.4; k > 1.01; k -= .05) { const N = E0.K.map(([t, q]) => [t, q.B ? q : big(q, k)]); if (fast(N) <= 38.5) { K = N; break; } }
       // 体ごと後ろへ引いてから、前へ踏みこむ
       E0.K = K.map(([t, q]) => q.B || !g ? [t, q] : [t, {...q, M: [0, t * 60 < f0 - 1 ? -.11 * g : .15 * g]}]); } }
+  // 地上の剣技は重さを作りこんだもの（heavy.js）に差しかえ、残りの振りも 脚・腰 → 胸 → 腕 の順にずらす
+  for (const id of ['ftilt', 'utilt', 'dtilt', 'dash', 'jab1', 'jab2', 'jab3', 'fair', 'bair', 'uair', 'dair', 'fsmash', 'usmash', 'dsmash']) { const e = E[id + 'K']; if (e && e.sync) e.K = chain(e.K, staff ? .7 : .9); }
+  if (!staff) Object.assign(E, HEAVY);
   Object.assign(E, bodyClips(staff));
   // 止めの間も体は流れ続ける: 同じ姿勢が続くコマは、振ってきた向きへ少し行き過ぎてから戻す（完全な静止をなくす）
   const LM = {fore: [-150, 5], shin: [-3, 140], leg: [-125, 35], hand: [-80, 110], head: [-50, 50], chest: [-35, 60]};
