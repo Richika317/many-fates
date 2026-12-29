@@ -19,7 +19,15 @@ test('つかみの発生と全体: その場 6F/33F、ダッシュ 9F/40F、振�
   const t = spawn('astral', -3000); run(t, 12, RIGHT | RUN); run(t, 2, LEFT | RUN); assert.equal(t.st, 'turn'); run(t, 1, LEFT | RUN | GRAB); assert.equal(t.dk, 'pivot'); assert.equal(t.face, -1);
   let s = play(duel(), 1, GRAB); s = play(s, 5); assert.equal(s.fighters[1].st, 'idle', '5F 目はまだ'); s = play(s, 1); assert.equal(s.fighters[1].st, 'held', '6F 目につかむ');
 });
-test('ガードを押しながら攻撃でも、つかみが出る', () => { const f = spawn(); run(f, 4, SHIELD); run(f, 1, SHIELD | ATTACK); assert.equal(f.st, 'grab'); });
+test('ガードを押しながら攻撃でも、つかみが出る。ガードからのつかみは発生が 4F 遅い', () => {
+  const f = spawn(); run(f, 4, SHIELD); run(f, 1, SHIELD | ATTACK); assert.equal(f.st, 'grab'); assert.equal(f.dk, 'shield');
+  assert.equal(GRABS.shield.f0, GRABS.stand.f0 + 4); assert.equal(GRABS.shield.total, GRABS.stand.total + 4);
+});
+test('ガードから直接、上必殺技と上スマッシュが出せる', () => {
+  const u = spawn(); run(u, 4, SHIELD); run(u, 1, SHIELD | UP | 32); assert.equal(u.st, 'attack'); assert.equal(u.move, 'uspecial');
+  const s = spawn(); run(s, 4, SHIELD); run(s, 1, SHIELD | 2048); assert.equal(s.st, 'attack'); assert.equal(s.move, 'usmash');
+  const n = spawn(); run(n, 4, SHIELD); run(n, 1, SHIELD | 32); assert.equal(n.st, 'shield', 'ほかの必殺技は出ない');
+});
 test('近くの相手をつかむと、相手は動けなくなり目の前に固定される', () => {
   const s = held(RIGHT | JUMP | ATTACK); const [a, v] = s.fighters;
   assert.equal(a.st, 'hold'); assert.equal(v.st, 'held'); assert.equal(a.partner, 1); assert.equal(v.partner, 0); assert.equal(v.x, a.x + 800); assert.ok(s.events.length >= 0);

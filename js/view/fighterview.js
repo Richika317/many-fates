@@ -54,6 +54,8 @@ export class FighterView {
     if (f.st === 'throw') return {key: 'throw', seg: {pose: 'throwP', rate: 34}};
     if (f.st === 'ledge') return {key: 'ledge', seg: {pose: 'hang', rate: 30}};
     if (f.st === 'getup') { const up = f.t * 2 < f.lag; return {key: 'getup:' + up, seg: {pose: up ? 'jump' : f.dk === 'roll' ? 'dodgeF' : 'land', rate: 26}}; }
+    if (f.st === 'down') return {key: 'down', seg: {pose: 'downP', rate: 30}};
+    if (f.st === 'tech') { const roll = f.dk === 'techR' || f.dk === 'riseR', pose = !roll ? 'dodgeS' : f.ddx === f.face ? 'dodgeF' : 'dodgeB'; return {key: 'tech:' + f.dk, seg: {pose: f.t > f.lag - 8 ? 'idle' : pose, rate: 30}}; }
     if (f.st === 'held') return {key: 'held', seg: {pose: 'hurt', rate: 30}};
     const air = !f.ground;
     const pose = f.st === 'hitstun' || f.st === 'tumble' ? 'hurt' : f.st === 'jumpsquat' ? 'land' : f.st === 'land' ? 'land' : f.st === 'turn' ? 'stop' : f.st === 'dash' ? 'run' : air ? (f.vy > 0 ? 'jump' : 'fall') : 'idle';

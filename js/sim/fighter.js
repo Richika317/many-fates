@@ -30,6 +30,10 @@ export const GUARD = {max: 5000, drain: 14, regen: 7, dmgMul: 12, minHold: 3, re
 // 崖つかまり: lock つかまってから動けないフレーム、noInv 無敵のない最初のフレーム数、inv 何回目のつかまりかで決まる無敵フレーム（6 回目はつかめない）、
 // regrab 離してからつかみ直せるまで、hang つかまっていられる上限、up その場上がり・roll 回避上がりの全体フレーム、jumpInv ジャンプ上がりの無敵
 export const LEDGE = {lock: 19, noInv: 2, inv: [60, 46, 32, 18, 6], regrab: 30, hang: 360, up: 32, roll: 46, jumpInv: 12, hangX: 350, hangY: 1650, reachX: 750, upX: 500, rollX: 2000, atkX: 600};
+// 受け身とダウン: early 接触の何フレーム前までの入力が有効か、lockout 一度押してから次を受け付けないフレーム、
+// spot その場受け身・roll 移動受け身の全体、inv どちらも無敵のフレーム、downWait ダウンしてから起き上がれるまで、downAuto 放置で自動的に起き上がるまで、
+// riseS その場起き上がり・riseR 転がり起き上がりの全体、riseInv 起き上がりの無敵
+export const TECH = {early: 12, lockout: 28, spot: 26, roll: 40, inv: 20, downWait: 25, downAuto: 90, riseS: 30, riseR: 35, riseInv: 22, speed: 64};
 const ROLL_SPEED = 110, ROLL_FROM = 4, ROLL_TO = 19;   // 前後回避で進む速さと、進むフレームの範囲
 const AIR_DODGE_SPEED = 300, AIR_DODGE_MOVE = 18;       // 方向つき空中回避の初速と、進むフレーム数（その間は落ちない）
 const AIR_DODGE_LAND_LAG = 10;                          // その場の空中回避中に着地したときの硬直
@@ -43,7 +47,7 @@ export function newFighter(slot, charId, spawn, stocks) {
   return {slot, char: charId, x: spawn.x, y: spawn.y, vx: 0, vy: 0, face: spawn.x > 0 ? -1 : 1, ground: true, plat: -1,
     st: 'idle', t: 0, jumps: 1, dmg: 0, stocks, inv: 0, hitlag: 0, hitstun: 0, move: '', hitIds: [], gauge: 0,
     dropT: 0, lag: 0, ff: false, charge: 0, tapX: 99, tapY: 99,
-    dk: '', di0: 0, di1: 0, ddx: 0, ddy: 0, airDodged: false, stale: 0, staleT: 0, dmx: 0, sh: GUARD.max, q: [], shot: false, noUp: false, pull: 0, pvx: 0, pvy: 0, boost: 0, partner: -1, pc: 0, sj: false, lc: 0, lgT: 0, lastInp: 0};
+    dk: '', di0: 0, di1: 0, ddx: 0, ddy: 0, airDodged: false, stale: 0, staleT: 0, dmx: 0, sh: GUARD.max, q: [], shot: false, noUp: false, pull: 0, pvx: 0, pvy: 0, boost: 0, partner: -1, pc: 0, sj: false, lc: 0, lgT: 0, tkT: 0, tkL: 0, lastInp: 0};
 }
 
 // 今立っている面（地面か床）
@@ -53,14 +57,22 @@ const approach = (v, target, step) => v < target ? (v + step > target ? target :
 
 function leaveGround(f) { f.ground = false; f.plat = -2; f.t = 0; }
 
-function land(f, plat, y, ev) {
+function land(f, plat, y, ev, ix = 0) {
+  const tumbling = f.st === 'tumble';
   const lag = f.st === 'attack' ? (MOVES[f.char][f.move].landLag || LAND_LAG) : f.st === 'tumble' ? TUMBLE_LAND_LAG : f.st === 'dodge' ? (f.dk !== 'airDir' ? AIR_DODGE_LAND_LAG : f.t <= 6 ? AIR_DIR_LAND_MAX : AIR_DIR_LAND_MAX + 6 - f.t < AIR_DIR_LAND_MIN ? AIR_DIR_LAND_MIN : AIR_DIR_LAND_MAX + 6 - f.t) : f.sj && !f.ff ? SHORT_LAND_LAG : LAND_LAG;
   f.hitstun = 0; f.dk = ''; f.airDodged = false; f.noUp = false;
   const broken = f.st === 'break';
   f.ground = true; f.plat = plat; f.y = y; f.vy = 0; f.jumps = 1; f.ff = false; f.dropT = 0; f.sj = false; f.lc = 0;
   f.st = broken ? 'stun' : 'land'; f.t = 0; f.lag = broken ? GUARD.stun : lag; f.move = ''; f.hitIds = [];
+  if (tumbling) {
+    // 吹っ飛ばされて地面に落ちた: 直前にガード（つかみ）を押していれば受け身、そうでなければダウン
+    f.lag = 0; f.vx = 0;
+    if (f.tkT > 0) { f.st = 'tech'; f.dk = ix !== 0 ? 'techR' : 'techS'; f.ddx = ix; f.lag = ix !== 0 ? TECH.roll : TECH.spot; f.inv = TECH.inv; f.tkT = 0; if (ev) ev.push({k: 'tech', slot: f.slot, x: f.x, y: f.y, v: 0}); }
+    else { f.st = 'down'; if (ev) ev.push({k: 'down', slot: f.slot, x: f.x, y: f.y, v: 0}); }
+  }
   if (ev) ev.push({k: 'land', slot: f.slot, x: f.x, y: f.y, v: 0});
 }
+function rise(f, kind, dx) { f.st = 'tech'; f.t = 0; f.dk = kind; f.ddx = dx; f.lag = TECH[kind]; f.inv = TECH.riseInv; }
 
 // 入力と今の状態から、出す技を決める。出さないなら ''
 export function pickMove(f, inp, prevInp) {
@@ -90,7 +102,7 @@ function startAttack(f, id, I) {
 // つかみを出す。走っているときはダッシュつかみ、走りながら反対を入れているか切り返し中なら振り向きつかみ
 function startGrab(f, I) {
   const back = I && I.x !== 0 && I.x !== f.face;
-  f.dk = f.st === 'turn' || (f.st === 'dash' && back) ? 'pivot' : f.st === 'dash' ? 'dash' : 'stand';
+  f.dk = f.st === 'shield' ? 'shield' : f.st === 'turn' || (f.st === 'dash' && back) ? 'pivot' : f.st === 'dash' ? 'dash' : 'stand';
   if (f.dk === 'pivot') f.face = back ? I.x : -f.face;
   f.st = 'grab'; f.t = 0; f.move = ''; f.hitIds = []; f.charge = 0; f.lag = 0; }
 
@@ -224,6 +236,9 @@ export function stepMovement(f, inp, prevInp, stage, ev) {
   let noGravity = false;
   if (f.pc > 0) f.pc--;
   if (f.lgT > 0) f.lgT--;
+  if (f.tkT > 0) f.tkT--;
+  if (f.tkL > 0) f.tkL--;
+  if (((I.shield && !P.shield) || (I.grab && !P.grab)) && f.tkL === 0) { f.tkT = TECH.early + 1; f.tkL = TECH.lockout; }
   if (f.st === 'ledge') { ledgeControl(f, I, P, c, stage); return; }
   if (f.st === 'getup') { getupStep(f, stage); return; }
   if (f.st === 'held') { f.vx = 0; f.vy = 0; return; }   // つかまれている間は動けない（位置はつかんだ側に合わせる）
@@ -242,6 +257,18 @@ export function stepMovement(f, inp, prevInp, stage, ev) {
     } else if (f.st === 'land' || f.st === 'shieldoff' || f.st === 'throw') {
       f.vx = approach(f.vx, 0, c.friction);
       if (f.t >= f.lag) { f.st = 'idle'; f.t = 0; f.lag = 0; }
+    } else if (f.st === 'down') {
+      f.vx = approach(f.vx, 0, c.friction);
+      if (f.t >= TECH.downAuto) rise(f, 'riseS', 0);
+      else if (f.t > TECH.downWait) {
+        if (I.attack && !P.attack) { f.st = 'attack'; f.move = 'getupatk'; f.t = 0; f.hitIds = []; f.charge = 0; f.shot = false; f.inv = MOVES[f.char].getupatk.hits[0].f1; }
+        else if (I.x !== 0) rise(f, 'riseR', I.x);
+        else if (I.y > 0 || I.jump || I.shield) rise(f, 'riseS', 0);
+      }
+    } else if (f.st === 'tech') {
+      const roll = f.dk === 'techR' || f.dk === 'riseR';
+      f.vx = roll && f.t >= 3 && f.t < f.lag - 12 ? f.ddx * TECH.speed : approach(f.vx, 0, 40);
+      if (f.t >= f.lag) { f.st = 'idle'; f.t = 0; f.dk = ''; f.lag = 0; }
     } else if (f.st === 'grab') {
       f.vx = approach(f.vx, 0, f.dk === 'stand' ? c.friction * 2 : c.friction);
       if (f.t >= GRABS[f.dk || 'stand'].total) { f.st = 'idle'; f.t = 0; f.dk = ''; }
@@ -254,8 +281,10 @@ export function stepMovement(f, inp, prevInp, stage, ev) {
       f.vx = approach(f.vx, 0, c.friction);
       if (f.hitstun > 0) f.hitstun--;   // 攻撃を受けた直後は、解くことも動くこともできない
       else {
-        const dg = pickDodge(f, I, P);
-        if ((I.attack && !P.attack) || (I.grab && !P.grab)) startGrab(f, I);
+        const dg = pickDodge(f, I, P), oos = pickMove(f, inp, prevInp);
+        // ガードから直接出せる技: 上必殺技と、スマッシュ方向での上スマッシュ
+        if (oos === 'uspecial' || (oos === 'usmash' && I.cy > 0 && !I.ctilt)) startAttack(f, oos, I);
+        else if ((I.attack && !P.attack) || (I.grab && !P.grab)) startGrab(f, I);
         else if (dg) startDodge(f, dg, I, ev);
         else if (I.jump && !P.jump) { f.st = 'jumpsquat'; f.t = 0; }
         else if (!I.shield && f.t >= GUARD.minHold) { f.st = 'shieldoff'; f.t = 0; f.lag = GUARD.release; }
@@ -335,13 +364,15 @@ export function stepMovement(f, inp, prevInp, stage, ev) {
       if (px <= g.x0) { f.x = g.x0; f.vx = 0; }
       else if (px >= g.x1) { f.x = g.x1; f.vx = 0; }
       else { f.y = g.y - g.depth; if (f.vy > 0) f.vy = 0; }
+      // 壁・天井への受け身: その場で止まって、すぐ動けるようになる
+      if (f.st === 'tumble' && f.tkT > 0) { f.vx = 0; f.vy = 0; f.st = 'air'; f.t = 0; f.hitstun = 0; f.inv = TECH.inv; f.tkT = 0; if (ev) ev.push({k: 'tech', slot: f.slot, x: f.x, y: f.y + 900, v: 0}); }
     }
     if (f.vy <= 0) {
-      if (py >= g.y && f.y <= g.y && f.x >= g.x0 && f.x <= g.x1) land(f, -1, g.y, ev);
+      if (py >= g.y && f.y <= g.y && f.x >= g.x0 && f.x <= g.x1) land(f, -1, g.y, ev, I.x);
       else if (f.dropT === 0 && I.y >= 0) {
         for (let i = 0; i < stage.platforms.length; i++) {
           const p = stage.platforms[i];
-          if (py >= p.y && f.y <= p.y && f.x >= p.x0 && f.x <= p.x1) { land(f, i, p.y, ev); break; }
+          if (py >= p.y && f.y <= p.y && f.x >= p.x0 && f.x <= p.x1) { land(f, i, p.y, ev, I.x); break; }
         }
       }
     }

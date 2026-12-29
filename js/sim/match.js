@@ -20,7 +20,7 @@ export function clone(s) {
 }
 
 // 状態の指紋（32bit）。通信で全員の状態が同じか照合するのに使う
-const NUM = ['x', 'y', 'vx', 'vy', 'face', 'plat', 't', 'jumps', 'dmg', 'stocks', 'inv', 'hitlag', 'hitstun', 'gauge', 'dropT', 'lag', 'charge', 'tapX', 'tapY', 'lastInp', 'di0', 'di1', 'ddx', 'ddy', 'stale', 'staleT', 'sh', 'dmx', 'pull', 'pvx', 'pvy', 'boost', 'partner', 'pc', 'lc', 'lgT'];
+const NUM = ['x', 'y', 'vx', 'vy', 'face', 'plat', 't', 'jumps', 'dmg', 'stocks', 'inv', 'hitlag', 'hitstun', 'gauge', 'dropT', 'lag', 'charge', 'tapX', 'tapY', 'lastInp', 'di0', 'di1', 'ddx', 'ddy', 'stale', 'staleT', 'sh', 'dmx', 'pull', 'pvx', 'pvy', 'boost', 'partner', 'pc', 'lc', 'lgT', 'tkT', 'tkL'];
 export function hash(s) {
   let h = 2166136261;
   const mix = n => { h = Math.imul(h ^ (n & 0xffff), 16777619); h = Math.imul(h ^ ((n >> 16) & 0xffff), 16777619); };
@@ -42,7 +42,7 @@ export const result = s => s.res;
 function knockOut(f, s) {
   s.events.push({k: 'ko', slot: f.slot, x: f.x, y: f.y, v: 0});
   f.stocks--; f.dmg = 0; f.gauge = 0;
-  f.st = 'dead'; f.t = 0; f.vx = 0; f.vy = 0; f.move = ''; f.hitIds = []; f.hitstun = 0; f.hitlag = 0; f.charge = 0; f.lag = 0; f.ff = false; f.dk = ''; f.airDodged = false; f.stale = 0; f.staleT = 0; f.sh = GUARD.max; f.q = []; f.noUp = false; f.shot = false; f.pull = 0; f.boost = 0; f.pc = 0; f.sj = false; f.lc = 0; f.lgT = 0;
+  f.st = 'dead'; f.t = 0; f.vx = 0; f.vy = 0; f.move = ''; f.hitIds = []; f.hitstun = 0; f.hitlag = 0; f.charge = 0; f.lag = 0; f.ff = false; f.dk = ''; f.airDodged = false; f.stale = 0; f.staleT = 0; f.sh = GUARD.max; f.q = []; f.noUp = false; f.shot = false; f.pull = 0; f.boost = 0; f.pc = 0; f.sj = false; f.lc = 0; f.lgT = 0; f.tkT = 0; f.tkL = 0;
   f.ground = false; f.plat = -2;
 }
 
