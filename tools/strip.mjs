@@ -39,6 +39,7 @@ const S = {
   grab: async () => { await reset(0, 900); await adv(10, true); await keys(['KeyU']); await adv(1, true); await keys([], ['KeyU']); await film('つかみ→つかみ攻撃→前投げ', 5, 3); await keys(['KeyJ']); await adv(1, true); await keys([], ['KeyJ']); await film('', 2, 4); await keys(['KeyD']); await film('', 6, 4); await keys([], ['KeyD']); },
   whiff: async () => { await reset(); await adv(10, true); await keys(['KeyU']); await adv(1, true); await keys([], ['KeyU']); await film('つかみ空振り', 8, 5); },
   landing: async () => { await reset(); await keys(['Space']); await adv(44, true); await keys([], ['Space']); await film('着地', 10, 1); },
+  ledge: async () => { await reset(); await page.evaluate(() => { const g = window.__game, s = g.state; Object.assign(s.fighters[0], {x: -7000, y: -900, vx: 0, vy: -60, ground: false, plat: -2, st: 'air', t: 0}); g.state = s; }); await film('崖つかまり→その場上がり', 4, 6); await keys(['KeyD']); await film('', 8, 5); await keys([], ['KeyD']); },
   nair: async () => { await reset(); await keys(['Space']); await adv(14, true); await keys(['KeyJ'], ['Space']); await adv(1, true); await keys([], ['KeyJ']); await film('nair', 11, 3); },
   airdodge: async () => { await reset(); await keys(['Space']); await adv(16, true); await keys(['KeyL', 'KeyD'], ['Space']); await film('airdodge', 11, 3); await keys([], ['KeyL', 'KeyD']); },
 };

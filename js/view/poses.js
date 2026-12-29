@@ -11,6 +11,7 @@ const crouch = {legR: [-80, 0, -8], shinR: [120, 0, 0], legL: [-24, 0, 8], shinL
 const GRAB_POSES = {
   grabReach: {hips: [10, 22, 0], chest: [16, 24, 0], head: [-14, -20, 0], armL: [-92, 0, 8], foreL: [-6, 0, 0], armR: [24, 0, -26], foreR: [-40, 0, 0], legR: [-30, 0, -6], shinR: [40, 0, 0], legL: [22, 0, 6], shinL: [26, 0, 0], Y: -.06},
   holdP: {hips: [2, 14, 0], chest: [4, 16, 0], head: [-4, -12, 0], armL: [-78, 0, 4], foreL: [-34, 0, 0], armR: [16, 0, -22], foreR: [-46, 0, 0], legR: [-14, 0, -6], shinR: [20, 0, 0], legL: [12, 0, 6], shinL: [16, 0, 0]},
+  hang: {hips: [-4, 0, 0], chest: [-8, 0, 0], head: [-16, 0, 0], armL: [-172, 0, 8], foreL: [-6, 0, 0], armR: [-172, 0, -8], foreR: [-6, 0, 0], legR: [-10, 0, -4], shinR: [24, 0, 0], legL: [4, 0, 4], shinL: [16, 0, 0]},
   throwP: {hips: [12, -30, 0], chest: [20, -34, 0], head: [-12, 24, 0], armL: [-118, 0, -30], foreL: [-4, 0, 0], armR: [30, 0, -40], foreR: [-30, 0, 0], legR: [-34, 0, -6], shinR: [36, 0, 0], legL: [26, 0, 6], shinL: [30, 0, 0], Y: -.05},
 };
 export const EXTRA = {
@@ -77,6 +78,7 @@ export const POSE_OF = {
     ftilt: clip(38, 'k2', .130),
     utilt: clip(36, 'upSlash', .24),
     dtilt: clip(25, 'lowPoke', .13),
+    getupatk: clip(54, 'lowPoke', .13),
     fsmash: clip(69, 'k4', .312),
     usmash: clip(60, 'upSlashBig', .32),
     dsmash: clip(62, 'sweep2', .22),
@@ -96,6 +98,7 @@ export const POSE_OF = {
     ftilt: clip(27, 'e2', .24),
     utilt: clip(26, 'upSlash', .24),
     dtilt: clip(20, 'lowPoke', .13),
+    getupatk: clip(54, 'lowPoke', .13),
     fsmash: clip(52, 'e4', .325),
     usmash: clip(44, 'upSlashBig', .32),
     dsmash: clip(46, 'sweep2', .22),

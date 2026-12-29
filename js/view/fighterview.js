@@ -52,6 +52,8 @@ export class FighterView {
     if (f.st === 'grab') { const out = f.t < 24; return {key: 'grab:' + out, seg: {pose: out ? 'grabReach' : 'idle', rate: out ? 30 : 12}}; }
     if (f.st === 'hold') return {key: 'hold', seg: {pose: 'holdP', rate: 24}};
     if (f.st === 'throw') return {key: 'throw', seg: {pose: 'throwP', rate: 34}};
+    if (f.st === 'ledge') return {key: 'ledge', seg: {pose: 'hang', rate: 30}};
+    if (f.st === 'getup') { const up = f.t * 2 < f.lag; return {key: 'getup:' + up, seg: {pose: up ? 'jump' : f.dk === 'roll' ? 'dodgeF' : 'land', rate: 26}}; }
     if (f.st === 'held') return {key: 'held', seg: {pose: 'hurt', rate: 30}};
     const air = !f.ground;
     const pose = f.st === 'hitstun' || f.st === 'tumble' ? 'hurt' : f.st === 'jumpsquat' ? 'land' : f.st === 'land' ? 'land' : f.st === 'turn' ? 'stop' : f.st === 'dash' ? 'run' : air ? (f.vy > 0 ? 'jump' : 'fall') : 'idle';

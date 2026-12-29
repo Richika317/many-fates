@@ -43,7 +43,7 @@ export function land(state, a, v, h, mul, dir, hx, hy, proj = false) {
     if (v.sh <= 0) { v.hitlag = 0; breakGuard(v, state.events); }
     return;
   }
-  v.dmg = v.dmg + dmg > MAX_DMG ? MAX_DMG : v.dmg + dmg;
+  v.dmg = v.dmg + dmg > MAX_DMG ? MAX_DMG : v.dmg + dmg; v.lc = 0;
   // ひるまない時間中: ダメージだけ受けて、技は続く。構え（guard）なら受けたぶんを次の斬撃の強化にためる
   const am = v.st === 'attack' ? MOVES[v.char][v.move] : null;
   if (am && am.armor && v.t >= am.armor.f0 && v.t <= am.armor.f1) {
@@ -93,7 +93,7 @@ export function resolveGrabs(state, inputs, prev) {
     if (a.st !== 'grab' || a.hitlag > 0 || a.t < gk.f0 || a.t > gk.f1) continue;
     let best = null, bd = 0;
     for (const v of fs) {
-      if (v === a || !hittable(v) || v.partner >= 0 || v.st === 'break') continue;
+      if (v === a || !hittable(v) || v.partner >= 0 || v.st === 'break' || v.st === 'ledge' || v.st === 'getup') continue;
       const dx = (v.x - a.x) * a.face, dy = v.y - a.y;
       if (dx < -150 || dx > GRABS.reach + CHARS[v.char].width || dy < -900 || dy > 1100) continue;
       if (!best || dx < bd) { best = v; bd = dx; }
