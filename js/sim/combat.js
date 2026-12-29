@@ -34,6 +34,9 @@ export function staleMul(q, move) {
 }
 // 吹っ飛ばしの計算に使うダメージの倍率: 相殺で変わったぶんの 0.3 倍だけ変わる
 export const kbDamageMul = rep => 100000 + div(3 * (rep - 100000), 10);
+const FREEZE = 90;   // 凍っている長さ
+// 0〜99 の数。試合の状態だけから決まる
+function roll(state, v) { let x = (state.frame * 7919 + v.dmg * 104729 + (v.x + 20000) * 31 + state.pid * 1299709) >>> 0; x = Math.imul(x ^ (x >>> 15), 2246822519) >>> 0; x = Math.imul(x ^ (x >>> 13), 3266489917) >>> 0; return ((x ^ (x >>> 16)) >>> 0) % 100; }
 export function land(state, a, v, h, mul, dir, hx, hy, proj = false, kbMul = mul) {
   // ヒットストップ = INT(ダメージ × 0.65 + 6)。ガード硬直 = INT(ダメージ × 0.8 + 2)、最大 59F。どちらも補正は今はどの技も 1
   const dmg = div(h.dmg * mul, 1000), lag = div((dmg * 65 + 6000) * (h.hl || 100) * (h.elec ? 15 : 10), 1000000);   // 補正 = 技ごとの倍率 hl（％）× 電撃なら 1.5
@@ -47,20 +50,24 @@ export function land(state, a, v, h, mul, dir, hx, hy, proj = false, kbMul = mul
     // ガードで受けた: ％は増えず、耐久が減って少し押される。尽きたら割れる
     v.sh -= div(dmg * GUARD.dmgMul, 10); v.hitstun = div(dmg * 8, 100) + 2 > 59 ? 59 : div(dmg * 8, 100) + 2; v.vx = dir * (40 + div(dmg * 6, 10));
     const gl = div(lag * 67, 100);   // ガードさせたときは 0.67 倍
-    if (!proj) a.hitlag = gl; v.hitlag = gl;
+    if (!proj) { a.hitlag = gl; stopMove(a, 'stopAt'); } v.hitlag = gl;
     state.events.push({k: 'guard', slot: v.slot, x: hx, y: hy, v: dmg});
     if (v.sh <= 0) { v.hitlag = 0; breakGuard(v, state.events); }
     return;
   }
   v.dmg = v.dmg + dmg > MAX_DMG ? MAX_DMG : v.dmg + dmg; v.lc = 0; v.lt = 0;
-  // ひるまない時間中: ダメージだけ受けて、技は続く。構え（guard）なら受けたぶんを次の斬撃の強化にためる
+  // ひるまない時間中: ダメージだけ受けて、技は続く
   const am = v.st === 'attack' ? MOVES[v.char][v.move] : null;
   if (am && am.armor && v.t >= am.armor.f0 && v.t <= am.armor.f1) {
-    if (am.guard) { const add = div(dmg * 13, 10); v.boost = v.boost + add > 400 ? 400 : v.boost + add; }
     if (!proj) a.hitlag = lag; v.hitlag = lag; state.events.push({k: 'hit', slot: v.slot, x: hx, y: hy, v: dmg}); return;
   }
   v.ls = 0;
-  if (h.drag) { v.vx = a.vx; v.vy = a.vy; v.ground = false; v.plat = -2; v.hitstun = 7; v.st = 'hitstun'; v.t = 0; v.move = ''; v.hitIds = []; v.dk = ''; v.lag = 0; if (!proj) a.hitlag = 2; v.hitlag = 2; state.events.push({k: 'hit', slot: v.slot, x: hx, y: hy, v: dmg}); return; }
+  // pin: その場に縫い止める（切り抜けの途中）。空中なら、落ちて外れないよう少しだけ浮かせる
+  if (h.pin) { v.vx = 0; v.vy = v.ground ? 0 : h.pin * 3; v.hitstun = h.pin; v.st = 'hitstun'; v.t = 0; v.move = ''; v.hitIds = []; v.charge = 0; v.ff = false; v.dk = ''; v.lag = 0; const pl = div(lag * 80, 100); a.hitlag = pl; v.hitlag = pl; state.events.push({k: 'hit', slot: v.slot, x: hx, y: hy, v: dmg}); return; }
+  // 氷塊: 決まった確率で凍る。乱数は試合の状態から作る（同じ状態なら必ず同じ結果）
+  if (h.freeze && roll(state, v) < h.freeze) { v.vx = dir * 30; v.vy = v.ground ? 0 : 40; v.hitstun = 0; v.st = 'frozen'; v.t = 0; v.lag = FREEZE; v.move = ''; v.hitIds = []; v.charge = 0; v.ff = false; v.dk = ''; v.hitlag = lag; state.events.push({k: 'hit', slot: v.slot, x: hx, y: hy, v: dmg}, {k: 'freeze', slot: v.slot, x: v.x, y: v.y, v: 0}); return; }
+  if (h.carry) { v.vx = h.carry.x; v.vy = h.carry.y; v.ground = false; v.plat = -2; v.hitstun = h.carry.n; v.st = 'hitstun'; v.t = 0; v.move = ''; v.hitIds = []; v.charge = 0; v.dk = ''; v.lag = 0; v.hitlag = 0; state.events.push({k: 'hit', slot: v.slot, x: hx, y: hy, v: dmg}); return; }
+  if (h.drag) { v.vx = a.vx; v.vy = h.lift || a.vy; v.ground = false; v.plat = -2; v.hitstun = h.drag; v.st = 'hitstun'; v.t = 0; v.move = ''; v.hitIds = []; v.dk = ''; v.lag = 0; if (!proj) a.hitlag = 2; v.hitlag = 2; state.events.push({k: 'hit', slot: v.slot, x: hx, y: hy, v: dmg}); return; }
   let kb = knockback(v.dmg, CHARS[v.char].weight, h, kbMul); if (v.st === 'crouch') kb = div(kb * CROUCH_KB, 100);
   const heat = a.dmg <= HEAT_FROM ? 0 : a.dmg >= HEAT_TO ? HEAT_TO - HEAT_FROM : a.dmg - HEAT_FROM; kb = div(kb * (1000 + div(HEAT_MAX * 10 * heat, HEAT_TO - HEAT_FROM)), 1000);
   const sp = div(kb * SPEED, 100);
@@ -74,9 +81,11 @@ export function land(state, a, v, h, mul, dir, hx, hy, proj = false, kbMul = mul
   v.ls = kb > TUMBLE_KB && !v.ground && ha >= DI.minAngle && ha <= 360 - DI.minAngle ? sp : 0; v.la = dir > 0 ? ha : (540 - ha) % 360; v.sdT = 0;
   v.st = kb >= TUMBLE_KB ? 'tumble' : 'hitstun';
   v.t = 0; v.move = ''; v.hitIds = []; v.charge = 0; v.ff = false; v.lag = 0; v.dk = ''; v.airDodged = false; v.noUp = false; v.sj = false;
-  if (!proj) a.hitlag = lag; v.hitlag = lag;
+  if (!proj) { a.hitlag = lag; stopMove(a, 'stopHit'); } v.hitlag = lag;
   state.events.push({k: 'hit', slot: v.slot, x: hx, y: hy, v: dmg});
 }
+// 突進技が当たった・ガードされた: その場で止まり、隙のフレームへ移る
+function stopMove(a, key) { const m = a.st === 'attack' ? MOVES[a.char][a.move] : null; if (m && m[key] !== undefined) { a.t = m[key]; a.vx = 0; } }
 
 // 相手の体（縦長のカプセル。しゃがむと低くなる）に、中心 (hx, hy)・半径 r の円が触れているか
 export function touches(v, hx, hy, r0) {
@@ -203,7 +212,7 @@ export function resolveHits(state) {
     if (a.st !== 'attack') continue;
     const m = MOVES[a.char][a.move];
     for (const h of m.hits) {
-      if (a.t < h.f0 || a.t > h.f1) continue;
+      if (a.t < h.f0 || a.t > h.f1 || (h.need && a.charge < h.need)) continue;
       const hx = a.x + h.x * a.face, hy = a.y + h.y;
       for (const v of fs) {
         const key = m.multi ? v.slot + 10 * (m.hits.indexOf(h) + 1) : v.slot;   // 多段の技は判定ごとに 1 回ずつ当たる
@@ -215,10 +224,9 @@ export function resolveHits(state) {
   }
   for (const {a, v, h, m, hx, hy, key} of found) {
     // 同じ技を続けて当てるほど弱くなる。1 回の振りにつき記録は 1 つ
-    if (a.rep === undefined || a.repT !== a.move + ':' + state.frame) { a.rep = staleMul(a.q, a.move); a.repT = a.move + ':' + state.frame; a.bonus = a.boost; a.boost = 0; if (a.hitIds.length === 0) { a.q.push(a.move); if (a.q.length > REPEAT_MEMORY) a.q.shift(); } }
-    // アース・ガードでためたぶん（受けたダメージの 1.3 倍）を、この 1 回の斬撃に上乗せする
-    const cm0 = m.charge ? 1000 + div(CHARGE_BONUS * a.charge, m.charge.max) : 1000;
-    const mul = div(div(cm0 * a.rep, 100000) * (h.dmg + (a.bonus || 0)), h.dmg), kbMul = div(div(cm0 * kbDamageMul(a.rep), 100000) * (h.dmg + (a.bonus || 0)), h.dmg);
+    if (a.rep === undefined || a.repT !== a.move + ':' + state.frame) { a.rep = staleMul(a.q, a.move); a.repT = a.move + ':' + state.frame; if (a.hitIds.length === 0) { a.q.push(a.move); if (a.q.length > REPEAT_MEMORY) a.q.shift(); } }
+    const cm0 = m.charge ? 1000 + div((m.charge.bonus || CHARGE_BONUS) * a.charge, m.charge.max) : 1000;
+    const mul = div(cm0 * a.rep, 100000), kbMul = div(cm0 * kbDamageMul(a.rep), 100000);
     a.hitIds.push(key);
     // 反撃の構え中に攻撃された: 構えた側は無傷で、攻撃した側が受ける
     const cm = v.st === 'attack' ? MOVES[v.char][v.move].counter : null;
@@ -230,5 +238,5 @@ export function resolveHits(state) {
     }
     land(state, a, v, h, mul, a.face, hx, hy, false, kbMul);
   }
-  for (const f of fs) { delete f.rep; delete f.repT; delete f.bonus; }
+  for (const f of fs) { delete f.rep; delete f.repT; }
 }

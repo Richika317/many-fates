@@ -22,13 +22,13 @@ export function clone(s) {
 }
 
 // 状態の指紋（32bit）。通信で全員の状態が同じか照合するのに使う
-const NUM = ['x', 'y', 'vx', 'vy', 'face', 'plat', 't', 'jumps', 'dmg', 'stocks', 'inv', 'hitlag', 'hitstun', 'gauge', 'dropT', 'lag', 'charge', 'tapX', 'tapY', 'lastInp', 'di0', 'di1', 'ddx', 'ddy', 'stale', 'staleT', 'sh', 'dmx', 'pull', 'pvx', 'pvy', 'boost', 'partner', 'pc', 'lc', 'lgT', 'tkT', 'tkL', 'bi', 'bt', 'bx', 'by', 'fr', 'rs', 'la', 'ls', 'sdT', 'gi', 'lt', 'sjq'];
+const NUM = ['x', 'y', 'vx', 'vy', 'face', 'plat', 't', 'jumps', 'dmg', 'stocks', 'inv', 'hitlag', 'hitstun', 'gauge', 'dropT', 'lag', 'charge', 'tapX', 'tapY', 'lastInp', 'di0', 'di1', 'ddx', 'ddy', 'stale', 'staleT', 'sh', 'dmx', 'partner', 'pc', 'lc', 'lgT', 'tkT', 'tkL', 'bi', 'bt', 'bx', 'by', 'fr', 'rs', 'la', 'ls', 'sdT', 'gi', 'lt', 'sjq'];
 export function hash(s) {
   let h = 2166136261;
   const mix = n => { h = Math.imul(h ^ (n & 0xffff), 16777619); h = Math.imul(h ^ ((n >> 16) & 0xffff), 16777619); };
   const str = t => { for (let i = 0; i < t.length; i++) mix(t.charCodeAt(i)); mix(-1); };
   mix(s.frame); mix(s.timer); mix(s.over ? 1 : 0); mix(s.pid);
-  for (const p of s.projs) { mix(p.id); mix(p.owner); mix(p.x); mix(p.y); mix(p.dir); mix(p.t); str(p.kind); for (const h of p.hit) mix(h); }
+  for (const p of s.projs) { mix(p.id); mix(p.owner); mix(p.x); mix(p.y); mix(p.dir); mix(p.t); mix(p.pw); str(p.kind); for (const h of p.hit) mix(h); }
   for (const f of s.fighters) {
     for (const k of NUM) mix(f[k]);
     mix(f.ground ? 1 : 0); mix(f.ff ? 1 : 0); mix(f.airDodged ? 1 : 0); mix(f.noUp ? 1 : 0); mix(f.shot ? 1 : 0); mix(f.sj ? 1 : 0); str(f.st); str(f.move); str(f.char); str(f.dk);
@@ -44,7 +44,7 @@ export const result = s => s.res;
 function knockOut(f, s) {
   s.events.push({k: 'ko', slot: f.slot, x: f.x, y: f.y, v: 0});
   f.stocks--; f.dmg = 0; f.gauge = 0;
-  f.st = 'dead'; f.t = 0; f.vx = 0; f.vy = 0; f.move = ''; f.hitIds = []; f.hitstun = 0; f.hitlag = 0; f.charge = 0; f.lag = 0; f.ff = false; f.dk = ''; f.airDodged = false; f.stale = 0; f.staleT = 0; f.sh = GUARD.max; f.q = []; f.noUp = false; f.shot = false; f.pull = 0; f.boost = 0; f.pc = 0; f.sj = false; f.lc = 0; f.lgT = 0; f.tkT = 0; f.tkL = 0; f.bt = 0; f.fr = 0; f.rs = 0; f.ls = 0; f.sdT = 0; f.gi = 0; f.lt = 0; f.sjq = 0;
+  f.st = 'dead'; f.t = 0; f.vx = 0; f.vy = 0; f.move = ''; f.hitIds = []; f.hitstun = 0; f.hitlag = 0; f.charge = 0; f.lag = 0; f.ff = false; f.dk = ''; f.airDodged = false; f.stale = 0; f.staleT = 0; f.sh = GUARD.max; f.q = []; f.noUp = false; f.shot = false; f.pc = 0; f.sj = false; f.lc = 0; f.lgT = 0; f.tkT = 0; f.tkL = 0; f.bt = 0; f.fr = 0; f.rs = 0; f.ls = 0; f.sdT = 0; f.gi = 0; f.lt = 0; f.sjq = 0;
   f.ground = false; f.plat = -2;
 }
 
@@ -66,28 +66,32 @@ function stepProjectiles(s, blast) {
   for (const f of s.fighters) {
     if (f.st !== 'attack' || f.shot || f.hitlag > 0) continue;
     const sh = MOVES[f.char][f.move].shoot; if (!sh || f.t < sh.f) continue;
-    const d = PROJ[sh.kind]; f.shot = true;
-    s.projs.push({id: ++s.pid, owner: f.slot, kind: sh.kind, x: f.x + f.face * d.off, y: f.y + d.y, dir: f.face, t: 0, hit: []});
+    const ch = MOVES[f.char][f.move].charge, kind = sh.full && ch && f.charge >= ch.max ? sh.full : sh.kind, d = PROJ[kind], pw = ch && ch.pw ? 1000 + Math.trunc(ch.pw * f.charge / ch.max) : 1000; f.shot = true;
+    s.projs.push({id: ++s.pid, owner: f.slot, kind, x: f.x + f.face * d.off, y: f.y + d.y, dir: f.face, t: 0, hit: [], pw});
     s.events.push({k: 'shoot', slot: f.slot, x: f.x + f.face * d.off, y: f.y + d.y, v: 0});
   }
   const keep = [];
   for (const p of s.projs) {
     const d = PROJ[p.kind]; p.x += p.dir * d.vx; p.y += d.vy || 0; p.t++;
     let gone = p.t >= d.life || p.x < blast.x0 || p.x > blast.x1;
-    // 鎖つきの剣が台の縁に届いたら、空中にいる持ち主をそこへ引っぱる
-    const o = s.fighters[p.owner], g = STAGES[s.stageId].ground;
-    const nearL = p.x >= g.x0 - 300 && p.x <= g.x0 + 900 && o.x < g.x0, nearR = p.x <= g.x1 + 300 && p.x >= g.x1 - 900 && o.x > g.x1;   // 台の外にいて、剣が近い側の縁に届いたとき
-    if (d.tether && !gone && !o.ground && o.st !== 'dead' && (nearL || nearR) && p.y >= g.y - 1500 && p.y <= g.y + 700) {
-      const tx = p.x < g.x0 + 200 ? g.x0 + 200 : p.x > g.x1 - 200 ? g.x1 - 200 : p.x, ty = g.y + 700, n = 26;
-      o.pull = n; o.pvx = Math.trunc((tx - o.x) / n); o.pvy = Math.trunc((ty - o.y) / n); o.st = 'air'; o.move = ''; o.t = 0; o.hitIds = []; o.ff = false;
-      s.events.push({k: 'tether', slot: o.slot, x: p.x, y: p.y, v: 0}); gone = true;
+    if (d.multi) {
+      // 竜巻: 決まった間隔で当て続け、中心へ吸い寄せながら運ぶ。消えるときに吹き飛ばす
+      const last = p.t >= d.life || gone; if (last || p.t % d.multi.gap === 0) for (const v of s.fighters) {
+        if (v.slot === p.owner || !hittable(v) || !touches(v, p.x, p.y, d.r)) continue;
+        const pull = Math.trunc((p.x + p.dir * 100 - v.x) / 8), up = Math.trunc((p.y - 300 - v.y) / 8);
+        land(s, s.fighters[p.owner], v, last ? {...d.end} : {dmg: d.dmg, angle: d.angle, kb: d.kb, kbg: d.kbg, carry: {x: p.dir * d.vx + pull, y: up + 35, n: d.multi.stun}}, 1000, p.dir, p.x, v.y + 800, true);
+      }
+      if (!last) keep.push(p); else s.events.push({k: 'burst', slot: p.owner, x: p.x, y: p.y, v: 0}); continue;
     }
     for (const v of s.fighters) {
-      if (gone || v.slot === p.owner || !hittable(v) || p.hit.includes(v.slot) || !touches(v, p.x, p.y, d.r)) continue;
+      if (gone || v.slot === p.owner || !hittable(v) || p.hit.includes(v.slot) || !touches(v, p.x, p.y, Math.trunc(d.r * p.pw / 1000))) continue;
+      // 盾の突進は、前から来た飛び道具をはね返す。持ち主が入れ替わり、1.3 倍の強さで戻っていく
+      const rm = v.st === 'attack' ? MOVES[v.char][v.move].reflect : null;
+      if (rm && !d.stay && v.t >= rm.f0 && v.t <= rm.f1 && p.dir === -v.face) { p.owner = v.slot; p.dir = v.face; p.t = 0; p.hit = []; p.pw = p.pw * 13 / 10 > 2000 ? 2000 : Math.trunc(p.pw * 13 / 10); s.events.push({k: 'reflect', slot: v.slot, x: p.x, y: p.y, v: 0}); break; }
       p.hit.push(v.slot);
       const cm = v.st === 'attack' ? MOVES[v.char][v.move].counter : null;
       if (cm && v.t >= cm.f0 && v.t <= cm.f1) { v.inv = 20; s.events.push({k: 'counter', slot: v.slot, x: v.x, y: v.y + 1000, v: 0}); }
-      else land(s, s.fighters[p.owner], v, d, 1000, p.dir, p.x, p.y, true);
+      else land(s, s.fighters[p.owner], v, d, p.pw, p.dir, p.x, p.y, true);
       if (!d.stay) gone = true;
     }
     if (!gone) keep.push(p);
@@ -96,12 +100,13 @@ function stepProjectiles(s, blast) {
 }
 
 // 押し合い: 同じ面に立っている 2 人は体が重ならない（回避・受け身・つかみ中などは除く）
-const SOLID = {idle: 1, walk: 1, dash: 1, turn: 1, crouch: 1, jumpsquat: 1, land: 1, shield: 1, shieldoff: 1, attack: 1, grab: 1, throw: 1, stun: 1, down: 1, hitstun: 1};
+const SOLID = {idle: 1, frozen: 1, walk: 1, dash: 1, turn: 1, crouch: 1, jumpsquat: 1, land: 1, shield: 1, shieldoff: 1, attack: 1, grab: 1, throw: 1, stun: 1, down: 1, hitstun: 1};
 const PUSH_GAP = 60, PUSH_MAX = 120;
+const cutting = f => f.st === 'attack' && !!MOVES[f.char][f.move].cut;   // 切り抜け中は相手をすり抜ける
 function pushApart(fs) {
   for (let i = 0; i < fs.length; i++) for (let j = i + 1; j < fs.length; j++) {
     const a = fs[i], b = fs[j];
-    if (!a.ground || !b.ground || a.plat !== b.plat || !SOLID[a.st] || !SOLID[b.st]) continue;
+    if (!a.ground || !b.ground || a.plat !== b.plat || !SOLID[a.st] || !SOLID[b.st] || cutting(a) || cutting(b)) continue;
     const min = CHARS[a.char].width + CHARS[b.char].width - PUSH_GAP, d = b.x - a.x, over = min - (d < 0 ? -d : d);
     if (over <= 0) continue;
     const half = (over + 1) >> 1 > PUSH_MAX ? PUSH_MAX : (over + 1) >> 1, dir = d >= 0 ? 1 : -1;

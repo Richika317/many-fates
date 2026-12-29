@@ -31,6 +31,8 @@ export class Cpu {
     const inp = this.decide(state, slot), me = state.fighters[slot], d = inp & (LEFT | RIGHT | UP | DOWN);
     // 方向を入れた直後の攻撃は「はじきスマッシュ」に化けるので、出さない（スマッシュは撃墜できそうな時に右スティックでだけ振る）
     if (me && me.ground && (inp & ATTACK) && d && (d !== (me.lastInp & (LEFT | RIGHT | UP | DOWN)) || me.tapX <= 4 || me.tapY <= 4) && me.st !== 'hold' && me.st !== 'shield') return inp & ~ATTACK;
+    // 着地と重なって空中攻撃がスマッシュに化けるのを防ぐ（低い％では、右スティックは強攻撃として出す）
+    if (me && me.ground && me.st !== 'jumpsquat' && (inp & (C_LEFT | C_RIGHT | C_UP | C_DOWN)) && !(inp & CTILT) && state.fighters.every(f => f === me || f.st === 'dead' || f.dmg < 550)) return inp | CTILT;
     return inp;
   }
   decide(state, slot) {
@@ -197,13 +199,13 @@ export class Cpu {
       if (f.stocks < f0.stocks) sc += 6000; else sc += (f.dmg - f0.dmg) * (1 + f0.dmg / 1500);          // ％がたまっている相手への一撃は重く見る
       if (f.st === 'hitstun' || f.st === 'tumble') sc += Math.min(40, f.hitstun) * 3;                   // まだひるんでいる = 続けて当てられる
       if (f.st === 'held' && f.partner === slot) sc += 160;
-      if (f.st === 'down' || f.st === 'stun') sc += 120;
+      if (f.st === 'down' || f.st === 'stun' || f.st === 'frozen') sc += 120;
       const d = Math.abs(f.x - me.x) + Math.abs(f.y - me.y); if (f.st !== 'dead' && d < near) near = d;
     }
     if (me.stocks < me0.stocks) sc -= 9000; else sc -= (me.dmg - me0.dmg) * (1.4 + me0.dmg / 1200);
     sc -= (me0.sh - me.sh > 0 ? me0.sh - me.sh : 0) / 12;
     if (me.st !== 'dead' && (me.x < g.x0 || me.x > g.x1 || me.y < g.y - 200) && !me.ground && me.st !== 'ledge') sc -= 500 + (me.jumps ? 0 : 400);   // 場外にいるのは損
-    if (me.st === 'stun' || me.st === 'down') sc -= 400;
+    if (me.st === 'stun' || me.st === 'frozen' || me.st === 'down') sc -= 400;
     if (near < 1e9) sc -= Math.max(0, near - 1400) / 30;                                                 // 何も起きないなら、近いほうがよい
     sc -= Math.abs(me.x - (g.x0 + g.x1) / 2) / 400;
     return sc + this.rnd() * 4;

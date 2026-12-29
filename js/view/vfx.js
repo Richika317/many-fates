@@ -6,7 +6,7 @@ import {iceGeo, iceMat} from '../../ra/ice.js';
 const rnd = (a, b) => a + Math.random() * (b - a), V3 = THREE.Vector3;
 // 芯・本体・濃い縁
 export const PAL = {
-  sword: ['#fffdf2', '#ffd27a', '#e07a3c'], staff: ['#fbfff0', '#b4ec9a', '#3fae86'], fire: ['#fff4c2', '#ff9a2e', '#c4281c'], ice: ['#ffffff', '#8fdcff', '#2b6fd0'],
+  volt: ['#fffff0', '#ffe25a', '#e09a18'], sword: ['#fffdf2', '#ffd27a', '#e07a3c'], staff: ['#fbfff0', '#b4ec9a', '#3fae86'], fire: ['#fff4c2', '#ff9a2e', '#c4281c'], ice: ['#ffffff', '#b6e8ff', '#6db4ec'],
   grav: ['#f7e6ff', '#a566ff', '#34157c'], light: ['#fffef0', '#ffe07a', '#c98a1e'], guard: ['#ffffff', '#9fd4ff', '#3f68d8'], dust: ['#fffaf8', '#ece2ea', '#c3b6cc'],
 };
 const col = c => new THREE.Color(c).convertLinearToSRGB();   // 指定した色がそのまま画面に出るように
@@ -45,22 +45,20 @@ const F = {
   fire: `void main(){vec2 q=vec2(p.x*1.9,p.y);float x=.95-q.x;float s=nz(vec2(p.x*.42+t*1.15,p.y*.34+sd)),s2=nz(vec2(p.x*.8+t*1.9,p.y*.7-sd));q.y+=(s-.5)*.42*smoothstep(.4,2.2,x);
     float w=x<.0?-1.:x<.62?sqrt(max(0.,.385-(x-.62)*(x-.62))):.62*(1.-smoothstep(.62,2.85,x))+.02;float d=w-abs(q.y)-smoothstep(.7,2.7,x)*(s2*.62-.12);
     vec3 c=mix(c2,c1,cut(d-.10-.05*s));c=mix(c,c0,cut(d-.27-.14*s2));put(c,cut(d));}`,
-  // 重力波: 前がするどい三日月。後ろへ闇のすじが尾を引く
-  grav: `void main(){float y=p.y,bow=.62-.95*y*y,th=.62*(1.-y*y)*(1.-.25*sin(t*17.)*.3);float x=bow-p.x,s=nz(vec2(p.x*.5+t*.9,y*.9+sd)),st=nz(vec2(p.x*.12+t*.5,y*2.6+sd));
-    float d=th*.62-abs(x-th*.42),tail=(1.-y*y*1.25)*1.25*smoothstep(.36,.62,st)-x*.95;float body=max(d,min(tail*.4,x*.5));if(x<0.)body=min(body,x*8.);
-    vec3 c=mix(c2,c1,cut(.17*(1.-y*y)-abs(x-.10)));c=mix(c,c1,cut(s-.70)*step(.12,x));c=mix(c,c0,cut(.052*(1.-y*y*.8)-abs(x-.055)));put(c,cut(body)*(d>0.?.97:.72*smoothstep(1.35,.4,x)));}`,
-  // 光の壁: 地面から伸びる、とがった光の刃が 5 枚。中は透けて、縁だけ濃い
-  wall: `uniform float fade;float arch(vec2 q,float w,float h){float y=q.y-h,x=abs(q.x);if(q.y<0.)return -1.;return y<0.?w-x:w*2.-length(vec2(x+w,y));}
-    void main(){float gr=1.-pow(1.-min(1.,k),3.);vec2 q=vec2(p.x*.70,u.y*2.02);float top=gr*2.1;if(q.y>top)discard;float d=arch(q,.64,.90);if(d<0.)discard;
-    vec2 a=vec2(abs(q.x)-.27,q.y-.10);float l=arch(a,.205,.50),ro=length(q-vec2(0.,1.32)),pt=.15+.05*cos(atan(q.y-1.32,q.x)*6.);
-    float ln=max(cut(.055-d),max(cut(.020-abs(d-.088)),max(cut(.016-abs(l)),max(cut(.018-abs(ro-.255)),cut(.014-abs(ro-pt))))));if(d<.088)ln=max(cut(.055-d),cut(.020-abs(d-.088)));
-    float sw=q.y+q.x*.6-mod(t*1.5,4.2)+.6,hi=cut(.10-abs(sw))+cut(.03-abs(sw-.19)),s=nl(vec2(q.x*.25,q.y*.12-t*.05));
-    vec3 c=mix(c1,c0,clamp(.25+q.y*.35+s*.3,0.,1.));float al=.34+.16*cut(max(l,.245-ro))+.14*cut(s-.55);c=mix(c,c0,clamp(hi,0.,1.));al=max(al,hi*.72);
-    vec3 lc=mix(c2,c1,cut(.030-abs(d-.012))*.85+cut(s-.5)*.25);c=mix(c,lc,ln);al=max(al,ln*.97);float ed=cut(.05-abs(q.y-top))*(1.-gr);c=mix(c,c0,ed);al=max(al,ed);
-    float dis=fade*1.3-.2;if(nl(q*.22+sd)<dis)discard;put(c,al*cut(d));}`,
-  // 魔法陣（床）
-  circle: `uniform float fade;void main(){float r=length(p),a=atan(p.y,p.x)+t*.6,g=1.-pow(1.-min(1.,k),3.);r/=max(g,.01);float d=max(.022-abs(r-.94),.012-abs(r-.80));float tk=abs(fract(a/6.28318*24.)-.5);d=max(d,min(.09-tk*.32,.05-abs(r-.87)));
-    float b=a*1.5;float tri=cos(floor(.5+b/3.14159*1.5)*2.0944-b)*r;d=max(d,.012-abs(tri-.40));d=max(d,.012-abs(cos(floor(.5+(b+1.047)/3.14159*1.5)*2.0944-(b+1.047))*r-.40));put(mix(c1,c0,.25),cut(d)*.9*(1.-fade));}`,
+  // 斬撃の弧: するどい三日月が、振った向きに一気に走って、しっぽから消える
+  slash: `void main(){float r=length(p),a=atan(p.y,p.x)/1.75;if(abs(a)>1.)discard;float u=a*.5+.5,hd=1.-pow(1.-min(1.,k*2.6),2.),tl=smoothstep(.28,1.,k);if(u>hd||u<tl)discard;float s=(u-tl)/max(.02,hd-tl),w=.27*pow(s,.75)*(1.-pow(abs(a),3.));
+    float n=nl(vec2(r*2.6+sd,u*.16)),d=min(.95-r,r-(.95-w));if(d<0.||n<.62-.75*(r-.95+w)/max(w,.01))discard;vec3 c=mix(c2,c1,cut((r-.95+w)/max(w,.01)-.34));c=mix(c,c0,cut((r-.95+w)/max(w,.01)-.70));put(c,cut(d)*.96);}`,
+  // 切り抜けた跡: 細長い一筋の閃光
+  streak: `void main(){float x=p.x,e=1.-pow(1.-min(1.,k*4.),3.),w=(1.-x*x)*(1.-smoothstep(.15,1.,k));float d=w*(.55+.45*nl(vec2(x*.4+sd,.3)))-abs(p.y);if(x>e*2.-1.||d<0.)discard;put(mix(mix(c2,c1,cut(d-.12)),c0,cut(d-.34)),cut(d));}`,
+  // 昇る気流: 足元から渦を巻いて伸びる帯
+  gale: `void main(){float y=u.y,x=p.x/(.42+.58*y),ph=y*9.-t*26.;float b=0.,c3=0.;for(int i=0;i<3;i++){float f=float(i)*2.094,c=sin(ph+f),z=cos(ph+f);float w=.075*(1.-abs(c)*.25);float d=w-abs(x-c*.86)*(.55+.45*abs(z));float a=cut(d)*(z>0.?1.:.35);if(a>b){b=a;c3=cut(d-w*.45);}}
+    b*=smoothstep(0.,.12,y)*(1.-smoothstep(.70,1.,y))*(1.-smoothstep(.6,1.,k));put(mix(c1,c0,c3),b*.9);}`,
+  // ためている火の玉: 芯が白く、ふちの炎がゆらぐ
+  orb: `void main(){float r=length(p),a=atan(p.y,p.x);float n=nl(vec2(cos(a),sin(a))*.16+vec2(sd,-t*.55))+.5*nl(vec2(cos(a),sin(a))*.34+vec2(-t*.8,sd));float R=.50+.42*(n-.42);if(r>R)discard;float s=r/R;vec3 c=mix(c0,c1,cut(s-.52-.10*n));c=mix(c,c2,cut(s-.80));put(c,cut(R-r));}`,
+  // 稲妻: 横へ走る折れ線。3 本が別々に折れ、枝分かれする。色は 10の試練 の雷（黄と薄紫）
+  bolt: `uniform float len;float zig(float x,float s){float q=x*len*2.6+s*17.;float i=floor(q),f=fract(q);return mix(h1(i+s),h1(i+1.+s),f)-.5;}void main(){float x=u.x,st=floor(t*26.),e=smoothstep(0.,.05,x)*(1.-smoothstep(.93,1.,x)),b=0.,w0=0.,vi=0.;
+    for(int i=0;i<4;i++){float s=float(i)*3.7+st*1.3,am=i==0?.55:.95,y=p.y-zig(x,s)*am*e-zig(x*2.7,s+5.)*.28*e;float w=(i==0?.26:.10)*(1.-.45*x)*(1.-k*k);float d=w-abs(y);if(i>1&&x>.55+.4*h1(s))d=-1.;if(d>b){b=d;w0=w;vi=i>1?1.:0.;}}
+    if(b<=0.)discard;vec3 c=mix(mix(c2,vec3(.62,.48,.98),vi),c1,cut(b-w0*.30));c=mix(c,c0,cut(b-w0*.55));put(c,cut(b));}`,
   // 地面に走る衝撃: 横に伸びる低い土けむり
   slam: `void main(){float e=1.-pow(1.-k,3.),x=abs(p.x),y=u.y,m=nz(vec2(p.x*.5+sd,y*.3-k*.2)),H=(.95-.55*e)*smoothstep(e+.02,e-.35,x)*smoothstep(e-1.,e-.25,x)*(.45+.9*m);float d=H-y;if(d<0.||m<k*1.2-.3)discard;put(mix(c1,c0,cut(d-H*.55)),cut(d)*.9);}`,
 };
@@ -93,29 +91,34 @@ impact(p, ang, pow, pal) {
   // 足元の土けむり。dir: 流れる向き（0 = 左右両方）
   dust(p, n, {dir = 0, v = 3, size = .28, up = .6} = {}) { for (let i = 0; i < n; i++) { const s = dir || (i % 2 ? 1 : -1); this.puff(new V3(p.x + s * rnd(0, .2), p.y + .1, rnd(-.15, .35)), {v: [s * v * rnd(.4, 1.2), up * rnd(.3, 1.4)], size: size * rnd(.6, 1.2), life: rnd(.28, .5)}); } }
   slam(p, w, pal = 'dust') { const q = p.clone(); q.y += w * .16; q.z = .35; this.quad('slam', pal, q, w, w * .16, 0, .42, null, 5); }
-  // 氷: 結晶が地面から突き出し、少し残ってから沈む
-  crystal(x, y, h, lean) {
-    const S = iceGeo().S, M = iceMat(); M.uniforms.uF.value = 0; const m = new THREE.Mesh(S[Math.floor(rnd(0, S.length))], M); m.position.set(x, y, rnd(-.25, .25)); m.rotation.set(rnd(-.1, .1), rnd(0, 6), -lean);
-    const w = h * rnd(.2, .28); this.add(m, .62, k => { const t = k * .62, u = Math.min(1, t / .07), g = u < 1 ? u * (2 - u) * 1.12 : 1.12 - .12 * Math.min(1, (t - .07) / .05), o = k > .72 ? 1 - (k - .72) / .28 : 1; m.scale.set(w * (.5 + .5 * g) * (.6 + .4 * o), Math.max(.001, h * g * o), w * (.5 + .5 * g) * (.6 + .4 * o)); });
-  }
+  // 斬撃の弧を 1 つ。ang: 弧のまん中の向き、dir: 振る向き（1 = 反時計回り）
+  slash(p, size, ang, dir, pal, life = .2, tilt = 0) { const m = this.quad('slash', pal, p, size, size * dir, ang, life, null, 7); m.o.rotation.x = tilt; return m; }
+  streak(a, b, pal, w = .13, life = .3) { const c = a.clone().lerp(b, .5), d = b.clone().sub(a); return this.quad('streak', pal, c, Math.max(.4, d.length() * .62), w, Math.atan2(d.y, d.x), life, null, 7); }
+  // 稲妻を a から b へ走らせる
+  bolt(a, b, w, life) { const L = b.x - a.x, m = this.quad('bolt', 'volt', a.clone().lerp(b, .5), Math.abs(L) / 2, w, L < 0 ? Math.PI : 0, life, null, 8); m.o.material.uniforms.len = {value: Math.abs(L)}; return m; }
   update(dt) { for (let i = this.L.length - 1; i >= 0; i--) { const q = this.L[i]; q.t += dt; if (q.t >= q.life) { this.drop(q); this.L.splice(i, 1); } else q.f && q.f(q.t / q.life, dt, q); } }
   clear() { for (const q of this.L) this.drop(q); this.L = []; }
 }
 
 // ---- 飛び道具 ----  make(kind, view) は {o, step(p, dt, vfx)} を返す。p は対戦の計算の中の飛び道具
-export function makeShot(kind, view) {
+export function makeShot(kind) {
   const g = new THREE.Group(), q = (name, pal, sx, sy, extra) => { const m = new THREE.Mesh(QUAD, mat(name, F[name], pal, extra)); m.scale.set(sx, sy, 1); m.renderOrder = 6; g.add(m); return m; }, T = (m, dt) => { m.material.uniforms.t.value += dt; };
-  if (kind === 'fire') { const a = q('fire', 'fire', .95, .5); a.position.x = -.42; let e = 0; return {o: g, step(p, dt, X) { T(a, dt); const s = Math.min(1, .4 + p.t * .12); g.scale.set(p.dir * s, s, 1); if ((e += dt) > .05) { e = 0; X.puff(new V3(g.position.x - p.dir * 1.1, g.position.y + rnd(-.12, .12), 0), {v: [p.dir * 1.5, .5], size: .13, life: .3, pal: 'fire', grow: .6}); } }}; }
-  if (kind === 'grav') { const a = q('grav', 'grav', .8, .95); a.position.x = -.2; let e = 0; return {o: g, step(p, dt, X) { T(a, dt); const s = Math.min(1, .3 + p.t * .1); g.scale.set(p.dir * s, s * (1 + .04 * Math.sin(p.t * .5)), 1);
-    if ((e += dt) > .07) { e = 0; const b = rnd(0, 6.28), P = g.position, i = X.puff(new V3(P.x + Math.cos(b) * 1.2, P.y + Math.sin(b) * 1.2, .1), {v: [-Math.cos(b) * 6 + p.dir * 4, -Math.sin(b) * 6], size: .1, life: .26, pal: 'grav', grow: .3}); i.o.renderOrder = 7; } }}; }
-  if (kind === 'ice') { let last = null; return {o: g, step(p, dt, X) { const x = p.x / 1000, y = p.y / 1000 - .37; if (last === null) last = x - p.dir * .5; while (Math.abs(x - last) >= .34) { last += p.dir * .34; X.crystal(last, y, rnd(.6, 1.05), p.dir * rnd(.15, .5)); X.crystal(last + rnd(-.1, .1), y, rnd(.28, .5), rnd(-.5, .5)); for (let i = 0; i < 2; i++) X.spark(new V3(last, y + .15, .3), Math.PI / 2 + rnd(-.8, .8), rnd(3, 6), 'ice'); } }}; }
-  if (kind === 'wall') { const a = q('wall', 'light', .74, 1.05, {fade: 0}), c = new THREE.Mesh(FLOOR, mat('circle', F.circle, 'light', {fade: 0})); a.position.y = .15; c.position.set(0, -.87, 0); c.scale.set(1.15, 1, 1.15); g.add(c);
-    return {o: g, step(p, dt) { for (const m of [a, c]) { T(m, dt); m.material.uniforms.k.value = Math.min(1, p.t / 12); m.material.uniforms.fade.value = Math.max(0, (p.t - 74) / 16); } }}; }
-  // 鎖つきの剣: 手に持っている剣そのものを飛ばす
-  const w = view.k.nodes.weaponR.clone(true), S = new V3(); view.k.nodes.weaponR.getWorldScale(S); w.visible = true; w.position.set(0, 0, 0); w.scale.copy(S); g.add(w);
-  return {o: g, shared: true, step(p) { w.rotation.set(0, p.dir * Math.PI / 2, 0); w.rotateX(-Math.atan2(60, 230)); w.position.x = -p.dir * .55; w.position.y = -.14; }};
+  if (kind === 'fire' || kind === 'ember') { const z = kind === 'fire' ? 1 : .62, a = q('fire', 'fire', .95 * z, .5 * z); a.position.x = -.42 * z; let e = 0; return {o: g, step(p, dt, X) { T(a, dt); const pw = p.pw / 1000, s = Math.min(1, .4 + p.t * .12) * pw * (1 + (pw - 1) * .6); g.scale.set(p.dir * s, s, 1);
+    if ((e += dt) > .045) { e = 0; X.puff(new V3(g.position.x - p.dir * 1.1 * s, g.position.y + rnd(-.12, .12) * s, 0), {v: [p.dir * 1.5, .5], size: .13 * z * s, life: .3, pal: 'fire', grow: .6}); if (pw > 1.2) X.spark(g.position.clone(), rnd(0, 6.3), rnd(2, 5), 'fire'); } }}; }
+  if (kind === 'icebolt') { // ごつごつした氷のかたまりが、回りながら飛ぶ
+    const M = iceMat(); M.uniforms.uF.value = 0; const r = .40, m = new THREE.Mesh(iceGeo().shot, M); m.scale.set(r * 1.5, r * 1.5, r * .95); const G2 = new THREE.Group(); G2.add(m);
+    for (let i = 0; i < 6; i++) { const o = new THREE.Mesh(iceGeo().S[i % 4], M), d = new V3(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).normalize(); o.quaternion.setFromUnitVectors(new V3(0, 1, 0), d); o.position.copy(d).multiplyScalar(r * .3); o.scale.set(r * .24, r * rnd(.8, 1.2), r * .24); G2.add(o); } g.add(G2); let e = 0;
+    return {o: g, step(p, dt, X) { const s = Math.min(1, .35 + p.t * .13); g.scale.setScalar(s); G2.rotation.set(.4, p.t * .12, -p.dir * p.t * .22); if ((e += dt) > .03) { e = 0; const b = g.position.clone(); b.x -= p.dir * .25; b.y += rnd(-.25, .25); X.spark(b, p.dir > 0 ? Math.PI + rnd(-.4, .4) : rnd(-.4, .4), rnd(2, 6), 'ice'); if (Math.random() < .5) X.puff(b, {v: [-p.dir, .3], size: rnd(.08, .16), life: .35, pal: 'ice', grow: 1.3}); } }}; }
+  if (kind === 'tornado') { // 10の試練 の竜巻と同じ、3 枚重ねの渦
+    const cone = new THREE.CylinderGeometry(1, 1, 1, 48, 26, true).translate(0, .5, 0), L = [];
+    for (let i = 0; i < 3; i++) { const m = new THREE.Mesh(cone, new THREE.ShaderMaterial({transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: {t: {value: 0}, a: {value: 0}, i: {value: i}, N: {value: noiseTex()}},
+      vertexShader: 'uniform float t,i;varying vec2 w;varying float h,f;void main(){vec3 p=position;h=p.y;w=normalize(p.xz);float r=(.20+.80*pow(max(h,0.),1.15))*(1.-i*.25);p.xz*=r;p.x+=sin(h*4.6-t*9.)*.15*h;p.z+=cos(h*3.9-t*8.)*.15*h;vec4 v=modelViewMatrix*vec4(p,1.);f=abs(dot(normalize(normalMatrix*vec3(position.x,-.35,position.z)),normalize(-v.xyz)));gl_Position=projectionMatrix*v;}',
+      fragmentShader: 'uniform sampler2D N;uniform float t,a,i;varying vec2 w;varying float h,f;float cut(float d){float w=fwidth(d)*1.2+1e-4;return smoothstep(-w,w,d);}void main(){float an=atan(w.y,w.x)/6.28318,q=an+h*.9+t*(2.0+i*.5);float k=texture2D(N,vec2(q,h*.55-t*.12+i*.3)).r*.65+texture2D(N,vec2(q*2.,h*1.3-t*.3+i)).r*.35;float e=cut(k-.46),e2=cut(k-.56);vec3 c=mix(vec3(.16,.47,.42),vec3(.42,.80,.64),e);c=mix(c,vec3(.90,1.,.94),e2);float o=(.20+.62*e)*smoothstep(0.,.05,h)*(1.-smoothstep(.80,1.,h+(k-.5)*.4))*(.55+.45*smoothstep(.05,.5,f));gl_FragColor=vec4(c,o*a);}'})); m.renderOrder = 3 + i; m.frustumCulled = false; g.add(m); L.push(m); }
+    let e = 0; return {o: g, step(p, dt, X) { g.position.y = p.y / 1000 - .95; const u = Math.min(1, p.t / 14), out = Math.min(1, (72 - p.t) / 8), s = .3 + .7 * u * (2 - u); g.scale.set(1.0 * s, 2.7 * s, 1.0 * s); for (const m of L) { m.material.uniforms.t.value += dt; m.material.uniforms.a.value = Math.min(1, p.t / 6) * out; }
+      if ((e += dt) > .04) { e = 0; const y = g.position.y + .08; X.puff(new V3(g.position.x + rnd(-.5, .5), y, .4), {v: [rnd(-3, 3), rnd(.5, 2)], size: rnd(.16, .3), life: .4}); const h = rnd(.3, 2.3); X.streak(new V3(g.position.x - .3 - h * .35, g.position.y + h - .08, .6), new V3(g.position.x + .3 + h * .35, g.position.y + h + .08, .6), 'staff', .035, .2); } }}; }
+  return {o: g, step() {}};
 }
-export function dropShot(scene, s) { scene.remove(s.o); if (!s.shared) s.o.traverse(m => { if (m.isMesh) m.material.dispose(); }); }
+export function dropShot(scene, s) { scene.remove(s.o); s.o.traverse(m => { if (m.isMesh) m.material.dispose(); }); }
 
 // 武器の跡: 刃先がするどい三日月。しっぽへ向かって細くなり、内側は筆のかすれ
 export function slashMat(trail, pal) {

@@ -18,14 +18,15 @@ const PLAN = {
 };
 // 飛び道具などの必殺技: [フレーム, null, e, a, 腕ののび（0〜1）]。撃つフレームに、武器の先が弾の出る所へ向く
 const ONLY = {
-  uspecial: {astral: m => rise(m.hits[3], 20, 100), elfin: m => rise(m.hits[0], -30, 80)},
-  nspecial: {astral: m => { const s = m.shoot.f; return [[s - 9, null, 6, 120, .8], [s - 4, null, 6, 140, .85], [s, null, -4, 12, .95], [s + 4, null, -10, -40, .95], [s + 11, null, -14, -56, .9]]; },
-    elfin: m => { const s = m.shoot.f; return [[s - 8, null, 14, 30, .4], [s - 4, null, 8, 24, .35], [s, null, -4, 0, .97], [s + 9, null, -2, 0, .94]]; }},
-  sspecial: {astral: m => { const s = m.shoot.f; return [[s - 9, null, 140, 20, .6], [s - 4, null, 150, 20, .6], [s, null, 14, 0, .97], [s + 10, null, 14, 0, .95]]; },
-    elfin: m => { const s = m.shoot.f; return [[s - 10, null, 110, 0, .85], [s - 5, null, 118, 0, .85], [s, null, -30, 0, .95], [s + 9, null, -32, 0, .93]]; }},
+  // 連続斬り: 下から上へ、左右に振り分けながら斬り上げ、最後は頭上から斜め下へ
+  uspecial: {astral: () => [[4, null, -50, 120, .8], [9, null, -64, 70, .85], [11, null, 40, 20, .95], [12.5, null, 116, -10, .95], [13.6, null, 20, -100, .8], [14.6, null, -30, -60, .9], [16, null, 50, -10, .95], [17.6, null, 118, 30, .95], [19, null, 10, 100, .8], [20.4, null, -36, 50, .9], [22, null, 60, 6, .95], [23.6, null, 118, -20, .95], [25, null, 10, -90, .8], [26.4, null, -30, -50, .9], [28, null, 60, 0, .95], [30, null, 124, 10, .95], [34, null, 158, 10, .7], [36, null, 74, 0, .97], [38, null, -28, 0, .97], [40, null, -62, 0, .95], [48, null, -66, 4, .92]], elfin: m => rise(m.hits[0], -30, 80)},
+  dspecial: {elfin: () => [[2, null, -10, 110, .8], [6, null, -14, 150, .88], [10, null, -14, 158, .88], [13, null, -4, 70, .95], [15, null, 4, 4, .97], [18, null, 14, -50, .95], [25, null, 18, -66, .9]]},
+  nspecial: {elfin: m => { const s = m.shoot.f; return [[s - 8, null, 14, 30, .4], [s - 4, null, 8, 24, .35], [s, null, -4, 0, .97], [s + 9, null, -2, 0, .94]]; }},
+  // 切り抜け: 右から左への薙ぎ → 返す刃 → 下から斜め上への斬り上げ
+  sspecial: {astral: () => [[4, null, -8, 130, .8], [12, null, -6, 160, .85], [14, null, 2, 80, .95], [16, null, 4, -10, .97], [18, null, 0, -80, .95], [23, null, -4, -100, .9], [26, null, 0, -140, .7], [28, null, 4, -70, .95], [30, null, 4, 14, .97], [32, null, 0, 90, .95], [37, null, -6, 120, .9], [40, null, -34, 150, .85], [42, null, -20, 50, .95], [44, null, 40, 0, .97], [46, null, 92, -30, .95], [56, null, 104, -40, .9]], elfin: () => [[2, null, 70, 10, .8], [6, null, 96, 0, .92], [10, null, 98, 0, .94], [14, null, 2, 0, .97], [20, null, -3, 0, .95], [26, null, -4, 0, .92]]},
 };
 const plans = {};
-const planOf = (c, id) => { const k = c + id; if (!(k in plans)) { const m = MOVES[c][id], p = (ONLY[id] && ONLY[id][c]) || PLAN[id]; plans[k] = p && m ? p(m) : null; } return plans[k]; };
+const planOf = (c, id) => { const k = c + id; if (!(k in plans)) { const m = MOVES[c][id], p = ONLY[id] ? ONLY[id][c] : PLAN[id]; plans[k] = p && m ? p(m) : null; } return plans[k]; };
 const at = (K, t, S, hits, face, x, y) => {
   let i = 0; while (i < K.length - 2 && t > K[i + 1][0]) i++;
   const [p, q] = [K[i], K[i + 1]], u = THREE.MathUtils.clamp((t - p[0]) / (q[0] - p[0]), 0, 1);
@@ -41,7 +42,7 @@ const TIP = new THREE.Vector3(0, -.03, 1.12), GRIP = new THREE.Vector3(0, 0, 0);
 function point(n, d, w) { n.weaponR.localToWorld(B.copy(TIP)); n.weaponR.localToWorld(C.copy(GRIP)); B.sub(C).normalize(); q.setFromUnitVectors(B, d); const r = Q().slerp(q, w); turn(n.handR, r); }
 // t: 技の何フレーム目か（小数可）
 export function aimWeapon(n, f, t) {
-  const K = planOf(f.char, f.move); if (!K || !n.armR || !n.foreR || !n.handR || !n.weaponR) return;
+  const K = planOf(f.char, f.move); if (f.skipAim || !K || !n.armR || !n.foreR || !n.handR || !n.weaponR) return;
   const t0 = K[0][0], t1 = K[K.length - 1][0], w0 = THREE.MathUtils.clamp(Math.min((t - t0 + 5) / 5, (t1 + 9 - t) / 9), 0, 1), w = w0 * w0 * (3 - 2 * w0); if (w <= 0) return;
   const hits = MOVES[f.char][f.move].hits; n.armR.getWorldPosition(S); n.handR.getWorldPosition(P);
   // 肩 → ひじ → 手首の順に動き、武器の先は少し遅れてついてくる
@@ -66,3 +67,16 @@ export function stance(n, face, h, w, both = true, lift = 0) {
 }
 // 空いた手を世界の点 p へのばす（つかんだ相手の胸元をはなさない）
 export function reachL(n, p, w = 1) { if (!n.armL || !n.handL) return; n.handL.getWorldPosition(P); T.copy(p).lerp(P, 1 - w); solveLeg(n.armL, n.foreL, n.handL, T); }
+
+// 武器が床へめり込むときは、床に沿わせて寝かせる（転がる・倒れるなど）
+const LEN = {astral: [-.16, 1.12], elfin: [-.62, 1.12]}, E1 = v(), E2 = v(), GR = v();
+export function clearFloor(n, char, floor) {
+  if (!n.weaponR || !n.handR) return; const [b, t] = LEN[char];
+  n.weaponR.localToWorld(E1.set(0, 0, t)); n.weaponR.localToWorld(E2.set(0, 0, b)); n.weaponR.localToWorld(GR.set(0, 0, 0));
+  const lo = floor + .025; if (E1.y >= lo && E2.y >= lo) return;
+  const d = E1.sub(GR), L = d.length(), Lb = E2.sub(GR).length(); d.normalize(); const h = Math.hypot(d.x, d.z) || 1e-4;
+  let mn = Math.max(-1, Math.min(1, (lo - GR.y) / L)), mx = Math.max(-1, Math.min(1, (GR.y - lo) / Lb)); if (mn > mx) mn = mx = (mn + mx) / 2;
+  const y = Math.max(mn, Math.min(mx, d.y)), k = Math.sqrt(Math.max(0, 1 - y * y)) / h; point(n, W.set(d.x * k, y, d.z * k).normalize(), 1);
+}
+// 倒れている間: 武器は手から力が抜けて、床に横たわる
+export function layWeapon(n, w) { if (w <= 0 || !n.weaponR || !n.handR) return; n.weaponR.localToWorld(E1.set(0, 0, 1)); n.weaponR.localToWorld(GR.set(0, 0, 0)); E1.sub(GR); const x = Math.abs(E1.x) < .2 ? .2 : E1.x; point(n, W.set(x, -.12, .55 * Math.abs(x) + .1).normalize(), w * w * (3 - 2 * w)); }

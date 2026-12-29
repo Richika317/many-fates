@@ -37,45 +37,77 @@ test('上必殺技は上へ大きく上がり、着地するまで 1 回だけ�
     run(f, 400, 0); assert.equal(f.ground, true); run(f, 30, 0); run(f, 1, SPECIAL | UP); assert.equal(f.move, 'uspecial', '着地で回復');
   }
 });
-test('エルフィンの下必殺技は光の壁をその場に立て、触れた相手に 1 回だけ当たる', () => {
-  let s = mk('elfin', 'astral', 1600); s = play(s, 1, SPECIAL | DOWN); s = play(s, MOVES.elfin.dspecial.shoot.f + 3);
-  assert.equal(s.projs.length, 1); assert.equal(s.projs[0].kind, 'wall'); const x = s.projs[0].x; s = play(s, 10); assert.equal(s.projs.length, 1, '当たっても残る'); assert.equal(s.projs[0].x, x); assert.equal(s.fighters[1].dmg, PROJ.wall.dmg);
-  s = play(s, PROJ.wall.life); assert.equal(s.projs.length, 0);
-});
-test('エルフィンの横必殺技は地面を走る氷で、低い位置を進む', () => { let s = mk('elfin', 'astral', 3000); s = play(s, 1, SPECIAL | RIGHT); s = play(s, MOVES.elfin.sspecial.shoot.f + 2); assert.equal(s.projs[0].kind, 'ice'); assert.ok(s.projs[0].y < 600); s = play(s, 40); assert.equal(s.fighters[1].dmg, PROJ.ice.dmg); });
 test('飛び道具も状態の一部: コピーとハッシュに含まれる', () => {
   let s = mk('elfin', 'astral'); s = play(s, 1, SPECIAL); s = play(s, MOVES.elfin.nspecial.shoot.f + 2); const c = clone(s); assert.equal(hash(c), hash(s)); c.projs[0].x += 1; assert.notEqual(hash(c), hash(s)); assert.notEqual(c.projs[0], s.projs[0]);
   assert.deepEqual(JSON.parse(JSON.stringify(s)), s);
 });
-// ---- アストラルの固有スキル ----
-test('グラビティ・スラッシュ: ゆっくり進む重力波を放ち、当たった相手を自分の方へ少し引き寄せる', () => {
-  let s = mk('astral', 'elfin', 3000); s = play(s, 1, SPECIAL); s = play(s, MOVES.astral.nspecial.shoot.f + 1); assert.equal(MOVES.astral.nspecial.shoot.f, 13); assert.equal(MOVES.astral.nspecial.total, 33);
-  assert.equal(s.projs[0].kind, 'grav'); assert.ok(PROJ.grav.vx < PROJ.fire.vx, '火の玉より遅い');
-  let pulled = false; for (let i = 0; i < 60; i++) { s = play(s, 1); if (s.fighters[1].vx < 0) pulled = true; } assert.equal(s.fighters[1].dmg, PROJ.grav.dmg); assert.ok(pulled, '自分の方（左）へ引かれる'); assert.ok(s.fighters[1].x < 3000);
+// ---- アストラルの必殺技 ----
+const until = (s, n, a = 0, b = 0, f = () => {}) => { for (let i = 0; i < n; i++) { s = step(s, [a, b]); f(s, i); } return s; };
+test('通常必殺: 小さい火球を飛ばす。後隙は短い', () => {
+  const m = MOVES.astral.nspecial; assert.equal(m.shoot.kind, 'ember'); assert.ok(m.total - m.shoot.f <= 16); assert.ok(PROJ.ember.r < PROJ.fire.r && PROJ.ember.dmg < PROJ.fire.dmg);
+  let s = mk('astral', 'elfin', 3000); s = play(s, 1, SPECIAL); s = play(s, 45); assert.equal(s.fighters[1].dmg, PROJ.ember.dmg); assert.ok(s.fighters[1].x > 3000);
 });
-test('チェイン・アンカー: 投げた剣が相手に当たると、斬り払って吹き飛ばす', () => {
-  let s = mk('astral', 'elfin', 2600); s = play(s, 1, SPECIAL | RIGHT); s = play(s, 40); assert.equal(MOVES.astral.sspecial.shoot.f, 15); assert.equal(MOVES.astral.sspecial.total, 38);
-  assert.equal(s.fighters[1].dmg, PROJ.anchor.dmg); assert.ok(s.fighters[1].x > 2600);
+test('横必殺: 当たると、切り抜けて折り返す 3 連撃になる。0〜100％で全部つながり、最後に吹き飛ばす', () => {
+  for (const pct of [0, 50, 100]) for (const gap of [900, 1800, 2600]) {
+    let s = mk('astral', 'elfin', gap); s.fighters[1].dmg = pct * 10; s = play(s, 1, SPECIAL | RIGHT); let n = 0, side = new Set(), free = false, launched = false;
+    s = until(s, 150, 0, 0, t => { const [a, v] = t.fighters; n += t.events.filter(e => e.k === 'hit' && e.slot === 1).length; if (n > 0 && n < 3) { side.add(a.x > v.x); if (v.hitstun <= 0) free = true; } if (n === 3 && Math.abs(v.vx) > 60) launched = true; });
+    assert.equal(n, 3, `${pct}% ${gap}`); assert.equal(side.size, 2, '相手を通り抜けている'); assert.equal(free, false, '途中で抜けられない'); assert.ok(launched);
+  }
 });
-test('チェイン・アンカー: 空中で投げた剣が台の縁に刺さると、鎖を巻き取ってそこへ飛ぶ（復帰）', () => {
-  let s = mk('astral', 'elfin', -5000); Object.assign(s.fighters[0], {x: 9300, y: -1500, ground: false, plat: -2, st: 'air', face: -1, jumps: 0, vy: 0});
-  s = play(s, 1, SPECIAL | LEFT); let ok = false; for (let i = 0; i < 120; i++) { s = play(s, 1, LEFT); if (s.fighters[0].ground) { ok = true; break; } }
-  assert.ok(ok, '台に戻れる'); assert.equal(s.fighters[0].stocks, 3);
-  let t = mk('astral', 'elfin', -5000); Object.assign(t.fighters[0], {x: 9300, y: -1500, ground: false, plat: -2, st: 'air', face: -1, jumps: 0, vy: 0}); t = play(t, 160, LEFT); assert.equal(t.fighters[0].stocks, 2, '使わなければ届かず落ちる');
+test('横必殺: 当たらなければ折り返さず、1 回目で止まって隙が出る', () => {
+  let s = mk('astral', 'elfin', 6400); s = play(s, 1, SPECIAL | RIGHT); let back = false, x = 0, n = 0; s = until(s, 90, 0, 0, t => { const a = t.fighters[0]; if (a.x < x - 5 || a.face < 0) back = true; x = a.x; if (a.st === 'attack') n++; });
+  assert.equal(back, false); assert.ok(x > 2000 && x < 3200, String(x)); const c = MOVES.astral.sspecial; assert.ok(n < 50 && n >= c.hits[0].f1 + 22, '全体 ' + n);
 });
-test('ライジング・ボルテックス: 斜め上へ回りながら上がり、何度も当たって最後に吹き飛ばす。上がり始めはひるまない', () => {
-  const m = MOVES.astral.uspecial; assert.equal(m.move.f0, 12); assert.equal(m.hits.length, 4); assert.deepEqual([m.armor.f0, m.armor.f1], [12, 19]);
-  let s = mk('astral', 'elfin', 700); s.fighters[1].dmg = 500; s = play(s, 1, SPECIAL | UP); let n = 0; for (let i = 0; i < 50; i++) { s = play(s, 1); n += s.events.filter(e => e.k === 'hit' && e.slot === 1).length; }
-  assert.ok(n >= 3, '多段ヒット ' + n); assert.ok(s.fighters[0].x > 300 && s.fighters[0].y > 1500 || s.fighters[0].noUp, '斜め上へ進む');
-  // ひるみ耐性: 上昇開始直後に攻撃を受けても技が止まらない
-  let t = mk('astral', 'astral', 900); t.fighters[1].face = -1;
-  Object.assign(t.fighters[0], {st: 'attack', move: 'uspecial', t: 12, noUp: true}); Object.assign(t.fighters[1], {st: 'attack', move: 'jab1', t: MOVES.astral.jab1.hits[0].f0 - 1}); t = play(t, 3, 0, 0);
-  assert.ok(t.fighters[0].dmg > 0, 'ダメージは受ける'); assert.equal(t.fighters[0].st, 'attack'); assert.equal(t.fighters[0].move, 'uspecial');
+test('横必殺: ガードされると、ガードの所で止まって大きな隙が出る', () => {
+  let s = mk('astral', 'elfin', 1800); s = play(s, 6, 0, SHIELD); s = play(s, 1, SPECIAL | RIGHT, SHIELD); let blocked = -1, n = 0; s = until(s, 90, 0, SHIELD, (t, i) => { if (t.events.some(e => e.k === 'guard')) { if (blocked < 0) blocked = i; n++; } });
+  assert.equal(n, 1, '1 回だけ'); assert.ok(s.fighters[0].x < s.fighters[1].x, '通り抜けない'); assert.equal(s.fighters[0].face, 1); assert.equal(s.fighters[1].dmg, 0);
+  let t = mk('astral', 'elfin', 1800); t = play(t, 6, 0, SHIELD); t = play(t, 1, SPECIAL | RIGHT, SHIELD); let aFree = 0, vFree = 0; until(t, 120, 0, SHIELD, (u, i) => { if (!u.events.length && i > blocked) { if (!vFree && u.fighters[1].hitstun <= 0 && u.fighters[1].hitlag <= 0) vFree = i; if (!aFree && u.fighters[0].st !== 'attack') aFree = i; } }); assert.ok(aFree - vFree >= 15, `反撃できる ${aFree - vFree}F`);
 });
-test('アース・ガード: 構えている間は吹き飛ばされず、受けたダメージのぶん次の斬撃が 1 回だけ強くなる', () => {
-  const m = MOVES.astral.dspecial; assert.deepEqual([m.armor.f0, m.armor.f1], [6, 25]);
-  let s = mk('astral', 'astral', 1000); s.fighters[1].face = -1; s = play(s, 5, SPECIAL | DOWN, 0); s = play(s, 1, 0, ATTACK); s = play(s, 10);
-  const a = s.fighters[0]; assert.ok(a.dmg > 0); assert.equal(a.move, 'dspecial'); assert.equal(a.x, 0, '動かされない'); assert.ok(a.boost > 0);
-  s = play(s, 80); Object.assign(s.fighters[1], {x: 1100, st: 'idle', hitstun: 0, hitlag: 0, vx: 0, vy: 0, y: 0, ground: true, plat: -1}); const before = s.fighters[1].dmg, boost = s.fighters[0].boost;
-  s = play(s, 1, ATTACK); s = play(s, 20); assert.equal(s.fighters[1].dmg - before, Math.trunc((MOVES.astral.jab1.hits[0].dmg + boost) * 1.05), '受けたぶんの 1.3 倍が上乗せされる'); assert.equal(boost, Math.trunc(Math.trunc(MOVES.astral.jab1.hits[0].dmg * 1.05) * 1.3)); assert.equal(s.fighters[0].boost, 0, '1 回で消える');
+test('上必殺: 当て続けながら上がり、最後に斜め下へたたき落とす', () => {
+  for (const pct of [0, 60, 120]) { let s = mk('astral', 'elfin', 700); s.fighters[1].dmg = pct * 10; s = play(s, 1, SPECIAL | UP); let n = 0, top = 0, last = null;
+    s = until(s, 90, 0, 0, t => { const v = t.fighters[1], h = t.events.filter(e => e.k === 'hit' && e.slot === 1).length; n += h; if (h) last = {vx: v.vx, vy: v.vy}; top = Math.max(top, v.y); });
+    assert.ok(n >= 7, `${pct}%: ${n} 回`); assert.ok(top > 2000, '一緒に上がる ' + top); assert.ok(last.vy < -100 && last.vx > 60, '斜め下へ ' + JSON.stringify(last)); }
 });
+test('上必殺: 上がり始めはひるまない', () => {
+  const m = MOVES.astral.uspecial; let t = mk('astral', 'astral', 900); t.fighters[1].face = -1; Object.assign(t.fighters[0], {st: 'attack', move: 'uspecial', t: m.armor.f0, noUp: true}); Object.assign(t.fighters[1], {st: 'attack', move: 'jab1', t: MOVES.astral.jab1.hits[0].f0 - 1}); t = play(t, 3, 0, 0);
+  assert.ok(t.fighters[0].dmg > 0); assert.equal(t.fighters[0].move, 'uspecial');
+});
+test('下必殺: 盾を構えて突進し、当たると止まって吹き飛ばす', () => {
+  let s = mk('astral', 'elfin', 2600); s.fighters[1].dmg = 600; s = play(s, 1, SPECIAL | DOWN); let at = 0; s = until(s, 60, 0, 0, t => { if (!at && t.fighters[1].dmg > 600) at = t.fighters[0].x; });
+  assert.ok(at > 800, '前へ進んで当てる ' + at); assert.ok(s.fighters[1].x > 4000); assert.ok(s.fighters[0].x < at + 500, '通り抜けない');
+  let m = mk('astral', 'elfin', 6400); m = play(m, 1, SPECIAL | DOWN); m = play(m, 60); assert.ok(m.fighters[0].x > 2500 && m.fighters[0].x < 4800, String(m.fighters[0].x));
+});
+test('下必殺: 前から来た飛び道具をはね返し、撃った相手に当たる。後ろからの弾は返せない', () => {
+  let s = mk('astral', 'elfin', 6400); s.fighters[1].face = -1; s.projs.push({id: 90, owner: 1, kind: 'fire', x: 2400, y: 1000, dir: -1, t: 0, hit: [], pw: 1000}); s = play(s, 1, SPECIAL | DOWN); let n = 0; s = until(s, 60, 0, 0, t => { n += t.events.filter(e => e.k === 'reflect').length; });
+  assert.equal(n, 1); assert.equal(s.fighters[0].dmg, 0); assert.equal(s.fighters[1].dmg, Math.trunc(PROJ.fire.dmg * 1.3), '1.3 倍で返る');
+  let b = mk('astral', 'elfin', 5000); b.fighters[1].y = 4000; b.projs.push({id: 90, owner: 1, kind: 'fire', x: -2400, y: 1000, dir: 1, t: 0, hit: [], pw: 1000}); b = play(b, 1, SPECIAL | DOWN); b = play(b, 60); assert.ok(b.fighters[0].dmg > 0);
+  const c = clone(s); c.projs.push({id: 5, owner: 0, kind: 'fire', x: 0, y: 0, dir: 1, t: 0, hit: [], pw: 1000}); const d = clone(c); d.projs[d.projs.length - 1].pw = 1300; assert.notEqual(hash(c), hash(d));
+});
+// ---- エルフィンの必殺技 ----
+const E = MOVES.elfin, cast = (s, inp, hold) => { s = play(s, 1, inp); s = play(s, hold, inp); return s; };
+test('通常必殺: 長押しで火球が大きく強くなる（最大 1.5 倍）', () => {
+  const shot = hold => { let s = cast(mk('elfin', 'astral', 4500), SPECIAL, hold), pw = 0; s = until(s, 140, 0, 0, t => { if (t.projs[0]) pw = t.projs[0].pw; }); return {pw, dmg: s.fighters[1].dmg}; };
+  const a = shot(0), b = shot(35), c = shot(70); assert.equal(a.pw, 1000); assert.equal(a.dmg, PROJ.fire.dmg); assert.ok(b.pw > 1100 && b.pw < 1500); assert.equal(c.pw, 1500); assert.equal(c.dmg, Math.trunc(PROJ.fire.dmg * 1.5)); assert.ok(b.dmg > a.dmg && b.dmg < c.dmg);
+  // 大きさ: 高い所の相手に、ためた火球だけが触れる
+  const reach = pw => { const s = mk('elfin', 'astral', 2000); Object.assign(s.fighters[1], {y: 1000 + PROJ.fire.r + 90, ground: false, plat: -2, st: 'air', inv: 0}); s.projs.push({id: 9, owner: 0, kind: 'fire', x: 1850, y: 1000, dir: 1, t: 0, hit: [], pw}); return step(s, [0, 0]).fighters[1].dmg > 0; }; assert.equal(reach(1000), false); assert.equal(reach(1500), true);
+});
+test('横必殺: 杖から雷を横に出す。ためるほど遠くへ届き、強くなる', () => {
+  const far = hold => { let r = 0, d = 0; for (let gap = 800; gap <= 6000; gap += 200) { let s = cast(mk('elfin', 'astral', gap), SPECIAL | RIGHT, hold); s = play(s, 60); if (s.fighters[1].dmg) { r = gap; d = s.fighters[1].dmg; } } return [r, d]; };
+  const a = far(0), b = far(30), c = far(200); assert.ok(a[0] >= 1800 && a[0] < 2800, String(a)); assert.ok(b[0] > a[0] + 500, String(b)); assert.ok(c[0] > b[0] + 700, String(c)); assert.ok(b[1] > a[1] && c[1] > b[1] && c[1] >= a[1] * 1.6, [a, b, c].join(' / '));
+});
+test('下必殺: 途中で離すと氷塊。火球より速く、約 10％ の確率で凍らせる', () => {
+  assert.ok(PROJ.icebolt.vx > PROJ.fire.vx); let s = cast(mk('elfin', 'astral', 3500), SPECIAL | DOWN, 0); let kind = ''; s = until(s, 60, 0, 0, t => { if (t.projs[0]) kind = t.projs[0].kind; }); assert.equal(kind, 'icebolt'); assert.ok(s.fighters[1].dmg >= PROJ.icebolt.dmg);
+  let n = 0; const N = 3000; for (let i = 0; i < N; i++) { let t = mk('elfin', 'astral', 2000); t.frame = i * 7; t.fighters[1].dmg = i % 900; t.projs.push({id: i % 50, owner: 0, kind: 'icebolt', x: 1700, y: 900, dir: 1, t: 0, hit: [], pw: 1000}); t = step(t, [0, 0]); if (t.fighters[1].st === 'frozen') n++; } assert.ok(n / N > .07 && n / N < .13, `${n}/${N}`);
+});
+test('凍った相手は動けないが、時間かレバガチャでとける。攻撃を当てると飛ぶ', () => {
+  const ice = () => { const s = mk('elfin', 'astral', 1200); Object.assign(s.fighters[1], {st: 'frozen', t: 0, lag: 90, face: -1}); return s; };
+  const time = mash => { let s = ice(), n = 0; while (s.fighters[1].st === 'frozen' && n < 200) { s = step(s, [0, mash && n % 2 ? ATTACK : 0]); n++; } return n; }; assert.ok(time(false) >= 85 && time(false) <= 92); assert.ok(time(true) < 60);
+  let s = ice(); s = play(s, 1, ATTACK); s = play(s, 14); assert.ok(s.fighters[1].dmg > 0); assert.notEqual(s.fighters[1].st, 'frozen');
+  let a = ice(); Object.assign(a.fighters[1], {y: 1500, ground: false, plat: -2}); a = play(a, 60); assert.equal(a.fighters[1].ground, true); assert.equal(a.fighters[1].st, 'frozen', '落ちても凍ったまま');
+});
+test('下必殺: 最大までためると竜巻。連続で当てながら押し、最後に吹き飛ばす', () => {
+  for (const pct of [0, 80]) { let s = mk('elfin', 'astral', 2500); s.fighters[0].x = -4000; s.fighters[1].x = -1000; s.fighters[1].dmg = pct * 10; s = cast(s, SPECIAL | DOWN, 82); const x0 = s.fighters[1].x; let n = 0, kind = s.projs[0]?.kind, free = false, end = null;
+    assert.equal(kind || 'tornado', 'tornado'); s = until(s, 200, 0, 0, t => { const v = t.fighters[1], h = t.events.filter(e => e.k === 'hit' && e.slot === 1); if (t.projs[0]) kind = t.projs[0].kind; n += h.length; if (h.length) end = {v: h[0].v, x: v.x, sp: Math.hypot(v.vx, v.vy)}; else if (n > 0 && t.projs.length && v.hitstun <= 0) free = true; });
+    assert.equal(kind, 'tornado'); assert.ok(n >= 6, `${n} 回`); assert.ok(end.x > x0 + 1500, '押している ' + (end.x - x0)); assert.equal(free, false, '途中で抜けない'); assert.ok(end.v > PROJ.tornado.dmg * 2 && end.sp > 150, JSON.stringify(end)); }
+});
+test('竜巻と必殺技のためは、離すと止まる。最大ためは自動で出る', () => { let s = mk('elfin', 'astral', 6000); s = cast(s, SPECIAL | DOWN, E.dspecial.charge.max + E.dspecial.shoot.f + 3); assert.equal(s.projs.length, 1); });

@@ -61,7 +61,7 @@ export function newFighter(slot, charId, spawn, stocks) {
   return {slot, char: charId, x: spawn.x, y: spawn.y, vx: 0, vy: 0, face: spawn.x > 0 ? -1 : 1, ground: true, plat: -1,
     st: 'idle', t: 0, jumps: 1, dmg: 0, stocks, inv: 0, hitlag: 0, hitstun: 0, move: '', hitIds: [], gauge: 0,
     dropT: 0, lag: 0, ff: false, charge: 0, tapX: 99, tapY: 99,
-    dk: '', di0: 0, di1: 0, ddx: 0, ddy: 0, airDodged: false, stale: 0, staleT: 0, dmx: 0, sh: GUARD.max, q: [], shot: false, noUp: false, pull: 0, pvx: 0, pvy: 0, boost: 0, partner: -1, pc: 0, sj: false, lc: 0, lgT: 0, tkT: 0, tkL: 0, bi: 0, bt: 0, bx: 99, by: 99, fr: 0, rs: 0, la: 0, ls: 0, sdT: 0, gi: 0, lt: 0, sjq: 0, lastInp: 0};
+    dk: '', di0: 0, di1: 0, ddx: 0, ddy: 0, airDodged: false, stale: 0, staleT: 0, dmx: 0, sh: GUARD.max, q: [], shot: false, noUp: false, partner: -1, pc: 0, sj: false, lc: 0, lgT: 0, tkT: 0, tkL: 0, bi: 0, bt: 0, bx: 99, by: 99, fr: 0, rs: 0, la: 0, ls: 0, sdT: 0, gi: 0, lt: 0, sjq: 0, lastInp: 0};
 }
 
 // 今立っている面（地面か床）
@@ -77,11 +77,13 @@ function land(f, plat, y, ev, ix = 0) {
   // オートキャンセル: 空中攻撃の出始め（3F 未満）か終わり際に着地したら、ふつうの小さい着地になる
   const auto = am && f.move.slice(-3) === 'air' && (f.t < 3 || f.t >= (lastHit + 1 > am.total - 7 ? lastHit + 1 : am.total - 7));
   const lag = auto ? SHORT_LAND_LAG : f.st === 'attack' ? (MOVES[f.char][f.move].landLag || LAND_LAG) : f.st === 'tumble' ? TUMBLE_LAND_LAG : f.st === 'dodge' ? (f.dk !== 'airDir' ? AIR_DODGE_LAND_LAG : f.t <= 6 ? AIR_DIR_LAND_MAX : AIR_DIR_LAND_MAX + 6 - f.t < AIR_DIR_LAND_MIN ? AIR_DIR_LAND_MIN : AIR_DIR_LAND_MAX + 6 - f.t) : f.sj && !f.ff ? SHORT_LAND_LAG : LAND_LAG;
+  const iced = f.st === 'frozen' ? f.lag - f.t : 0;
   const stunned = f.st === 'hitstun' && f.hitstun > 0 ? f.hitstun : 0;   // 弱い攻撃でひるんだまま着地した: ひるみは残りの時間だけ続く
   f.hitstun = 0; f.dk = ''; f.airDodged = false; f.noUp = false;
   const broken = f.st === 'break';
   f.ground = true; f.plat = plat; f.y = y; f.vy = 0; f.jumps = 1; f.ff = false; f.dropT = 0; f.sj = false; f.lc = 0; f.lt = 0;
   f.st = broken ? 'stun' : 'land'; f.t = 0; f.lag = broken ? (GUARD.stun - div(f.dmg, 10) < GUARD.stunMin ? GUARD.stunMin : GUARD.stun - div(f.dmg, 10)) : lag; f.move = ''; f.hitIds = [];
+  if (iced > 0) { f.st = 'frozen'; f.lag = iced; }
   if (stunned) { f.st = 'hitstun'; f.hitstun = stunned; f.lag = 0; }
   if (tumbling) {
     // 吹っ飛ばされて地面に落ちた: 直前にガード（つかみ）を押していれば受け身、そうでなければダウン
@@ -91,6 +93,8 @@ function land(f, plat, y, ev, ix = 0) {
   }
   if (ev) ev.push({k: 'land', slot: f.slot, x: f.x, y: f.y, v: 0});
 }
+// 凍っている間: ボタンやスティックを動かすたびに 3 フレーム早くとける
+function thaw(f, fresh, ev) { if (fresh) f.t += 3; if (f.t >= f.lag) { f.st = f.ground ? 'idle' : 'air'; f.t = 0; f.lag = 0; if (ev) ev.push({k: 'thaw', slot: f.slot, x: f.x, y: f.y + 800, v: 0}); } }
 function rise(f, kind, dx) { f.st = 'tech'; f.t = 0; f.dk = kind; f.ddx = dx; f.lag = TECH[kind]; f.inv = TECH.riseInv; }
 
 // 入力と今の状態から、出す技を決める。出さないなら ''
@@ -129,7 +133,7 @@ function startGrab(f, I) {
 function attackControl(f, I, P, c) {
   const m = MOVES[f.char][f.move];
   if (m.cancel && I.attack && !P.attack && f.t >= m.cancel.f) { startAttack(f, m.cancel.to, I); return; }
-  const held = I.attack || I.cx !== 0 || I.cy !== 0;
+  const held = m.charge && m.charge.sp ? I.special : I.attack || I.cx !== 0 || I.cy !== 0;
   if (m.charge && f.t === m.charge.from && held && f.charge < m.charge.max) f.charge++;   // ためている間は進めない
   else f.t++;
   if (f.t >= m.total) { f.st = f.ground ? 'idle' : 'air'; f.t = 0; f.move = ''; f.hitIds = []; }
@@ -138,7 +142,17 @@ function attackControl(f, I, P, c) {
 // 必殺技の「決まった速さで進む」区間。進んでいる間は true（落ちない）
 function specialMove(f, ix = 0, iy = 0, ev = null) {
   if (f.st !== 'attack') return false;
-  const m = MOVES[f.char][f.move], mv = m.move; if (!mv || f.t < mv.f0 || f.t > mv.f1) return false;
+  const m = MOVES[f.char][f.move], mv = m.move;
+  if (m.cut) {
+    const C = m.cut, last = C.slash[2][1];
+    if (f.t === C.slash[0][1] + 1 && f.hitIds.length === 0) f.t = C.miss;        // 外れた: 折り返さずに隙を出す
+    else if (f.t === last + 1 && f.hitIds.length > 0 && f.vx !== 0) f.t = C.done;   // 3 連撃を出し切ったあとの隙は少し短い
+    if (f.t < C.hang || f.t > last + 4) { if (f.t > last) f.vx = approach(f.vx, 0, 110); return false; }
+    if (f.t === C.turn[0] || f.t === C.turn[1]) f.face = -f.face;
+    f.vx = C.slash.some(([a, b]) => f.t >= a && f.t <= b) ? f.face * C.vx : approach(f.vx, 0, 160); f.vy = 0; return true;
+  }
+  if (mv && mv.hang && f.t > mv.f1 && f.t <= mv.hang) { f.vx = approach(f.vx, 0, 12); f.vy = 12; return true; }   // 頂点で少し止まって、振り下ろす
+  if (!mv || f.t < mv.f0 || f.t > mv.f1) return false;
   if (mv.warp) {
     // ワープ: 消える瞬間に倒している方向（8 方向。倒していなければ真上）へ、決まった速さで一気に移る
     if (f.t === mv.f0) { f.ddx = ix; f.ddy = iy; if (ix === 0 && iy === 0) f.ddy = 1; }
@@ -326,6 +340,7 @@ function move(f, inp, prevInp, stage, ev, use) {
       if (f.t >= GRABS[f.dk || 'stand'].total) { f.st = 'idle'; f.t = 0; f.dk = ''; }
     } else if (f.st === 'hold') {
       f.vx = approach(f.vx, 0, c.friction * 3);
+    } else if (f.st === 'frozen') { f.vx = approach(f.vx, 0, 4); thaw(f, (inp & ~prevInp & EDGE) !== 0, ev);
     } else if (f.st === 'stun') {
       f.vx = approach(f.vx, 0, c.friction);
       // ボタンを押す・方向を入れ直すたびに少し早く動けるようになる（1 フレームに 1 回ぶん）
@@ -375,7 +390,7 @@ function move(f, inp, prevInp, stage, ev, use) {
       if (--f.hitstun <= 0) { f.hitstun = 0; f.st = 'idle'; f.t = 0; }
     } else f.vx = approach(f.vx, 0, c.friction);
   } else {
-    if (f.pull > 0) { f.pull--; f.vx = f.pvx; f.vy = f.pvy; noGravity = true; }   // 鎖を巻き取って引っぱられている
+    if (f.st === 'frozen') { f.vx = approach(f.vx, 0, 2); thaw(f, (inp & ~prevInp & EDGE) !== 0, ev); }
     else if (f.st === 'hitstun' || f.st === 'tumble') {
       f.vx = approach(f.vx, 0, KB_DECAY);
       if (--f.hitstun <= 0) { f.hitstun = 0; f.st = 'air'; f.t = 0; }
@@ -427,7 +442,7 @@ function move(f, inp, prevInp, stage, ev, use) {
     // 崖つかまり: 落ちながら、台の端のすぐ外・少し下に来たらつかまる（下を入れている間はつかまらない）
     // 上必殺技は、昇っている途中でもつかめる所に来たら技を打ち切ってつかまる
     const upm = f.st === 'attack' && MOVES[f.char][f.move].up ? MOVES[f.char][f.move] : null;
-    if (I.y >= 0 && f.lgT === 0 && f.lc < LEDGE.inv.length && f.pull === 0 && ((f.st === 'air' && f.vy <= 0) || (upm && f.t >= upm.move.f0))
+    if (I.y >= 0 && f.lgT === 0 && f.lc < LEDGE.inv.length && ((f.st === 'air' && f.vy <= 0) || (upm && f.t >= upm.move.f0))
         && f.y <= g.y - 200 && f.y >= g.y - 1900) {
       const side = f.x < g.x0 && f.x >= g.x0 - LEDGE.reachX ? 1 : f.x > g.x1 && f.x <= g.x1 + LEDGE.reachX ? -1 : 0;
       if (side !== 0) {

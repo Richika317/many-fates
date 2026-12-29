@@ -26,7 +26,6 @@ test('空中回避の着地の隙: その場は 10F、方向つきは 11〜20F�
   const early = air(SHIELD | DOWN, 400), lateLag = air(SHIELD | RIGHT, 150);
   assert.equal(early, 20); assert.ok(lateLag >= 11 && lateLag < 20, String(lateLag));
 });
-test('鎖の技（チェイン・アンカー）で着地したときの隙は 8F', () => { assert.equal(MOVES.astral.sspecial.landLag, 8); });
 test('回避の発生と全体: その場 3F/25F、前後 4F/30F、その場の空中回避 3F/45F', () => {
   assert.deepEqual([DODGE.spot.i0, DODGE.spot.total, DODGE.rollF.i0, DODGE.rollF.total, DODGE.rollB.i0, DODGE.rollB.total, DODGE.air.i0, DODGE.air.total], [3, 25, 4, 30, 4, 30, 3, 45]);
   const f = spawn(); run(f, 1, SHIELD | DOWN); run(f, 24, 0); assert.equal(f.st, 'dodge'); run(f, 1, 0); assert.equal(f.st, 'idle');

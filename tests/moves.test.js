@@ -107,8 +107,6 @@ test('アストラルの技の発生とダメージは設計の表どおり（�
   assert.deepEqual(row('usmash'), [18, 175]); assert.deepEqual(row('dsmash', 0), [13, 140]); assert.deepEqual(row('dsmash', 1), [24, 160]);
   assert.deepEqual(row('nair', 0), [7, 80]); assert.equal(m.nair.hits[1].dmg, 65); assert.deepEqual(row('fair'), [8, 100]); assert.deepEqual(row('bair'), [8, 140]);
   assert.deepEqual(row('uair'), [9, 120]); assert.deepEqual(row('dair', 0), [13, 150]); assert.deepEqual(row('dair', 1), [13, 120]);
-  assert.deepEqual([PROJ.grav.dmg, PROJ.grav.kb, PROJ.grav.kbg, PROJ.grav.angle], [75, 28, 50, 150]); assert.deepEqual([PROJ.anchor.dmg, PROJ.anchor.kb, PROJ.anchor.kbg, PROJ.anchor.angle], [100, 40, 88, 45]);
-  const u = m.uspecial.hits; assert.deepEqual(u.map(h => h.dmg), [30, 30, 30, 70]); assert.deepEqual([u[3].kb, u[3].kbg, u[3].angle], [60, 89, 50]);
 });
 test('空中攻撃は発生が速く、全体も着地の隙も短い', () => {
   const row = (c, id) => { const m = MOVES[c][id]; return [m.hits[0].f0, m.total, m.landLag]; };

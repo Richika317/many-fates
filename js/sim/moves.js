@@ -29,11 +29,14 @@ export const MOVES = {
     // 必殺技。multi: 判定ごとに別々に当たる（多段）。drag: 当たった相手を自分と同じ速さで連れていく。armor: f0〜f1 の間はひるまない。
     // shoot: f フレーム目に飛び道具を出す。move: f0〜f1 の間、決まった速さで進む（その間は落ちない）。
     // up: 上必殺技（着地するまで 1 回だけ、使うと空中ジャンプも使い切る）。counter: f0〜f1 の間に攻撃されると反撃する
-    nspecial: {total: 33, hits: [], shoot: {f: 13, kind: 'grav'}},      // グラビティ・スラッシュ: ゆっくり進む重力波。当たった相手を少し引き寄せる
-    sspecial: {total: 38, hits: [], shoot: {f: 15, kind: 'anchor'}, move: {f0: 1, f1: 15, vx: 0, vy: 0}, landLag: 8},    // チェイン・アンカー: 鎖つきの剣を斜め上へ投げる。相手は引き寄せ、台の縁に刺されば巻き取って飛ぶ
-    uspecial: {total: 52, multi: true, hits: [{...h(12, 15, 300, 1200, 900, 30, 80, 20, 0), drag: true}, {...h(17, 20, 300, 1200, 900, 30, 80, 20, 0), drag: true}, {...h(22, 25, 300, 1200, 900, 30, 80, 20, 0), drag: true}, h(30, 33, 500, 1300, 1050, 70, 50, 60, 89)],
-      move: {f0: 12, f1: 30, vx: 110, vy: 155}, armor: {f0: 12, f1: 19}, up: true, landLag: 15},   // ライジング・ボルテックス: 回りながら斜め上へ。何度も当たり、最後に吹き飛ばす。上がり始めはひるまない
-    dspecial: {total: 38, hits: [], armor: {f0: 6, f1: 25}, guard: true},   // アース・ガード: 構えている間は吹き飛ばされず、受けたダメージのぶん次の斬撃が 1 回だけ強くなる
+    // cut: 切り抜け。slash の間は前へ走り抜け、turn で振り向く。1 回目が当たらなければ miss へ、ガードされたら stopAt へ飛んで隙を出す。pin: 当たった相手をその場に縫い止めるフレーム
+    // reflect: f0〜f1 の間、前から来た飛び道具をはね返す。stopAt / stopHit: ガードされた・当たったら、そのフレームへ飛んで止まる
+    nspecial: {total: 24, hits: [], shoot: {f: 9, kind: 'ember'}},      // 小さな火球。隙が短く、けん制に使える
+    sspecial: {total: 78, multi: true, hits: [{...h(13, 18, 250, 900, 800, 40, 0, 0, 0), pin: 28}, {...h(27, 32, 250, 900, 900, 40, 0, 0, 0), pin: 28}, h(41, 46, 250, 900, 900, 80, 42, 62, 82)],
+      cut: {slash: [[13, 18], [27, 32], [41, 46]], vx: 420, turn: [23, 37], hang: 6, miss: 52, done: 56}, stopAt: 47, landLag: 14},   // トリプルスラッシュ: 相手を切り抜ける 3 連撃
+    uspecial: {total: 66, multi: true, hits: [...[10, 13, 16, 19, 22, 25].map(f => ({...h(f, f + 1, 300, 1100, 950, 14, 80, 20, 0), drag: 8})), {...h(28, 29, 300, 1100, 1000, 14, 80, 20, 0), drag: 14, lift: 45}, h(36, 39, 700, 900, 1250, 90, 312, 84, 62)],
+      move: {f0: 10, f1: 28, vx: 90, vy: 165, hang: 39}, armor: {f0: 10, f1: 17}, up: true, landLag: 16},   // 斬り上げながら昇り、最後に斜め下へたたき落とす。上がり始めはひるまない
+    dspecial: {total: 46, hits: [h(9, 24, 600, 900, 700, 100, 40, 62, 72)], move: {f0: 9, f1: 24, vx: 215, vy: 0}, reflect: {f0: 5, f1: 28}, stopAt: 25, stopHit: 25, landLag: 14},   // シールドバッシュ: 盾で突進する。飛び道具をはね返す
   },
   // エルフィン（杖）: 判定が短く、出が速く、一撃は軽い
   elfin: {
@@ -53,10 +56,11 @@ export const MOVES = {
     bair: {total: 22, hits: [h(6, 8, -1150, 1000, 750, 100, 140, 58, 56)], landLag: 6},
     uair: {total: 19, hits: [h(4, 8, 0, 2050, 800, 75, 85, 38, 103), h(4, 5, 700, 700, 700, 75, 85, 38, 103)], landLag: 4},
     dair: {total: 28, hits: [h(7, 10, 150, -150, 700, 110, 270, 36, 60)], landLag: 8},   // メテオ
-    nspecial: {total: 29, hits: [], shoot: {f: 12, kind: 'fire'}},                                             // 小さな火の玉
-    sspecial: {total: 38, hits: [], shoot: {f: 16, kind: 'ice'}},                                              // 氷を走らせる
+    // charge.sp: 必殺技ボタンを押している間ためる。hits の need: そのフレームだけためていないと出ない判定（ためるほど遠くへ届く）
+    nspecial: {total: 29, hits: [], shoot: {f: 12, kind: 'fire'}, charge: {from: 8, max: 60, sp: true, pw: 500}},   // 火球: ためるほど大きく強くなる（最大 1.5 倍）
+    sspecial: {total: 40, hits: [h(14, 18, 1000, 1000, 480, 80, 44, 46, 74), h(14, 18, 1750, 1000, 420, 80, 44, 46, 74), ...[[14, 2450], [28, 3150], [42, 3850], [56, 4500]].map(([need, x]) => ({...h(14, 18, x, 1000, 420, 80, 44, 46, 74), need}))], charge: {from: 10, max: 60, sp: true, bonus: 700}},   // 雷: 杖から横へ走る。ためるほど遠く、強い（最大 1.7 倍）
     uspecial: {total: 44, hits: [h(20, 23, 0, 900, 1000, 60, 80, 50, 60)], move: {f0: 9, f1: 19, warp: 420}, up: true, landLag: 10},   // ワープ: 姿を消し、倒した方向へ移って現れる。現れた瞬間にまわりを弾く
-    dspecial: {total: 33, hits: [], shoot: {f: 14, kind: 'wall'}},                                             // 光の壁を立てる
+    dspecial: {total: 36, hits: [], shoot: {f: 15, kind: 'icebolt', full: 'tornado'}, charge: {from: 10, max: 70, sp: true}},   // 氷塊。最大までためると竜巻
   },
 };
 
@@ -73,10 +77,10 @@ export const THROWS = {
   d: {dmg: 60, angle: 66, kb: 54, kbg: 50, at: 14, total: 25},    // 下: 斜め上へ浮かせて、空中前などにつなぐ
 };
 export const PROJ = {
-  // angle が 90 を超えるものは、撃った人の方へ引き寄せる向き。tether: 台の縁に届くと、撃った人をそこへ引っぱる
-  grav: {vx: 70, vy: 0, life: 80, r: 500, y: 1000, off: 900, dmg: 75, angle: 150, kb: 28, kbg: 50},
-  anchor: {vx: 230, vy: 60, life: 18, r: 380, y: 1100, off: 700, dmg: 100, angle: 45, kb: 40, kbg: 88, tether: true},
+  ember: {vx: 170, life: 42, r: 240, y: 1000, off: 750, dmg: 42, angle: 50, kb: 24, kbg: 40},
   fire: {vx: 150, life: 70, r: 380, y: 1000, off: 800, dmg: 55, angle: 55, kb: 28, kbg: 55},
-  ice: {vx: 130, life: 55, r: 420, y: 350, off: 800, dmg: 70, angle: 80, kb: 40, kbg: 60},
-  wall: {vx: 0, life: 90, r: 750, y: 900, off: 1500, dmg: 60, angle: 60, kb: 45, kbg: 50, stay: true},
+  // freeze: 凍る確率（％）。
+  icebolt: {vx: 200, life: 48, r: 400, y: 1000, off: 850, dmg: 70, angle: 48, kb: 34, kbg: 60, freeze: 10},
+  // stay: 当たっても消えない。multi: gap フレームごとに当て、相手を自分と一緒に運ぶ。end: 消えるときの一撃
+  tornado: {vx: 80, life: 72, r: 800, y: 900, off: 1100, dmg: 14, angle: 70, kb: 20, kbg: 0, stay: true, multi: {gap: 7, stun: 12}, end: {dmg: 60, angle: 52, kb: 66, kbg: 74}},
 };

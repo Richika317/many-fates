@@ -43,9 +43,8 @@ test('下強は斜め上へ飛び、空中前につながる（2 人とも）', 
     for (const pct of [0, 30, 60]) { let s = duel(c, 1100, pct); s = step(s, [C_DOWN | CTILT, 0]); for (let i = 0; i < 14 && s.fighters[1].dmg === pct * 10; i++) s = step(s, [0, 0]); assert.ok(stunned(s.fighters[1])); assert.equal(chain(s, ['fair']).n, 1, `${c} @${pct}%`); } }
 });
 const koAt = (c, h) => { for (let p = 0; p <= 300; p += 5) { let s = createMatch({stage: 'altar', stocks: 2, players: [{char: c}, {char: other(c)}]}); const [a, v] = s.fighters; a.x = -500; v.x = 500; v.dmg = p * 10; land(s, a, v, h, 1000, 1, v.x, v.y + 1000); for (let i = 0; i < 260; i++) { s = step(s, [0, 0]); if (s.fighters[1].stocks < 2) return p; } } return 999; };
-test('空中後ろは強く飛ばす撃墜技: 台の中央から 140％ 前後。上必殺技の最後は 110〜130％', () => {
+test('空中後ろは強く飛ばす撃墜技: 台の中央から 140％ 前後', () => {
   for (const c of ['astral', 'elfin']) { const k = koAt(c, MOVES[c].bair.hits[0]); assert.ok(k >= 132 && k <= 145, `${c} ${k}%`); assert.ok(MOVES[c].bair.hits[0].kb >= 55); }
-  const u = koAt('astral', MOVES.astral.uspecial.hits[3]); assert.ok(u >= 105 && u <= 130, `上必殺 ${u}%`);
 });
 test('空中下はメテオ: 空中の相手を真下へ、ふつうの落下より速く落とす', () => {
   for (const c of ['astral', 'elfin']) for (const h of MOVES[c].dair.hits) { assert.equal(h.angle, 270); let s = duel(c, 0, 80); const v = s.fighters[1]; Object.assign(v, {x: 9500, y: 800, ground: false, plat: -2, st: 'air'}); land(s, s.fighters[0], v, h, 1000, 1, v.x, v.y); assert.equal(v.vx, 0); assert.ok(v.vy < -CHARS[v.char].fallMax, `${c} ${v.vy}`); v.hitlag = 0; s = step(s, [0, 0]); assert.ok(s.fighters[1].vy < -CHARS[v.char].fallMax, '頭打ちにならない'); }
