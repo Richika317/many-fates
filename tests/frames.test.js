@@ -43,8 +43,22 @@ test('台降り: 下を 2F 入れ続けて、3F 目からすり抜ける', () =>
   const g = spawn('astral', (p.x0 + p.x1) / 2, p.y); g.plat = 0; run(g, 2, DOWN, altar); run(g, 5, 0, altar); assert.equal(g.ground, true, '2F で離すと降りない');
 });
 test('ガード硬直 = INT(ダメージ × 0.8 + 2)', () => {
-  for (const [dmg, want] of [[100, 10], [135, 12], [30, 4], [220, 19]]) {
-    const s = createMatch({stage: 'summit', stocks: 3, players: [{char: 'astral'}, {char: 'elfin'}]}), [a, v] = s.fighters; v.st = 'shield'; v.t = 9;
+  for (const [dmg, want] of [[100, 10], [135, 12], [30, 4], [220, 19], [900, 59]]) {   // 最大 59F
+    const s = createMatch({stage: 'summit', stocks: 3, players: [{char: 'astral'}, {char: 'elfin'}]}), [a, v] = s.fighters; v.st = 'shield'; v.t = 9; v.sh = 99999;
     land(s, a, v, {dmg, angle: 45, kb: 40, kbg: 80}, 1000, 1, v.x, v.y + 1000); assert.equal(v.hitstun, want, dmg / 10 + '%');
   }
+});
+test('ヒットストップ = INT(ダメージ × 0.65 + 6)。当てた側も受けた側も同じだけ止まる', () => {
+  for (const [dmg, want] of [[100, 12], [30, 7], [220, 20], [135, 14]]) {
+    const s = createMatch({stage: 'summit', stocks: 3, players: [{char: 'astral'}, {char: 'elfin'}]}), [a, v] = s.fighters;
+    land(s, a, v, {dmg, angle: 45, kb: 40, kbg: 80}, 1000, 1, v.x, v.y + 1000); assert.equal(a.hitlag, want); assert.equal(v.hitlag, want);
+  }
+});
+test('ヒットストップの補正: 技ごとの倍率（hl、％）と電撃（1.5 倍）', () => {
+  const stop = h => { const s = createMatch({stage: 'summit', stocks: 3, players: [{char: 'astral'}, {char: 'elfin'}]}), [a, v] = s.fighters; land(s, a, v, {dmg: 100, angle: 45, kb: 40, kbg: 80, ...h}, 1000, 1, v.x, v.y + 1000); return a.hitlag; };
+  assert.equal(stop({}), 12); assert.equal(stop({hl: 150}), 18); assert.equal(stop({elec: true}), 18); assert.equal(stop({hl: 50, elec: true}), 9);
+});
+test('ガードさせたときのヒットストップは、当てたときの 0.67 倍', () => {
+  const s = createMatch({stage: 'summit', stocks: 3, players: [{char: 'astral'}, {char: 'elfin'}]}), [a, v] = s.fighters; v.st = 'shield'; v.t = 9;
+  land(s, a, v, {dmg: 100, angle: 45, kb: 40, kbg: 80}, 1000, 1, v.x, v.y + 1000); assert.equal(a.hitlag, 8); assert.equal(v.hitlag, 8);
 });
