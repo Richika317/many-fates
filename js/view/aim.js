@@ -65,7 +65,7 @@ const S = v(), P = v(), T = v(), B = v(), C = v(), pq = Q(), q = Q();
 function turn(o, r) { o.parent.getWorldQuaternion(pq); q.copy(pq).invert().multiply(r).multiply(pq); o.quaternion.premultiply(q); o.updateMatrixWorld(true); }
 const TIP = new THREE.Vector3(0, -.03, 1.12), GRIP = new THREE.Vector3(0, 0, 0);
 // 武器の先を世界の向き d へ、強さ w だけ向ける
-function point(n, d, w) { n.weaponR.localToWorld(B.copy(TIP)); n.weaponR.localToWorld(C.copy(GRIP)); B.sub(C).normalize(); q.setFromUnitVectors(B, d); const r = Q().slerp(q, w); turn(n.handR, r); }
+export function point(n, d, w) { n.weaponR.localToWorld(B.copy(TIP)); n.weaponR.localToWorld(C.copy(GRIP)); B.sub(C).normalize(); q.setFromUnitVectors(B, d); const r = Q().slerp(q, w); turn(n.handR, r); }
 // t: 技の何フレーム目か（小数可）
 export function aimWeapon(n, f, t) {
   const K = planOf(f.char, f.move); if (f.skipAim || !K || !n.armR || !n.foreR || !n.handR || !n.weaponR) return;

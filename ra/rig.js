@@ -92,7 +92,7 @@ Object.assign(BEAST,{w1:BEAST.clawW,s1:BEAST.clawS,w1m:BEAST.clawWm,s1m:BEAST.cl
 // 指: [曲げ 0=伸ばす 1=にぎる, 開き(度), 親指の曲げ, 人さし指だけの曲げ(省くと曲げと同じ)]
 export const GRIP={relax:[.34,2,.25],soft:[.5,1,.4],open:[.03,9,-.25],claw:[.42,13,.1],fist:[1.12,0,1],hold:[1,0,1],loose:[.6,3,.3],point:[1.05,1,.9,.04],push:[-.06,5,-.1],pray:[.12,0,.1]};
 const LEFT=[[/^(guard|shield|bash|raiseS|rush0?|run)/,'fist'],[/^(w3|s3)/,'fist'],[/^(hurt|down)/,'claw'],[/^(cast|raise2?|throwd|circ|parry)/,'open'],[/^(jump|fall|dodge|land|stop)/,'loose'],[/^heal/,'pray'],[/^win/,'relax'],[/^a\d/,'soft']];
-const LEFTE=[[/^(e\d|raise2?$|throwd)/,'hold'],[/^(guard|shield)/,'push'],[/^(a\ds|cast|raise2?|throwd|circ|parry|s3|w3)/,'open'],[/^a\df/,'loose'],[/^a\dw/,'soft'],[/^(hurt|down)/,'claw'],[/^run/,'loose'],[/^(jump|fall|dodge|land|stop|twirl)/,'loose'],[/^heal/,'pray'],[/^win/,'hold']];
+const LEFTE=[[/^(e\d|raise2?$|throwd|run)/,'hold'],[/^(guard|shield)/,'push'],[/^(a\ds|cast|raise2?|throwd|circ|parry|s3|w3)/,'open'],[/^a\df/,'loose'],[/^a\dw/,'soft'],[/^(hurt|down)/,'claw'],[/^run/,'loose'],[/^(jump|fall|dodge|land|stop|twirl)/,'loose'],[/^heal/,'pray'],[/^win/,'hold']];
 const X=(a,b)=>new THREE.Vector3().crossVectors(a,b).normalize();
 function hands(r,k){if(!k.nodes.fgR11)return null;const H={},P=n=>k.nodes[n].getWorldPosition(new THREE.Vector3());
   for(const S of 'RL'){const w=P('palm'+S),b=[1,2,3,4].map(i=>P('fg'+S+i+1)),m=b[1].clone().add(b[2]).multiplyScalar(.5),d=m.clone().sub(w).normalize(),ts=b[0].clone().sub(b[3]);ts.addScaledVector(d,-ts.dot(d)).normalize();
@@ -155,15 +155,15 @@ export class Rig{
         const la=SP?63:G?39:46;add.legR=(-s*la-11)*k;add.legL=(s*la-11)*k;   // SP: 短距離走のフォーム
         add.shinR=kn(this.ph)*k;add.shinL=kn(this.ph+Math.PI)*k;const sb=this.set.stub;if(sb){for(const n of ['legR','legL','shinR','shinL'])add[n]*=sb}
         if(SP===2){
-          const u=this.ph/(Math.PI*2),H=this.j.hips.c[0],leg=(S,o)=>{const q=dash(u+o,JOG,17);if(JG){q[0]*=.74;q[1]*=.8}add['leg'+S]=(-q[0]-H)*k;(add.LW||(add.LW={}))['leg'+S]=-q[0]*k;add['shin'+S]=q[1]*k};leg('R',0);leg('L',.5);
+          const u=this.ph/(Math.PI*2),H=this.j.hips.c[0],leg=(S,o)=>{const q=JG?dash(u+o,JOG,17):dash(u+o);if(JG){q[0]*=.74;q[1]*=.8}else if(q[0]<0)q[0]*=.8;add['leg'+S]=(-q[0]-H)*k;(add.LW||(add.LW={}))['leg'+S]=-q[0]*k;add['shin'+S]=q[1]*k};leg('R',0);leg('L',.5);
           const w=p=>Math.cos((u-p)*Math.PI*2),A=w(.92),h=((u*2)%1+1)%1,b=Math.cos((h-.28)*Math.PI*2),fly=h>.74?Math.sin((h-.74)/.26*Math.PI):0;   // A: 右ひざが前(+1)。肩は腰と逆へ, 少し遅れてひねる
-          const B=w(.96);add.hipsy=A*13*k;add.hipsz=(-A*4)*k;add.chesty=-B*21*k;add.upy=-B*25*k;add.heady=B*30*k;add.chestz=B*3*k;add.upz=B*4*k;add.chest=b*3*k;add.up=b*5*k;add.head=-b*5*k;add.Y=fly*(JG?.03:.10)*k;
+          const B=w(.96);add.hipsy=A*(JG?13:10)*k;add.hipsz=(-A*4)*k;add.chesty=-B*(JG?21:11)*k;add.upy=-B*(JG?25:10)*k;add.heady=B*(JG?30:11)*k;add.chestz=B*3*k;add.upz=B*4*k;add.chest=b*3*k;add.up=b*5*k;add.head=-b*5*k;add.Y=fly*(JG?.03:.10)*k;
           if(JG){add.armL=-A*34*k;add.foreL=-(1+A)*9*k;add.armR=A*9*k}else{const q=-w(1.0),x=[SR.a,SR.b,SR.c],N=['armR','foreR','handR','armL','foreL','handL'];for(let i=0;i<6;i++)for(let e=0;e<3;e++){const [l,m,r]=x.map(v=>v[i*3+e]);add[N[i]+['','y','z'][e]]=((r-l)/2*q+((r+l)/2-m)*q*q)*k}}
           add.sp=1}
         else if(SP){ // 参考動画から測った1周: 着地→沈む→蹴る→浮く→足を下ろす
           const u=this.ph/(Math.PI*2),H=this.j.hips.c[0],leg=(S,o)=>{const q=dash(u+o);add['leg'+S]=(-q[0]-H)*k;(add.LW||(add.LW={}))['leg'+S]=-q[0]*k;add['shin'+S]=q[1]*k};leg('R',0);leg('L',.5);
           const w=p=>Math.cos((u-p)*Math.PI*2),A=w(.85),B=w(.88),L=w(.93),h=((u*2)%1+1)%1,fly=h>.58?Math.sin((h-.58)/.42*Math.PI):0,b=Math.cos((h-.2)*Math.PI*2);   // A: 右ひざが前(+1)。胸は腰と逆へひねる
-          add.hipsy=A*16*k;add.hipsz=-A*DZ[0]*k;add.chesty=-B*20*k;add.upy=-B*20*k;add.chestz=A*DZ[1]*k;add.upz=A*DZ[2]*k;add.chest=b*5*k;add.up=b*10*k;add.head=-b*10*k;
+          add.hipsy=A*16*k;add.hipsz=-A*DZ[0]*k;add.chesty=-B*14*k;add.upy=-B*12*k;add.chestz=A*DZ[1]*k;add.upz=A*DZ[2]*k;add.chest=b*5*k;add.up=b*10*k;add.head=-b*10*k;
           add.legRz=add.legLz=A*DZ[0]*k;add.armLz=-A*9*k;
           add.armL=(-A*80-32)*k;add.foreL=(-A*10)*k;add.handL=Math.sin(this.ph-.9)*8*k;   // 左腕: あごの前から腰の後ろまで
           const N=['armR','foreR','handR'];for(let i=0;i<3;i++)for(let e=0;e<3;e++){const [l,m,r]=DAR.map(v=>v[i*3+e]);add[N[i]+['','y','z'][e]]=((r-l)/2*B+((r+l)/2-m)*B*B)*k}   // 剣の腕: 右下へ伸ばし, 剣は腕の延長。体のひねりを打ち消してほとんど振らない

@@ -1,7 +1,8 @@
 import {bodyClips} from './body.js';
 import {MOVES} from '../sim/moves.js';
 import {HEAVY, chain} from './heavy.js';
-import {SETS} from '../../ra/motion.js';
+import {WIN} from './winpose.js';
+import {LEDGE_POSE} from './ledge.js';
 // 技ごとのポーズの並び。対戦の計算が出した「どの技の何フレーム目か」から、見た目のポーズを選ぶ
 // 書式は 10の試練 と同じ: 関節ごとに [x, y, z]（度）。x: + で前へ倒れる / 腕と脚は - で前へ上がる、
 // fore は - で曲がる、shin は + で曲がる、z は横へ開く。Y: 体の上下、T: 武器を回す速さ
@@ -328,9 +329,9 @@ for (const c of ['astral', 'elfin']) {
       // 体ごと後ろへ引いてから、前へ踏みこむ
       E0.K = K.map(([t, q]) => q.B || !g ? [t, q] : [t, {...q, M: [0, t * 60 < f0 - 1 ? -.11 * g : .15 * g]}]); } }
   // 地上の剣技は重さを作りこんだもの（heavy.js）に差しかえ、残りの振りも 脚・腰 → 胸 → 腕 の順にずらす
-  for (const id of ['ftilt', 'utilt', 'dtilt', 'dash', 'jab1', 'jab2', 'jab3', 'fair', 'bair', 'uair', 'dair', 'fsmash', 'usmash', 'dsmash']) { const e = E[id + 'K']; if (e && e.sync) e.K = chain(e.K, staff ? .7 : .9); }
+  const M0 = MOVES[staff ? 'elfin' : 'astral']; for (const id of ['ftilt', 'utilt', 'dtilt', 'dash', 'jab1', 'jab2', 'jab3', 'fair', 'bair', 'uair', 'dair', 'fsmash', 'usmash', 'dsmash']) { const e = E[id + 'K']; if (e && e.sync) e.K = chain(e.K, M0[id].hits[0].f0 < 6 ? .6 : .9, Math.max(...M0[id].hits.map(h => h.f1)), staff ? .8 : 1); }
   if (!staff) Object.assign(E, HEAVY);
-  Object.assign(E, bodyClips(staff));
+  Object.assign(E, bodyClips(staff), LEDGE_POSE);
   // 止めの間も体は流れ続ける: 同じ姿勢が続くコマは、振ってきた向きへ少し行き過ぎてから戻す（完全な静止をなくす）
   const LM = {fore: [-150, 5], shin: [-3, 140], leg: [-125, 35], hand: [-80, 110], head: [-50, 50], chest: [-35, 60]};
   for (const k in E) {
@@ -392,12 +393,8 @@ export const POSE_OF = {
 
 // 拍手をする人の立ち方
 for (const c of ['astral', 'elfin']) EXTRA[c].clapP = {hips: [0, 0, 0], chest: [3, 0, 0], head: [2, 0, 3], armR: [-30, 0, -12], foreR: [-80, 0, 0], armL: [-30, 0, 12], foreL: [-80, 0, 0], legR: [-1, 0, -4], shinR: [3, 0, 0], legL: [1, 0, 4], shinL: [3, 0, 0]};
-// エルフィンの勝ちポーズ: 杖を引き寄せて沈む → のび上がって頭上へ掲げる → ゆっくり下ろして、10の試練の決めポーズで一息つく
-{
-  const W = SETS.elfin.win, dip = {hips: [12, -16, 0], chest: [14, -14, 0], head: [6, 10, 0], armR: [-34, 0, -10], foreR: [-96, 0, 0], handR: [10, 0, 0], armL: [-36, 0, 10], foreL: [-92, 0, 0], legR: [-34, 0, -5], shinR: [62, 0, 0], legL: [-22, 0, 5], shinL: [56, 0, 0]};
-  const up = {hips: [-4, 10, 3], chest: [-12, 8, -4], head: [-14, 4, 6], armR: [-168, 0, -10], foreR: [-8, 0, 0], handR: [10, 0, 0], armL: [-30, 0, 48], foreL: [-34, 0, 0], legR: [-2, 0, -4], shinR: [4, 0, 0], legL: [-20, 0, 5], shinL: [48, 0, 0]};
-  EXTRA.elfin.win = {...W, K: [[.28, dip], [.4, dip], [.62, up], [.78, {...up, head: [-18, 6, 10], hips: [-6, 14, 4]}], [1.12, up], [1.5, {...W, hips: [6, -4, 2], chest: [6, 4, 2], legR: [-14, 14, -5], shinR: [28, 0, 0], legL: [-14, -14, 5], shinL: [28, 0, 0]}], [1.78, W], [2.3, W]]};
-}
+// 勝ちポーズ（振り付けは winpose.js）
+for (const c of ['astral', 'elfin']) { const K = WIN[c].body; const {M, ...end} = K[K.length - 1][1]; EXTRA[c].win = {...end, K: chain(K, 1)}; }
 
 // 経過フレーム t が入る区間の番号（最後を過ぎたら最後の区間）
 export function segmentAt(segs, t) {

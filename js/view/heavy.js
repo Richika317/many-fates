@@ -38,19 +38,28 @@ export function smooth(X, Y, x) {
   const h = X[i + 1] - X[i], u = (x - X[i]) / h, u2 = u * u, u3 = u2 * u; return (2 * u3 - 3 * u2 + 1) * Y[i] + (u3 - 2 * u2 + u) * h * s(i) + (3 * u2 - 2 * u3) * Y[i + 1] + (u3 - u2) * h * s(i + 1);
 }
 // 体の順番: 脚と腰が先、胸が続き、頭と空いた手は少し遅れる（コマ数）
-const LEAD = {hips: 1.1, leg: 1.4, shin: 1.4, M: 1.0, chest: .2, head: -.3, armL: -.6, foreL: -.9};
-export function chain(K, scale = 1) {
+const LEAD = {hips: 2.0, leg: 2.2, shin: 2.2, M: 1.7, chest: .8, head: -.4, armL: -1.0, foreL: -1.6};
+// hit: 振りきったコマ。そのあと体は、だんだん小さくなる波で揺れて止まる（腰 → 胸 → 頭と腕の順に遅れる）
+export function chain(K, scale = 1, hit = 0, sway = 1) {
   const A = K.filter(([, p]) => !p.B), rest = K.filter(([, p]) => p.B), X = A.map(([t]) => t * 60), J = new Set(A.flatMap(([, p]) => Object.keys(p))), end = X[X.length - 1], out = [];
   if (A.length < 3 || A.some(([, p]) => [...J].some(j => j !== 'M' && !Array.isArray(p[j])))) return K;
   const T = [X[0]]; for (let f = Math.ceil(X[0] + 1); f <= end - 1; f++) T.push(f); if (end - T[T.length - 1] >= .999) T.push(end); else T[T.length - 1] = end;
   for (const f of T) { const o = {}; for (const j of J) { const d = (LEAD[j] ?? LEAD[j.replace(/[RL]$/, '')] ?? 0) * scale; o[j] = A[0][1][j] ? A[0][1][j].map((_, e) => Math.round(smooth(X, A.map(([, p]) => (p[j] || [0, 0, 0])[e] || 0), f + d) * (j === 'M' ? 1000 : 10)) / (j === 'M' ? 1000 : 10)) : [0, 0]; } out.push([F(f), o]); }
+  for (const [t, o] of out) {
+    // 体のひねりには、横への傾きがついてくる（左右がまったく同じだと、機械に見える）
+    if (o.hips && o.chest) { const hy = c(o.hips[1], -60, 60), y = c(o.chest[1], -50, 50); if (!o.hips[2]) o.hips[2] = -hy * .085; if (!o.chest[2]) o.chest[2] = hy * .06 + y * .16; if (o.head && !o.head[2]) o.head[2] = -(hy * .03 + y * .10); }
+    const s = hit ? t - hit / 60 : -1; if (s <= 0) continue; const w = (k, d) => s > d ? Math.sin(k * (s - d)) * Math.exp(-6.2 * (s - d)) * sway : 0, a = w(15, 0), b = w(15, .035), e = w(13, .08);
+    if (o.hips) { o.hips[0] += a * 4; o.hips[1] += a * 5; } if (o.chest) { o.chest[0] += b * 6; o.chest[1] += b * 5; } if (o.head) o.head[0] = c(o.head[0] - (a * 4 + b * 5) + e * 4, -49, 49); if (o.armL) o.armL[0] += e * 20; if (o.foreL) o.foreL[0] = Math.min(4, o.foreL[0] - Math.max(0, e) * 22);
+  }
+  for (const [, o] of out) { if (o.chest) { o.chest[0] = c(o.chest[0], -35, 60); o.chest[1] = c(o.chest[1], -50, 50); } if (o.head) o.head[1] = c(o.head[1], -80, 80); for (const S of 'RL') { if (o['leg' + S]) o['leg' + S][0] = c(o['leg' + S][0], -125, 35); if (o['fore' + S]) o['fore' + S][0] = c(o['fore' + S][0], -150, 5); } }
   // どの関節も 1 コマに 38°より速く回さない。速すぎる所は、早めに動き始めて遅めに着くようにならす
   for (const j of J) { if (j === 'M') continue; for (let e = 0; e < 3; e++) {
     const y = out.map(([, o]) => o[j][e]), a = [...y], b = [...y], g = i => 38 * (out[i][0] - out[i - 1][0]) * 60;
     for (let i = 1; i < y.length; i++) a[i] = c(a[i], a[i - 1] - g(i), a[i - 1] + g(i)); for (let i = y.length - 1; i > 0; i--) b[i - 1] = c(b[i - 1], b[i] - g(i), b[i] + g(i)); out.forEach(([, o], i) => { o[j][e] = (a[i] + b[i]) / 2; }); } }
   return [...out, ...rest];
 }
-export const HEAVY = Object.fromEntries(Object.entries(BODY).map(([id, L]) => [id + 'K', {sync: 1, K: chain(L.map(k => [F(k[0]), k.length === 1 ? {B: 1} : pose(k)]))}]));
+const END = {jab1: 6, jab2: 5, jab3: 8, ftilt: 15, dash: 20, utilt: 17, dtilt: 9, fsmash: 25, usmash: 25, dsmash: 28};
+export const HEAVY = Object.fromEntries(Object.entries(BODY).map(([id, L]) => [id + 'K', {sync: 1, K: chain(L.map(k => [F(k[0]), k.length === 1 ? {B: 1} : pose(k)]), /jab|dtilt/.test(id) ? .7 : 1, END[id], /smash/.test(id) ? 1.25 : 1)}]));
 
 // 剣の通り道: [コマ, null, 刃の上下, 刃の左右, 腕ののび, 腕の上下, 腕の左右]。腕と刃を別々に決め、腕が先、刃があと
 // 上下: 0 前、90 真上、180 後ろ、-90 真下。左右: + は剣を持つ側
