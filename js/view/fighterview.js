@@ -49,7 +49,7 @@ export class FighterView {
     if (f.st === 'break') return {key: 'break', seg: {pose: 'hurt', rate: 30}};
     if (f.st === 'stun') return {key: 'stun', seg: {pose: 'broken', rate: 8}};
     if (f.st === 'dodge') { const pose = {spot: 'dodgeS', rollF: 'dodgeF', rollB: 'dodgeB', air: 'dodge', airDir: 'dodge'}[f.dk] || 'dodge'; return {key: 'dodge:' + f.dk, seg: {pose, rate: 34}}; }
-    if (f.st === 'grab') return {key: 'grab', seg: {pose: f.t < 22 ? 'grabReach' : 'idle', rate: f.t < 22 ? 30 : 12}};
+    if (f.st === 'grab') { const out = f.t < 24; return {key: 'grab:' + out, seg: {pose: out ? 'grabReach' : 'idle', rate: out ? 30 : 12}}; }
     if (f.st === 'hold') return {key: 'hold', seg: {pose: 'holdP', rate: 24}};
     if (f.st === 'throw') return {key: 'throw', seg: {pose: 'throwP', rate: 34}};
     if (f.st === 'held') return {key: 'held', seg: {pose: 'hurt', rate: 30}};

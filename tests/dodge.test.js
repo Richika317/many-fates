@@ -24,10 +24,10 @@ test('ガードと前で前方回避: 前へ移動し、終わると振り向く
   assert.equal(f.dk, 'rollF'); run(f, DODGE.rollF.total, 0);
   assert.equal(f.st, 'idle'); assert.ok(f.x > 1400 && f.x < 1900, 'x=' + f.x); assert.equal(f.face, -1);
 });
-test('ガードと後ろで後方回避: 後ろへ移動し、向きはそのまま。前方回避より隙が大きい', () => {
+test('ガードと後ろで後方回避: 後ろへ移動し、向きはそのまま。隙は前方回避と同じ', () => {
   const f = spawn('astral', 0); f.face = 1; run(f, 1, SHIELD | LEFT);
   assert.equal(f.dk, 'rollB'); run(f, DODGE.rollB.total, 0);
-  assert.equal(f.st, 'idle'); assert.ok(f.x < -1400 && f.x > -1900, 'x=' + f.x); assert.equal(f.face, 1); assert.ok(DODGE.rollB.total > DODGE.rollF.total);
+  assert.equal(f.st, 'idle'); assert.ok(f.x < -1400 && f.x > -1900, 'x=' + f.x); assert.equal(f.face, 1); assert.equal(DODGE.rollB.total, DODGE.rollF.total);
 });
 test('前後回避は台の端で止まり、落ちない', () => { const f = spawn('astral', altar.ground.x1 - 300); f.face = 1; run(f, 1, SHIELD | RIGHT); run(f, 40, 0); assert.equal(f.ground, true); assert.equal(f.x, altar.ground.x1); });
 test('床の上でガードと下を入れると、床を降りずにその場回避になる', () => {
@@ -79,8 +79,8 @@ test('攻撃を受けると、空中回避がもう一度使えるようにな�
   s = step(s, [ATTACK, 0]); for (let i = 0; i < MOVES.astral.jab1.hits[0].f1 + 2; i++) s = step(s, [0, 0]);
   assert.ok(s.fighters[1].dmg > 0); assert.equal(s.fighters[1].airDodged, false);
 });
-test('回避の隙は短め: その場回避は約 1/3 秒、前後回避は 0.5 秒以内、空中回避は 1 秒以内に終わる', () => {
-  assert.ok(DODGE.spot.total <= 22); assert.ok(DODGE.rollF.total <= 28 && DODGE.rollB.total <= 32); assert.ok(DODGE.air.total <= 42 && DODGE.airDir.total <= 58);
+test('回避の隙: その場回避は 25F、前後回避は 30F、空中回避は 1 秒以内に終わる', () => {
+  assert.equal(DODGE.spot.total, 25); assert.ok(DODGE.rollF.total === 30 && DODGE.rollB.total === 30); assert.ok(DODGE.air.total === 45 && DODGE.airDir.total <= 58);
 });
 test('その場の空中回避は、それまでの勢いを保ったまま動く', () => {
   const f = spawn(); run(f, A.jumpSquat + 1, JUMP | RIGHT); run(f, 10, JUMP | RIGHT); const vx = f.vx, vy = f.vy; assert.ok(vx > 100);

@@ -60,9 +60,9 @@ export const MOVES = {
 
 // 飛び道具。vx: 進む速さ、life: 消えるまでのフレーム、r: 大きさ、y: 出る高さ、off: 出る位置（前方）、
 // stay: 当たっても消えず、同じ相手には 1 回だけ当たる
-// つかみ: f0〜f1 フレーム目に前方 reach までの相手をつかむ。total 空振りの全体フレーム、offset つかんだ相手を置く距離、
+// つかみ: 出し方ごとに、f0〜f1 フレーム目に前方 reach までの相手をつかむ。total 空振りの全体フレーム。offset つかんだ相手を置く距離、
 // hold つかんでいられる基本フレーム（相手の％ 1％ ごとに +1F）、pummel つかみ攻撃のダメージ、pummelGap その間隔、throwLag 投げたあとの隙
-export const GRABS = {f0: 7, f1: 9, total: 36, reach: 1150, offset: 800, hold: 90, pummel: 13, pummelGap: 14, throwLag: 22, releaseLag: 14};
+export const GRABS = {stand: {f0: 6, f1: 8, total: 33}, dash: {f0: 9, f1: 11, total: 40}, pivot: {f0: 10, f1: 12, total: 40}, reach: 1150, offset: 800, hold: 90, pummel: 13, pummelGap: 14, throwLag: 22, releaseLag: 14};
 // 投げ（前・後ろ・上・下）。角度は投げる向きを基準にする
 export const THROWS = {
   f: {dmg: 80, angle: 42, kb: 62, kbg: 62},

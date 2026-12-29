@@ -89,7 +89,8 @@ export function resolveGrabs(state, inputs, prev) {
     if (!ok) { if (f.st === 'hold') release(f, p); else if (p.st === 'hold') release(p, f); else { if (p.partner === f.slot) release(p, f); else release(f, f); } }
   }
   for (const a of fs) {
-    if (a.st !== 'grab' || a.hitlag > 0 || a.t < GRABS.f0 || a.t > GRABS.f1) continue;
+    const gk = GRABS[a.dk || 'stand'];
+    if (a.st !== 'grab' || a.hitlag > 0 || a.t < gk.f0 || a.t > gk.f1) continue;
     let best = null, bd = 0;
     for (const v of fs) {
       if (v === a || !hittable(v) || v.partner >= 0 || v.st === 'break') continue;
@@ -99,7 +100,7 @@ export function resolveGrabs(state, inputs, prev) {
     }
     if (!best) continue;
     const v = best;
-    a.st = 'hold'; a.t = 0; a.vx = 0; a.partner = v.slot; a.pc = 0; a.lag = GRABS.hold + div(v.dmg, 10);
+    a.st = 'hold'; a.t = 0; a.vx = 0; a.dk = ''; a.partner = v.slot; a.pc = 0; a.lag = GRABS.hold + div(v.dmg, 10);
     v.st = 'held'; v.t = 0; v.partner = a.slot; v.move = ''; v.hitIds = []; v.charge = 0; v.hitstun = 0; v.dk = ''; v.lag = 0; v.ff = false; v.vx = 0; v.vy = 0; v.pull = 0;
     state.events.push({k: 'grab', slot: a.slot, x: v.x, y: v.y + 1000, v: 0});
   }

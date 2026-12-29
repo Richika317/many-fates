@@ -17,10 +17,10 @@ const TUMBLE_LAND_LAG = 20;                // 吹っ飛び状態で地面に落�
 
 // 回避: total 全体フレーム、i0〜i1 フレーム目は攻撃が当たらない
 export const DODGE = {
-  spot: {total: 21, i0: 3, i1: 15, cancel: 17},   // その場回避。cancel フレーム目以降は攻撃で打ち切れる
-  rollF: {total: 27, i0: 3, i1: 15},    // 前方回避（終わると振り向く）
-  rollB: {total: 31, i0: 3, i1: 16},    // 後方回避
-  air: {total: 40, i0: 3, i1: 27},      // 空中回避（その場。それまでの勢いを保つ）
+  spot: {total: 25, i0: 3, i1: 17, cancel: 21},   // その場回避。cancel フレーム目以降は攻撃で打ち切れる
+  rollF: {total: 30, i0: 4, i1: 15},    // 前方回避（終わると振り向く）
+  rollB: {total: 30, i0: 4, i1: 15},    // 後方回避
+  air: {total: 45, i0: 3, i1: 29},      // 空中回避（その場。それまでの勢いを保つ）
   airDir: {total: 56, i0: 3, i1: 21},   // 空中回避（方向つき。進むぶん隙が大きい）
 };
 // ガード: 体を包むバリア。max 耐久の上限、drain 出している間に毎フレーム減る量、regen 出していない間に毎フレーム戻る量、
@@ -84,7 +84,12 @@ function startAttack(f, id, I) {
   f.st = 'attack'; f.move = id; f.t = 0; f.hitIds = []; f.charge = 0; f.shot = false;
 }
 
-function startGrab(f) { f.st = 'grab'; f.t = 0; f.move = ''; f.hitIds = []; f.charge = 0; f.lag = 0; }
+// つかみを出す。走っているときはダッシュつかみ、走りながら反対を入れているか切り返し中なら振り向きつかみ
+function startGrab(f, I) {
+  const back = I && I.x !== 0 && I.x !== f.face;
+  f.dk = f.st === 'turn' || (f.st === 'dash' && back) ? 'pivot' : f.st === 'dash' ? 'dash' : 'stand';
+  if (f.dk === 'pivot') f.face = back ? I.x : -f.face;
+  f.st = 'grab'; f.t = 0; f.move = ''; f.hitIds = []; f.charge = 0; f.lag = 0; }
 
 // 攻撃中の進行。ため・つなぎ・終了を扱う
 function attackControl(f, I, P, c) {
@@ -204,8 +209,8 @@ export function stepMovement(f, inp, prevInp, stage, ev) {
       f.vx = approach(f.vx, 0, c.friction);
       if (f.t >= f.lag) { f.st = 'idle'; f.t = 0; f.lag = 0; }
     } else if (f.st === 'grab') {
-      f.vx = approach(f.vx, 0, c.friction * 2);
-      if (f.t >= GRABS.total) { f.st = 'idle'; f.t = 0; }
+      f.vx = approach(f.vx, 0, f.dk === 'stand' ? c.friction * 2 : c.friction);
+      if (f.t >= GRABS[f.dk || 'stand'].total) { f.st = 'idle'; f.t = 0; f.dk = ''; }
     } else if (f.st === 'hold') {
       f.vx = approach(f.vx, 0, c.friction * 3);
     } else if (f.st === 'stun') {
@@ -216,7 +221,7 @@ export function stepMovement(f, inp, prevInp, stage, ev) {
       if (f.hitstun > 0) f.hitstun--;   // 攻撃を受けた直後は、解くことも動くこともできない
       else {
         const dg = pickDodge(f, I, P);
-        if ((I.attack && !P.attack) || (I.grab && !P.grab)) startGrab(f);
+        if ((I.attack && !P.attack) || (I.grab && !P.grab)) startGrab(f, I);
         else if (dg) startDodge(f, dg, I, ev);
         else if (I.jump && !P.jump) { f.st = 'jumpsquat'; f.t = 0; }
         else if (!I.shield && f.t >= GUARD.minHold) { f.st = 'shieldoff'; f.t = 0; f.lag = GUARD.release; }
@@ -224,12 +229,13 @@ export function stepMovement(f, inp, prevInp, stage, ev) {
       if (f.st === 'shield') { f.sh -= GUARD.drain; if (f.sh <= 0) breakGuard(f, ev); }
     } else if (f.st === 'turn') {
       f.vx = approach(f.vx, 0, c.friction + 6);
-      if (I.jump && !P.jump) { f.st = 'jumpsquat'; f.t = 0; }
+      if (I.grab && !P.grab) startGrab(f, I);
+      else if (I.jump && !P.jump) { f.st = 'jumpsquat'; f.t = 0; }
       else if (f.vx === 0 || f.t >= 12) { f.st = 'idle'; f.t = 0; if (I.x !== 0) { f.face = I.x; if (I.run) { f.st = 'dash'; f.vx = I.x * div(c.dash * 9, 10); } } }
     } else if (f.st === 'idle' || f.st === 'walk' || f.st === 'dash' || f.st === 'crouch') {
       const early = f.st === 'dash' && f.t < DASH_INIT;   // 走り出しの間はガードも回避も出せない
       const id = pickMove(f, inp, prevInp), dg = id || early ? '' : pickDodge(f, I, P);
-      if (I.grab && !P.grab) startGrab(f); else if (id) startAttack(f, id, I); else if (dg) startDodge(f, dg, I, ev); else if (I.shield && !early) { f.st = 'shield'; f.t = 0; } else groundControl(f, I, P, c, ev);
+      if (I.grab && !P.grab) startGrab(f, I); else if (id) startAttack(f, id, I); else if (dg) startDodge(f, dg, I, ev); else if (I.shield && !early) { f.st = 'shield'; f.t = 0; } else groundControl(f, I, P, c, ev);
     } else if (f.st === 'dodge') {
       // 前後回避は決まった間だけ進む。前方回避は終わると振り向く
       const roll = f.dk === 'rollF' || f.dk === 'rollB';
