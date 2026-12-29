@@ -57,6 +57,7 @@ export class FxView {
     else if (e.k === 'ledge') { fx.burst(6, p, {c: '#ffffff', v: 2.5, up: .4, life: .25, size: .24, g: -2}); au.sfx('land', {v: .5, rate: 1.3}); }
     else if (e.k === 'tech') { fx.burst(12, p, {c: '#bfe4ff', v: 5, up: .5, life: .3, size: .3, g: -2}); au.sfx('dodge', {v: .7, rate: 1.2}); }
     else if (e.k === 'down') { p.z = 0; fx.burst(12, p, {c: '#e8e2f4', v: 4, up: .5, life: .4, size: .3, g: -3}); this.shake = Math.max(this.shake, .15); }
+    else if (e.k === 'warp') { fx.burst(e.v ? 26 : 18, p, {c: e.v ? '#ffffff' : '#9fd0ff', v: e.v ? 8 : 4, up: .4, life: .4, size: .34, g: 0}); fx.glow?.(p, {r: e.v ? 2.4 : 1.6, c: '#9fd0ff', life: .28}); au.sfx(e.v ? 'cast' : 'dodge', {v: .7}); }
     else if (e.k === 'grab') { fx.burst(8, p, {c: '#ffffff', v: 3, up: .3, life: .25, size: .26, g: 0}); au.sfx('dodge', {v: .6, rate: .8}); }
     else if (e.k === 'throw') { fx.burst(12, p, {c: '#ffe27a', v: 6, up: .6, life: .3, size: .3, g: -2}); au.sfx('dash', {v: .7}); }
     else if (e.k === 'tether') { fx.burst(14, p, {c: '#ffe27a', v: 5, up: 1, life: .35, size: .3, g: -2}); au.sfx('dash', {v: .7}); }

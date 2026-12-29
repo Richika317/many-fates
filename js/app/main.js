@@ -53,7 +53,7 @@ function thumb(id) {
   const st = STAGES[id], L = LOOKS[id], u = v => v / 1000, g = st.ground;
   return `<svg viewBox="-9 -6.5 18 9.5" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="sky_${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a3a8c"/><stop offset=".7" stop-color="#8f96d8"/><stop offset="1" stop-color="${L.halo}"/></linearGradient></defs>
     <rect x="-9" y="-6.5" width="18" height="9.5" fill="url(#sky_${id})"/><circle cx="0" cy="-2.6" r="3.4" fill="none" stroke="${L.halo}" stroke-width=".12"/>
-    <path d="M${u(g.x0)} 0H${u(g.x1)}L${u(g.x1) * .3} 2.8H${u(g.x0) * .3}Z" fill="${L.rock}"/><rect x="${u(g.x0)}" y="-.28" width="${u(g.x1 - g.x0)}" height=".5" fill="${L.slab}"/><rect x="${u(g.x0)}" y=".14" width="${u(g.x1 - g.x0)}" height=".12" fill="${L.trim}"/>
+    <path d="M${u(g.x0)} 0H${u(g.x1)}L0 ${u(g.depth)}Z" fill="${L.rock}"/><rect x="${u(g.x0)}" y="-.28" width="${u(g.x1 - g.x0)}" height=".5" fill="${L.slab}"/><rect x="${u(g.x0)}" y=".14" width="${u(g.x1 - g.x0)}" height=".12" fill="${L.trim}"/>
     ${st.platforms.map(p => `<rect x="${u(p.x0)}" y="${-u(p.y) - .12}" width="${u(p.x1 - p.x0)}" height=".2" rx=".06" fill="${L.slab}" stroke="${L.trim}" stroke-width=".05"/>`).join('')}</svg>`;
 }
 const STAGE_NOTE = {altar: 'すり抜けられる床が3枚', summit: '床のない平らな浮島'};

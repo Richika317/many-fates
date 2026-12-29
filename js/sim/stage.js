@@ -2,7 +2,7 @@
 export const STAGES = {
   altar: {
     id: 'altar', name: '天空の祭壇',
-    ground: {x0: -6600, x1: 6600, y: 0, depth: 3000},   // depth: 島の厚み（側面と底は通り抜けられない）
+    ground: {x0: -6600, x1: 6600, y: 0, depth: 4800},   // depth: 島の厚み。下は逆三角形で、ふちからここまでまっすぐ細くなる
     // すり抜けられる床: 左、右、中央上
     platforms: [{x0: -5000, x1: -2400, y: 1900}, {x0: 2400, x1: 5000, y: 1900}, {x0: -1300, x1: 1300, y: 3700}],
     // この外に出ると撃墜
@@ -12,7 +12,7 @@ export const STAGES = {
   },
   summit: {
     id: 'summit', name: '塔の頂',
-    ground: {x0: -7000, x1: 7000, y: 0, depth: 3000},
+    ground: {x0: -7000, x1: 7000, y: 0, depth: 4800},
     platforms: [],
     blast: {x0: -16000, x1: 16000, y0: -7500, y1: 11500},
     spawns: [{x: -3400, y: 0}, {x: 3400, y: 0}, {x: -1200, y: 0}, {x: 1200, y: 0}],

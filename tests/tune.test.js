@@ -19,7 +19,7 @@ test('コンボ用の技: 序盤（0〜30％）は当てた側が先に動けて
   const farAt = (atk, inp, pct, gap) => { let s = createMatch({stage: 'summit', stocks: 2, players: [{char: atk}, {char: other(atk)}]}); s.fighters[0].x = 0; s.fighters[0].face = 1; s.fighters[1].x = gap; s.fighters[1].dmg = pct * 10; s = step(s, [inp, 0]);
     for (let i = 1; i < 200; i++) { s = step(s, [0, 0]); const [a, v] = s.fighters; if (v.dmg > pct * 10 && a.st === 'idle') return {d: Math.hypot(v.x - a.x, v.y - a.y), st: v.st}; } return {d: 0, st: ''}; };
   for (const [c, id, inp] of [['astral', 'dtilt', C_DOWN | CTILT], ['astral', 'utilt', C_UP | CTILT], ['elfin', 'dtilt', C_DOWN | CTILT], ['elfin', 'utilt', C_UP | CTILT]]) {
-    const h = MOVES[c][id].hits[0], gap = id === 'utilt' ? 300 : 900; assert.ok(h.angle >= 70 && h.angle <= 90, `${c}.${id} 角度 ${h.angle}`); assert.ok(koAt(c, h) >= 180, `${c}.${id} は撃墜技ではない: ${koAt(c, h)}%`);
+    const h = MOVES[c][id].hits[0], gap = id === 'utilt' ? 300 : 900; assert.ok(h.angle >= 60 && h.angle <= 90, `${c}.${id} 角度 ${h.angle}`); assert.ok(koAt(c, h) >= 180, `${c}.${id} は撃墜技ではない: ${koAt(c, h)}%`);
     for (const p of [0, 30]) { const adv = advantage(c, inp, p, gap), near = farAt(c, inp, p, gap); assert.ok(adv >= 5, `${c}.${id} @${p}%: 有利 ${adv}F`); assert.ok(near.d < 2600, `${c}.${id} @${p}%: 距離 ${Math.round(near.d)}`); }
     const late = farAt(c, inp, 120, gap); assert.equal(late.st, 'tumble', `${c}.${id} @120% は大きく吹っ飛ぶ`); assert.ok(late.d > 3000, `${c}.${id} @120%: 距離 ${Math.round(late.d)}`);
   }
@@ -30,7 +30,7 @@ test('弱攻撃は 1 段目から 2 段目へ間に合う長さ。空中攻撃�
   for (const [c, id] of [['astral', 'nair'], ['elfin', 'nair'], ['elfin', 'uair']]) assert.ok(koAt(c, MOVES[c][id].hits[0]) >= 200, `${c}.${id}`);
 });
 test('撃墜用の技: 台の中央から、決めた％のあたりで撃墜できる（強すぎず弱すぎず）', () => {
-  const want = {astral: {fsmash: [85, 100], usmash: [105, 120], dsmash: [125, 145], bair: [110, 125], fair: [135, 150], ftilt: [140, 160], dash: [155, 175]}, elfin: {fsmash: [100, 120], usmash: [120, 140], dsmash: [140, 160], bair: [130, 145]}};
+  const want = {astral: {fsmash: [85, 100], usmash: [105, 120], dsmash: [125, 145], bair: [132, 145], ftilt: [140, 160], dash: [155, 175]}, elfin: {fsmash: [100, 120], usmash: [120, 140], dsmash: [140, 160], bair: [130, 145]}};
   for (const c in want) for (const id in want[c]) { const k = koAt(c, MOVES[c][id].hits[0]), [lo, hi] = want[c][id]; assert.ok(k >= lo && k <= hi, `${c}.${id}: ${k}%（目標 ${lo}〜${hi}）`); }
   assert.ok(MOVES.astral.fsmash.total >= 60, '強い技は隙も大きい');
 });

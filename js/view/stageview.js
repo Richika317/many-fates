@@ -3,10 +3,10 @@ import * as THREE from 'three';
 
 const toon = (c, o = {}) => new THREE.MeshToonMaterial({color: c, ...o});
 // 角を少し不ぞろいにした岩（決まった乱数で、毎回同じ形）
-function rock(rTop, rBot, h, seg, seed) {
+function rock(rTop, rBot, h, seg, seed, rough = .28) {
   const g = new THREE.CylinderGeometry(rTop, rBot, h, seg, 3), p = g.attributes.position; let s = seed;
   const r = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
-  for (let i = 0; i < p.count; i++) { const y = p.getY(i); if (y > h / 2 - .01) continue; const k = .86 + r() * .28; p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); }
+  for (let i = 0; i < p.count; i++) { const y = p.getY(i); if (y > h / 2 - .01) continue; const k = 1 - rough / 2 + r() * rough; p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); }
   g.computeVertexNormals(); return g;
 }
 
@@ -23,8 +23,8 @@ export function buildStage(scene, st, L = LOOKS.altar) {
   const sig = new THREE.Mesh(new THREE.RingGeometry(1.15, 1.3, 48), new THREE.MeshBasicMaterial({color: '#f6dfa0', transparent: true, opacity: .8, side: 2})); sig.rotation.x = -Math.PI / 2; sig.position.y = .012; G.add(sig);
   const sig2 = new THREE.Mesh(new THREE.RingGeometry(.55, .62, 6), sig.material); sig2.rotation.x = -Math.PI / 2; sig2.position.y = .012; G.add(sig2);
   // 浮島の下の岩
-  const under = new THREE.Mesh(rock(gw / 2, gw * .16, u(st.ground.depth) + 1.4, 11, 7), toon(L.rock)); under.scale.z = DEPTH / gw * 1.05; under.position.y = -.5 - (u(st.ground.depth) + 1.4) / 2; under.castShadow = true; G.add(under);
-  const tip = new THREE.Mesh(rock(gw * .16, .3, 4.5, 8, 21), toon('#6a6384')); tip.scale.z = .6; tip.position.y = under.position.y - (u(st.ground.depth) + 1.4) / 2 - 2.2; G.add(tip);
+  // 当たり判定と同じ逆三角形: 台のふちから depth の深さの 1 点へ細くなる
+  const D = u(st.ground.depth) - .3, under = new THREE.Mesh(rock(gw / 2 * (1 - .3 / u(st.ground.depth)), .12, D, 12, 7, .08), toon(L.rock)); under.scale.z = DEPTH / gw * 1.05; under.position.y = -.3 - D / 2; under.castShadow = true; G.add(under);
   // すり抜け床: 薄い石の板が光の輪で浮いている
   for (const p of st.platforms) {
     const w = u(p.x1 - p.x0), x = u(p.x0 + p.x1) / 2, y = u(p.y);

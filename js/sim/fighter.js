@@ -29,7 +29,7 @@ export const DODGE = {
 export const GUARD = {max: 5000, drain: 15, regen: 8, dmgMul: 119, minHold: 3, release: 11, just: 5, pop: 300, stun: 360, stunMin: 90, mash: 4, after: 1500};
 // 崖つかまり: lock つかまってから動けないフレーム、noInv 無敵のない最初のフレーム数、inv 何回目のつかまりかで決まる無敵フレーム（6 回目はつかめない）、
 // regrab 離してからつかみ直せるまで、hang つかまっていられる上限、up その場上がり・roll 回避上がりの全体フレーム、jumpInv ジャンプ上がりの無敵
-export const LEDGE = {lock: 19, noInv: 2, inv: [60, 46, 32, 18, 6], regrab: 60, upWait: 20, trump: 25, hang: 360, up: 32, roll: 46, jumpInv: 12, hangX: 350, hangY: 1650, reachX: 750, upX: 500, rollX: 2000, atkX: 600};
+export const LEDGE = {lock: 19, noInv: 2, inv: [60, 46, 32, 18, 6], regrab: 60, trump: 25, hang: 360, up: 32, roll: 46, jumpInv: 12, hangX: 350, hangY: 1650, reachX: 750, upX: 500, rollX: 2000, atkX: 600};
 // 受け身とダウン: early 接触の何フレーム前までの入力が有効か、lockout 一度押してから次を受け付けないフレーム、
 // spot その場受け身・roll 移動受け身の全体、inv どちらも無敵のフレーム、downWait ダウンしてから起き上がれるまで、downAuto 放置で自動的に起き上がるまで、
 // riseS その場起き上がり・riseR 転がり起き上がりの全体、riseInv 起き上がりの無敵
@@ -54,7 +54,8 @@ const AIR_DIR_LAND_MAX = 20, AIR_DIR_LAND_MIN = 11;     // 方向つき空中回
 const STALE_MAX = 5, STALE_LAG = 2, STALE_HOLD = 240, STALE_STEP = 120;   // 続けて使うと 1 回ごとに隙 +3F・当たらない時間 -1F。時間をおくと戻る
 const MIN_INTANGIBLE = 3;
 // 今、攻撃が当たらない状態か
-export const intangible = f => f.st === 'dodge' && f.t >= f.di0 && f.t <= f.di1;
+export const warping = f => { if (f.st !== 'attack') return false; const mv = MOVES[f.char][f.move].move; return !!mv && !!mv.warp && f.t >= mv.f0 && f.t <= mv.f1; };
+export const intangible = f => (f.st === 'dodge' && f.t >= f.di0 && f.t <= f.di1) || warping(f);   // ワープ中は姿が無い
 
 export function newFighter(slot, charId, spawn, stocks) {
   return {slot, char: charId, x: spawn.x, y: spawn.y, vx: 0, vy: 0, face: spawn.x > 0 ? -1 : 1, ground: true, plat: -1,
@@ -135,9 +136,19 @@ function attackControl(f, I, P, c) {
 }
 
 // 必殺技の「決まった速さで進む」区間。進んでいる間は true（落ちない）
-function specialMove(f, ix = 0) {
+function specialMove(f, ix = 0, iy = 0, ev = null) {
   if (f.st !== 'attack') return false;
   const m = MOVES[f.char][f.move], mv = m.move; if (!mv || f.t < mv.f0 || f.t > mv.f1) return false;
+  if (mv.warp) {
+    // ワープ: 消える瞬間に倒している方向（8 方向。倒していなければ真上）へ、決まった速さで一気に移る
+    if (f.t === mv.f0) { f.ddx = ix; f.ddy = iy; if (ix === 0 && iy === 0) f.ddy = 1; }
+    const v = f.ddx !== 0 && f.ddy !== 0 ? div(mv.warp * 724, 1024) : mv.warp, last = f.t === mv.f1;
+    if (f.ddx !== 0) f.face = f.ddx;
+    f.vx = f.ddx * v; f.vy = f.ddy * v; if (f.vy > 0 && f.ground) { f.ground = false; f.plat = -2; }
+    if (ev && (last || f.t === mv.f0)) ev.push({k: 'warp', slot: f.slot, x: f.x + (last ? f.vx : 0), y: f.y + 900 + (last ? f.vy : 0), v: last ? 1 : 0});
+    if (last) { f.vx = div(f.vx, 5); f.vy = f.vy > 0 ? div(f.vy, 5) : 0; }
+    return true;
+  }
   // 上へ昇る技は、向きに関係なく倒した方へ同じ速さで進める（後ろ向きで出しても台へ戻れる）
   f.vx = m.up && ix !== 0 ? ix * (mv.vx > 80 ? mv.vx : 80) : f.face * mv.vx; f.vy = mv.vy; if (mv.vy > 0 && f.ground) { f.ground = false; f.plat = -2; }
   return true;
@@ -358,7 +369,7 @@ function move(f, inp, prevInp, stage, ev, use) {
     } else if (f.st === 'attack') {
       f.vx = approach(f.vx, 0, f.move === 'dash' ? DASH_ATTACK_FRICTION : c.friction * 3);   // 地上の攻撃中は踏ん張って早めに止まる（滑って相手を通り過ぎないように）
       attackControl(f, I, P, c);
-      noGravity = specialMove(f, I.x) || noGravity;
+      noGravity = specialMove(f, I.x, I.y, ev) || noGravity;
     } else if (f.st === 'hitstun' || f.st === 'tumble') {
       f.vx = approach(f.vx, 0, c.friction);
       if (--f.hitstun <= 0) { f.hitstun = 0; f.st = 'idle'; f.t = 0; }
@@ -383,7 +394,7 @@ function move(f, inp, prevInp, stage, ev, use) {
     } else if (f.st === 'attack') {
       // 空中の必殺技は、出して 4F 以内に反対へ倒すと向きと横の勢いが反転する
       if (f.move.slice(-7) === 'special' && f.t >= 1 && f.t <= 4 && I.x === -f.face && I.x !== P.x) { f.face = -f.face; f.vx = -f.vx; }
-      airDrift(f, I, P, c); attackControl(f, I, P, c); noGravity = specialMove(f, I.x) || noGravity; }
+      airDrift(f, I, P, c); attackControl(f, I, P, c); noGravity = specialMove(f, I.x, I.y, ev) || noGravity; }
   }
 
   const px = f.x, py = f.y;
@@ -399,11 +410,24 @@ function move(f, inp, prevInp, stage, ev, use) {
   } else {
     if (!noGravity) f.vy -= c.gravity;
     const maxFall = f.ff ? c.fastFall : c.fallMax;
-    if (f.vy < -maxFall) f.vy = -maxFall;
+    // 下へ叩き落とされている間は、ふつうの落下の最高速より速く落ちる（少しずつ弱まる）
+    if (f.vy < -maxFall) f.vy = f.st === 'hitstun' || f.st === 'tumble' ? approach(f.vy, -maxFall, KB_DECAY + c.gravity) : -maxFall;
     f.x += f.vx; f.y += f.vy;
     const g = stage.ground;
+    // 台の下は逆三角形の坂。頭が坂に当たったら、坂にそって外へずらす。昇る勢いは消えないので、そのまま上へ滑って崖へ出られる
+    const head = f.y + c.height > g.y ? g.y : f.y + c.height, down = g.y - head, mid = (g.x0 + g.x1) >> 1;
+    const left = f.x < mid, wall = down >= g.depth ? mid : left ? g.x0 + div((mid - g.x0) * down, g.depth) : g.x1 - div((g.x1 - mid) * down, g.depth);
+    if (f.y < g.y && py < g.y && down < g.depth && (left ? f.x >= wall : f.x <= wall)) {
+      f.x = left ? wall - 1 : wall + 1;
+      if (left ? f.vx > 0 : f.vx < 0) f.vx = 0;
+      if ((f.st === 'hitstun' || f.st === 'tumble') && f.vy > 0) f.vy = 0;   // 吹っ飛ばされて当たったときは止まる
+      // 壁・天井への受け身: その場で止まって、すぐ動けるようになる
+      if (f.st === 'tumble' && f.tkT > 0) { f.vx = 0; f.vy = 0; f.st = 'air'; f.t = 0; f.hitstun = 0; f.inv = TECH.inv; f.tkT = 0; f.bt = 0; if (ev) ev.push({k: 'tech', slot: f.slot, x: f.x, y: f.y + 900, v: 0}); }
+    }
     // 崖つかまり: 落ちながら、台の端のすぐ外・少し下に来たらつかまる（下を入れている間はつかまらない）
-    if (f.vy <= 0 && I.y >= 0 && f.lgT === 0 && f.lc < LEDGE.inv.length && f.pull === 0 && (f.st === 'air' || (f.st === 'attack' && MOVES[f.char][f.move].up && f.t >= LEDGE.upWait))
+    // 上必殺技は、昇っている途中でもつかめる所に来たら技を打ち切ってつかまる
+    const upm = f.st === 'attack' && MOVES[f.char][f.move].up ? MOVES[f.char][f.move] : null;
+    if (I.y >= 0 && f.lgT === 0 && f.lc < LEDGE.inv.length && f.pull === 0 && ((f.st === 'air' && f.vy <= 0) || (upm && f.t >= upm.move.f0))
         && f.y <= g.y - 200 && f.y >= g.y - 1900) {
       const side = f.x < g.x0 && f.x >= g.x0 - LEDGE.reachX ? 1 : f.x > g.x1 && f.x <= g.x1 + LEDGE.reachX ? -1 : 0;
       if (side !== 0) {
@@ -414,13 +438,6 @@ function move(f, inp, prevInp, stage, ev, use) {
       }
     }
     // 島の中にめり込んだら押し戻す（側面と底）
-    if (f.x > g.x0 && f.x < g.x1 && f.y < g.y && f.y > g.y - g.depth && !(py >= g.y)) {
-      if (px <= g.x0) { f.x = g.x0; f.vx = 0; }
-      else if (px >= g.x1) { f.x = g.x1; f.vx = 0; }
-      else { f.y = g.y - g.depth; if (f.vy > 0) f.vy = 0; }
-      // 壁・天井への受け身: その場で止まって、すぐ動けるようになる
-      if (f.st === 'tumble' && f.tkT > 0) { f.vx = 0; f.vy = 0; f.st = 'air'; f.t = 0; f.hitstun = 0; f.inv = TECH.inv; f.tkT = 0; f.bt = 0; if (ev) ev.push({k: 'tech', slot: f.slot, x: f.x, y: f.y + 900, v: 0}); }
-    }
     if (f.vy <= 0) {
       if (py >= g.y && f.y <= g.y && f.x >= g.x0 && f.x <= g.x1) land(f, -1, g.y, ev, I.x);
       else if (f.dropT === 0 && I.y >= 0) {

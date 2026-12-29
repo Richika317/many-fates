@@ -6,7 +6,7 @@ import {Trail} from '../../ra/fx.js';
 import {SETS} from '../../ra/motion.js';
 import {CHARS} from '../sim/chars.js';
 import {MOVES, GRABS, THROWS} from '../sim/moves.js';
-import {intangible, GUARD} from '../sim/fighter.js';
+import {intangible, warping, GUARD} from '../sim/fighter.js';
 import {POSE_OF, EXTRA, segmentAt} from './poses.js';
 
 const MODEL_H = {astral: 1.574, elfin: 1.611};   // モデルの元の身長
@@ -118,6 +118,7 @@ export class FighterView {
     if (swing && adt > 0) { const n = 4; for (let q = 1; q <= n; q++) { this.rig.update(adt / n, opt); g.updateMatrixWorld(true); if (q < n) this.trail.push(1, ...tip(), adt / n); } this.trail.update(1, ...tip(), adt / n); }
     else { this.rig.update(adt, opt); g.updateMatrixWorld(true); this.trail.update(0, ...tip(), dt); }
     this.last = {x: f.x, y: f.y};
+    if (warping(f)) g.visible = this.tag.visible = false;   // ワープ中は姿を消す
     // 無敵中は点滅、被弾時は白く光る
     this.flashT = Math.max(0, this.flashT - dt);
     // 回避で攻撃が当たらない間は、青白く光る

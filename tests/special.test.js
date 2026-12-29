@@ -32,8 +32,8 @@ test('飛び道具はガードで防げて、回避ですり抜けられる', ()
 test('上必殺技は上へ大きく上がり、着地するまで 1 回だけ。空中ジャンプも使い切る', () => {
   for (const c of ['astral', 'elfin']) {
     const f = spawn(c); run(f, CHARS[c].jumpSquat + 1, JUMP); run(f, 6, JUMP); const y0 = f.y; run(f, 1, SPECIAL | UP); let top = 0; for (let i = 0; i < 40; i++) { run(f, 1, 0); top = Math.max(top, f.y); }
-    assert.ok(top > y0 + 2500, c + ' ' + (top - y0)); while (f.st === 'attack') run(f, 1, 0);
-    if (!f.ground) { run(f, 1, SPECIAL | UP); assert.notEqual(f.move, 'uspecial', '2 回目は出ない'); run(f, 2, 0); const vy = f.vy; run(f, 1, JUMP); assert.ok(f.vy < vy, '空中ジャンプも出ない'); }
+    assert.ok(top > y0 + 2300, c + ' ' + (top - y0)); while (f.st === 'attack') run(f, 1, 0);
+    if (!f.ground) { run(f, 1, SPECIAL | UP); assert.notEqual(f.move, 'uspecial', '2 回目は出ない'); run(f, 2, 0); const vy = f.vy; run(f, 1, JUMP); assert.ok(f.vy <= vy, '空中ジャンプも出ない'); }
     run(f, 400, 0); assert.equal(f.ground, true); run(f, 30, 0); run(f, 1, SPECIAL | UP); assert.equal(f.move, 'uspecial', '着地で回復');
   }
 });

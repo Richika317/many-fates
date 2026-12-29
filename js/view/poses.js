@@ -162,7 +162,7 @@ export const POSE_OF = {
     dair: clip(42, 'e4h', .155),
     nspecial: [{until: 10, pose: 'upW', rate: 26}, {until: 22, pose: 'cast', rate: 40}, {until: 36, pose: 'idle', rate: 10}],
     sspecial: [{until: 14, pose: 'lowW', rate: 26}, {until: 28, pose: 'lowS', rate: 40}, {until: 44, pose: 'idle', rate: 10}],
-    uspecial: [{until: 28, pose: 'upS', rate: 30}, {until: 40, pose: 'fall', rate: 10}],
+    uspecial: [{until: 19, pose: 'upW', rate: 40}, {until: 30, pose: 'cast', rate: 50}, {until: 44, pose: 'fall', rate: 10}],
     dspecial: [{until: 12, pose: 'upW', rate: 26}, {until: 28, pose: 'cast', rate: 40}, {until: 42, pose: 'idle', rate: 10}],
   },
 };

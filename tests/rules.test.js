@@ -32,10 +32,9 @@ import {altar} from './helpers.js';
 const duo = (gap = 900) => { const s = createMatch({stage: 'summit', stocks: 3, players: [{char: 'astral'}, {char: 'elfin'}]}); s.fighters[0].x = 0; s.fighters[0].face = 1; s.fighters[1].x = gap; return s; };
 const go = (s, n, a = 0, b = 0) => { for (let i = 0; i < n; i++) s = step(s, [a, b]); return s; };
 test('崖を離してから 60F は、つかみ直せない', () => { assert.equal(LEDGE.regrab, 60); });
-test('上必殺技は、出してから 20F たつまで崖をつかめない', () => {
-  const G = altar.ground, at = t => { const f = spawn(); Object.assign(f, {x: G.x0 - 400, y: G.y - 900, vx: 0, vy: -60, ground: false, plat: -2, st: 'attack', move: 'uspecial', t, noUp: true}); run(f, 1, 0); return f.st; };
-  assert.equal(at(MOVES.astral.uspecial.move.f1 + 2), 'ledge'); const g = spawn('elfin'); Object.assign(g, {x: G.x0 - 400, y: G.y - 900, vx: 0, vy: -60, ground: false, plat: -2, st: 'attack', move: 'uspecial', t: 2}); g.char = 'astral'; g.move = 'uspecial';
-  assert.equal(LEDGE.upWait, 20);
+test('上必殺技は、昇り始めてから崖をつかめる（出がかりではつかめない）', () => {
+  const G = altar.ground, at = t => { const f = spawn(); Object.assign(f, {x: G.x0 - 400, y: G.y - 900, vx: 0, vy: 0, ground: false, plat: -2, st: 'attack', move: 'uspecial', t, noUp: true}); run(f, 1, 0); return f.st; };
+  assert.equal(at(MOVES.astral.uspecial.move.f0 + 2), 'ledge'); assert.equal(at(3), 'attack');
 });
 test('つかみ抜け: つかまれた側がボタンを押すと 14F、方向を入れ直すと 8F、つかまれる時間が縮む（1 フレームに 1 回、同時なら方向ぶん）', () => {
   let s = go(duo(), 1, GRAB); s = go(s, GRABS.stand.f1 + 1); const lag = s.fighters[0].lag; assert.equal(s.fighters[1].st, 'held');
