@@ -10,21 +10,21 @@ export const MOVES = {
   // 剣と杖を振る技（弱・横スマッシュ・前後下の空中攻撃など）の発生と長さは、10の試練の振りの動きをそのままの速さで再生したときに合うようにしてある
   // アストラル（大剣）: 重くて判定が長く、一撃が重い。弱攻撃だけは出が速く、空中攻撃は着地の隙が短い
   astral: {
-    jab1: {total: 22, hits: [h(4, 6, 1100, 1000, 650, 30, 70, 25, 20)], cancel: {f: 9, to: 'jab2'}},
-    jab2: {total: 22, hits: [h(3, 5, 1200, 1000, 700, 30, 65, 26, 20)], cancel: {f: 9, to: 'jab3'}},
-    jab3: {total: 32, hits: [h(5, 8, 1400, 1000, 800, 60, 42, 45, 90)]},
-    dash: {total: 49, hits: [h(15, 20, 1400, 800, 850, 140, 45, 42, 98)]},
-    ftilt: {total: 38, hits: [h(12, 15, 1550, 1000, 900, 135, 36, 35, 102)]},
-    utilt: {total: 36, hits: [h(11, 16, 300, 2100, 1000, 125, 88, 40, 104)]},
-    dtilt: {total: 25, hits: [h(7, 9, 1400, 300, 650, 80, 68, 38, 65)]},
+    jab1: {total: 18, hits: [h(4, 6, 1100, 1000, 650, 30, 80, 30, 15)], cancel: {f: 9, to: 'jab2'}},
+    jab2: {total: 18, hits: [h(3, 5, 1200, 1000, 700, 30, 76, 30, 15)], cancel: {f: 9, to: 'jab3'}},
+    jab3: {total: 30, hits: [h(5, 8, 1400, 1000, 800, 60, 45, 50, 93)]},
+    dash: {total: 45, hits: [h(15, 20, 1400, 800, 850, 140, 50, 50, 73)]},
+    ftilt: {total: 34, hits: [h(12, 15, 1550, 1000, 900, 135, 38, 40, 70)]},
+    utilt: {total: 27, hits: [h(11, 16, 300, 2100, 1000, 125, 86, 56, 42)]},
+    dtilt: {total: 20, hits: [h(7, 9, 1400, 300, 650, 80, 76, 52, 28)]},
     getupatk: {total: 54, hits: [h(22, 25, 1300, 500, 800, 90, 45, 60, 40)]},   // 崖上がり攻撃
-    fsmash: {total: 69, hits: [h(21, 25, 1700, 1000, 1050, 220, 38, 30, 115)], charge: {from: 9, max: 60}},
-    usmash: {total: 60, hits: [h(18, 25, 200, 2300, 1200, 175, 85, 34, 108)], charge: {from: 7, max: 60}},
-    dsmash: {total: 62, hits: [h(13, 16, 1450, 300, 780, 140, 32, 36, 103), h(24, 27, -1450, 300, 780, 160, 148, 36, 103)], charge: {from: 6, max: 60}},
-    nair: {total: 46, hits: [h(10, 14, 0, 900, 1250, 80, 65, 32, 72), h(15, 22, 0, 900, 1150, 65, 65, 32, 72)], landLag: 8},   // 剣を体の周りに大きく振り回す。出始めの方が強い
-    fair: {total: 46, hits: [h(14, 18, 1500, 1000, 1000, 130, 40, 35, 96)], landLag: 14},
-    bair: {total: 38, hits: [h(10, 13, -1450, 1000, 900, 140, 145, 36, 105)], landLag: 11},
-    uair: {total: 42, hits: [h(13, 22, 0, 2200, 950, 120, 86, 34, 104)], landLag: 9},
+    fsmash: {total: 64, hits: [h(21, 25, 1700, 1000, 1050, 220, 40, 30, 70)], charge: {from: 9, max: 60}},
+    usmash: {total: 56, hits: [h(18, 25, 200, 2300, 1200, 175, 86, 34, 115)], charge: {from: 7, max: 60}},
+    dsmash: {total: 56, hits: [h(13, 16, 1450, 300, 780, 140, 32, 36, 74), h(24, 27, -1450, 300, 780, 160, 148, 36, 76)], charge: {from: 6, max: 60}},
+    nair: {total: 42, hits: [h(10, 14, 0, 900, 1250, 80, 62, 46, 34), h(15, 22, 0, 900, 1150, 65, 62, 44, 34)], landLag: 6},   // 剣を体の周りに大きく振り回す。出始めの方が強い
+    fair: {total: 44, hits: [h(14, 18, 1500, 1000, 1000, 130, 42, 38, 79)], landLag: 10},
+    bair: {total: 38, hits: [h(10, 13, -1450, 1000, 900, 140, 145, 38, 88)], landLag: 10},
+    uair: {total: 40, hits: [h(13, 22, 0, 2200, 950, 120, 82, 44, 103)], landLag: 7},
     dair: {total: 52, hits: [h(16, 20, 200, -700, 480, 150, 270, 25, 100), h(16, 20, 200, 200, 620, 120, 45, 25, 100)], landLag: 14},   // 先端（下）は真下へ叩き落とし、根元は斜め上へ
     // 必殺技。multi: 判定ごとに別々に当たる（多段）。drag: 当たった相手を自分と同じ速さで連れていく。armor: f0〜f1 の間はひるまない。
     // shoot: f フレーム目に飛び道具を出す。move: f0〜f1 の間、決まった速さで進む（その間は落ちない）。
@@ -41,17 +41,17 @@ export const MOVES = {
     jab2: {total: 30, hits: [h(14, 15, 950, 1000, 580, 25, 66, 25, 20)], cancel: {f: 20, to: 'jab3'}},
     jab3: {total: 30, hits: [h(10, 12, 1100, 1000, 700, 40, 45, 58, 98)]},
     dash: {total: 34, hits: [h(10, 14, 1000, 800, 700, 75, 60, 48, 65)]},
-    ftilt: {total: 27, hits: [h(6, 9, 1200, 1000, 700, 80, 36, 40, 84)]},
-    utilt: {total: 26, hits: [h(5, 10, 200, 2000, 800, 65, 86, 44, 78)]},
-    dtilt: {total: 20, hits: [h(5, 6, 1100, 300, 550, 55, 78, 34, 55)]},
+    ftilt: {total: 25, hits: [h(6, 9, 1200, 1000, 700, 80, 40, 44, 60)]},
+    utilt: {total: 22, hits: [h(5, 10, 200, 2000, 800, 65, 88, 50, 32)]},
+    dtilt: {total: 17, hits: [h(5, 6, 1100, 300, 550, 55, 80, 46, 24)]},
     getupatk: {total: 54, hits: [h(22, 25, 1200, 500, 750, 80, 45, 58, 40)]},   // 崖上がり攻撃
-    fsmash: {total: 52, hits: [h(18, 21, 1350, 1000, 850, 150, 42, 46, 104)], charge: {from: 7, max: 60}},
-    usmash: {total: 44, hits: [h(12, 17, 100, 2150, 950, 135, 87, 48, 100)], charge: {from: 6, max: 60}},
-    dsmash: {total: 46, hits: [h(12, 14, 1150, 300, 650, 120, 32, 44, 92), h(17, 19, -1150, 300, 650, 120, 148, 44, 92)], charge: {from: 5, max: 60}},
-    nair: {total: 34, hits: [h(5, 20, 0, 900, 950, 65, 52, 36, 66)], landLag: 7},
-    fair: {total: 30, hits: [h(5, 8, 1150, 1000, 750, 90, 44, 40, 88)], landLag: 9},
-    bair: {total: 32, hits: [h(8, 10, -1150, 1000, 750, 100, 140, 41, 92)], landLag: 9},
-    uair: {total: 30, hits: [h(5, 9, 0, 2050, 800, 75, 84, 40, 82)], landLag: 7},
+    fsmash: {total: 50, hits: [h(18, 21, 1350, 1000, 850, 150, 42, 46, 93)], charge: {from: 7, max: 60}},
+    usmash: {total: 42, hits: [h(12, 17, 100, 2150, 950, 135, 87, 46, 156)], charge: {from: 6, max: 60}},
+    dsmash: {total: 44, hits: [h(12, 14, 1150, 300, 650, 120, 32, 44, 86), h(17, 19, -1150, 300, 650, 120, 148, 44, 98)], charge: {from: 5, max: 60}},
+    nair: {total: 32, hits: [h(5, 20, 0, 900, 950, 65, 60, 44, 34)], landLag: 6},
+    fair: {total: 30, hits: [h(5, 8, 1150, 1000, 750, 90, 50, 42, 55)], landLag: 7},
+    bair: {total: 32, hits: [h(8, 10, -1150, 1000, 750, 100, 140, 42, 121)], landLag: 8},
+    uair: {total: 28, hits: [h(5, 9, 0, 2050, 800, 75, 85, 46, 45)], landLag: 6},
     dair: {total: 42, hits: [h(9, 12, 150, -150, 700, 110, 275, 36, 82)], landLag: 13},
     nspecial: {total: 36, hits: [], shoot: {f: 12, kind: 'fire'}},                                             // 小さな火の玉
     sspecial: {total: 44, hits: [], shoot: {f: 16, kind: 'ice'}},                                              // 氷を走らせる
@@ -67,10 +67,10 @@ export const MOVES = {
 export const GRABS = {stand: {f0: 6, f1: 8, total: 33}, dash: {f0: 9, f1: 11, total: 40}, pivot: {f0: 10, f1: 12, total: 40}, shield: {f0: 10, f1: 12, total: 37}, reach: 1150, offset: 800, hold: 90, pummel: 13, pummelGap: 14, throwLag: 22, releaseLag: 29, immune: 60, clashDmg: 10, mashStick: 8, mashButton: 14};
 // 投げ（前・後ろ・上・下）。角度は投げる向きを基準にする。at: 相手が手を離れるフレーム、total: 投げの動き全体
 export const THROWS = {
-  f: {dmg: 80, angle: 42, kb: 62, kbg: 62, at: 10, total: 34},
-  b: {dmg: 100, angle: 40, kb: 66, kbg: 70, at: 13, total: 40},
-  u: {dmg: 70, angle: 90, kb: 68, kbg: 66, at: 11, total: 36},
-  d: {dmg: 60, angle: 74, kb: 58, kbg: 48, at: 14, total: 40},
+  f: {dmg: 80, angle: 42, kb: 62, kbg: 74, at: 10, total: 34},    // 前: 外へ押し出す
+  b: {dmg: 100, angle: 40, kb: 66, kbg: 76, at: 13, total: 40},   // 後ろ: 撃墜用
+  u: {dmg: 70, angle: 90, kb: 68, kbg: 50, at: 11, total: 28},    // 上: 真上へ浮かせて追いかける
+  d: {dmg: 60, angle: 80, kb: 66, kbg: 28, at: 14, total: 28},    // 下: 近くに浮かせるコンボ用
 };
 export const PROJ = {
   // angle が 90 を超えるものは、撃った人の方へ引き寄せる向き。tether: 台の縁に届くと、撃った人をそこへ引っぱる

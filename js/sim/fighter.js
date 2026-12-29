@@ -76,10 +76,12 @@ function land(f, plat, y, ev, ix = 0) {
   // オートキャンセル: 空中攻撃の出始め（3F 未満）か終わり際に着地したら、ふつうの小さい着地になる
   const auto = am && f.move.slice(-3) === 'air' && (f.t < 3 || f.t >= (lastHit + 1 > am.total - 10 ? lastHit + 1 : am.total - 10));
   const lag = auto ? SHORT_LAND_LAG : f.st === 'attack' ? (MOVES[f.char][f.move].landLag || LAND_LAG) : f.st === 'tumble' ? TUMBLE_LAND_LAG : f.st === 'dodge' ? (f.dk !== 'airDir' ? AIR_DODGE_LAND_LAG : f.t <= 6 ? AIR_DIR_LAND_MAX : AIR_DIR_LAND_MAX + 6 - f.t < AIR_DIR_LAND_MIN ? AIR_DIR_LAND_MIN : AIR_DIR_LAND_MAX + 6 - f.t) : f.sj && !f.ff ? SHORT_LAND_LAG : LAND_LAG;
+  const stunned = f.st === 'hitstun' && f.hitstun > 0 ? f.hitstun : 0;   // 弱い攻撃でひるんだまま着地した: ひるみは残りの時間だけ続く
   f.hitstun = 0; f.dk = ''; f.airDodged = false; f.noUp = false;
   const broken = f.st === 'break';
   f.ground = true; f.plat = plat; f.y = y; f.vy = 0; f.jumps = 1; f.ff = false; f.dropT = 0; f.sj = false; f.lc = 0; f.lt = 0;
   f.st = broken ? 'stun' : 'land'; f.t = 0; f.lag = broken ? (GUARD.stun - div(f.dmg, 10) < GUARD.stunMin ? GUARD.stunMin : GUARD.stun - div(f.dmg, 10)) : lag; f.move = ''; f.hitIds = [];
+  if (stunned) { f.st = 'hitstun'; f.hitstun = stunned; f.lag = 0; }
   if (tumbling) {
     // 吹っ飛ばされて地面に落ちた: 直前にガード（つかみ）を押していれば受け身、そうでなければダウン
     f.lag = 0; f.vx = 0;
