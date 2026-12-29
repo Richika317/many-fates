@@ -5,7 +5,7 @@ import {CHARS} from './chars.js';
 import {MOVES, GRABS} from './moves.js';
 
 const WALK_ACCEL = 14, DASH_ACCEL = 40;
-const DASH_INIT = 14;                      // ダッシュの出だしの長さ。この間は反対へすぐ切り返せる   // 地上の加速（単位/フレーム²）
+const DASH_INIT = 10;                      // ダッシュの出だしの長さ。この間は反対へすぐ切り返せる   // 地上の加速（単位/フレーム²）
 const AIR_FRICTION = 2;                    // 空中で入力がないときの減速
 const AIR_OVER_DECAY = 3;                  // 空中の最高速を超えているときの減速
 const LAND_LAG = 4, SHORT_LAND_LAG = 2;    // 着地の硬直（大ジャンプ・急降下・空中ジャンプ後など / 小ジャンプ）
@@ -18,18 +18,19 @@ const TUMBLE_LAND_LAG = 20;                // 吹っ飛び状態で地面に落�
 // 回避: total 全体フレーム、i0〜i1 フレーム目は攻撃が当たらない
 export const DODGE = {
   spot: {total: 21, i0: 3, i1: 15, cancel: 17},   // その場回避。cancel フレーム目以降は攻撃で打ち切れる
-  rollF: {total: 27, i0: 4, i1: 15},    // 前方回避（終わると振り向く）
-  rollB: {total: 31, i0: 5, i1: 16},    // 後方回避
+  rollF: {total: 27, i0: 3, i1: 15},    // 前方回避（終わると振り向く）
+  rollB: {total: 31, i0: 3, i1: 16},    // 後方回避
   air: {total: 40, i0: 3, i1: 27},      // 空中回避（その場。それまでの勢いを保つ）
   airDir: {total: 56, i0: 3, i1: 21},   // 空中回避（方向つき。進むぶん隙が大きい）
 };
 // ガード: 体を包むバリア。max 耐久の上限、drain 出している間に毎フレーム減る量、regen 出していない間に毎フレーム戻る量、
 // dmgMul 受けた技のダメージ × この値だけ耐久が減る、minHold 最低限出るフレーム、release 解くときの隙、
 // pop 割れたときに打ち上がる速さ、stun 割れて着地したあと動けないフレーム、after 動けるようになったときの耐久
-export const GUARD = {max: 5000, drain: 14, regen: 7, dmgMul: 12, minHold: 4, release: 8, pop: 300, stun: 240, after: 1500};
+export const GUARD = {max: 5000, drain: 14, regen: 7, dmgMul: 12, minHold: 3, release: 11, just: 5, pop: 300, stun: 240, after: 1500};
 const ROLL_SPEED = 110, ROLL_FROM = 4, ROLL_TO = 19;   // 前後回避で進む速さと、進むフレームの範囲
 const AIR_DODGE_SPEED = 300, AIR_DODGE_MOVE = 18;       // 方向つき空中回避の初速と、進むフレーム数（その間は落ちない）
-const AIR_DODGE_LAND_LAG = 9;                           // 空中回避中に着地したときの硬直
+const AIR_DODGE_LAND_LAG = 10;                          // その場の空中回避中に着地したときの硬直
+const AIR_DIR_LAND_MAX = 20, AIR_DIR_LAND_MIN = 11;     // 方向つき空中回避の着地硬直。出してすぐ着地するほど長い
 const STALE_MAX = 5, STALE_LAG = 2, STALE_HOLD = 240, STALE_STEP = 120;   // 続けて使うと 1 回ごとに隙 +3F・当たらない時間 -1F。時間をおくと戻る
 const MIN_INTANGIBLE = 3;
 // 今、攻撃が当たらない状態か
@@ -50,7 +51,7 @@ const approach = (v, target, step) => v < target ? (v + step > target ? target :
 function leaveGround(f) { f.ground = false; f.plat = -2; f.t = 0; }
 
 function land(f, plat, y, ev) {
-  const lag = f.st === 'attack' ? (MOVES[f.char][f.move].landLag || LAND_LAG) : f.st === 'tumble' ? TUMBLE_LAND_LAG : f.st === 'dodge' ? AIR_DODGE_LAND_LAG : f.sj && !f.ff ? SHORT_LAND_LAG : LAND_LAG;
+  const lag = f.st === 'attack' ? (MOVES[f.char][f.move].landLag || LAND_LAG) : f.st === 'tumble' ? TUMBLE_LAND_LAG : f.st === 'dodge' ? (f.dk !== 'airDir' ? AIR_DODGE_LAND_LAG : f.t <= 6 ? AIR_DIR_LAND_MAX : AIR_DIR_LAND_MAX + 6 - f.t < AIR_DIR_LAND_MIN ? AIR_DIR_LAND_MIN : AIR_DIR_LAND_MAX + 6 - f.t) : f.sj && !f.ff ? SHORT_LAND_LAG : LAND_LAG;
   f.hitstun = 0; f.dk = ''; f.airDodged = false; f.noUp = false;
   const broken = f.st === 'break';
   f.ground = true; f.plat = plat; f.y = y; f.vy = 0; f.jumps = 1; f.ff = false; f.dropT = 0; f.sj = false;
@@ -147,14 +148,14 @@ function startDodge(f, kind, I, ev) {
 // 地上での操作（待機・歩き・ダッシュ）
 function groundControl(f, I, P, c, ev) {
   if (I.jump && !P.jump) { f.st = 'jumpsquat'; f.t = 0; return; }
-  if (I.y < 0 && P.y >= 0 && f.plat >= 0) { leaveGround(f); f.dropT = DROP_FRAMES; f.st = 'air'; return; }
+  if (I.y < 0 && f.tapY >= 2 && f.tapY <= 8 && f.plat >= 0) { leaveGround(f); f.dropT = DROP_FRAMES; f.st = 'air'; return; }
   // 下だけを入れている間はしゃがむ
   if (I.y < 0 && I.x === 0) { f.vx = approach(f.vx, 0, c.friction); if (f.st !== 'crouch') { f.st = 'crouch'; f.t = 0; } return; }
   if (I.x !== 0) {
     // ダッシュ中に反対へ入れたら、滑って止まってから向きを変える
     // ダッシュの出だし（DASH_INIT フレーム以内）なら、滑らずにすぐ反対へダッシュし直せる。走り出した後は滑る
     if (f.st === 'dash' && I.x !== f.face && I.run) {
-      if (f.t <= DASH_INIT) { f.face = I.x; f.t = 0; f.vx = I.x * div(c.dash * 9, 10); return; }
+      if (f.t < DASH_INIT) { f.face = I.x; f.t = 0; f.vx = I.x * div(c.dash * 9, 10); return; }
       f.st = 'turn'; f.t = 0; return;
     }
     f.face = I.x;
@@ -218,7 +219,7 @@ export function stepMovement(f, inp, prevInp, stage, ev) {
         if ((I.attack && !P.attack) || (I.grab && !P.grab)) startGrab(f);
         else if (dg) startDodge(f, dg, I, ev);
         else if (I.jump && !P.jump) { f.st = 'jumpsquat'; f.t = 0; }
-        else if (!I.shield && f.t > GUARD.minHold) { f.st = 'shieldoff'; f.t = 0; f.lag = GUARD.release; }
+        else if (!I.shield && f.t >= GUARD.minHold) { f.st = 'shieldoff'; f.t = 0; f.lag = GUARD.release; }
       }
       if (f.st === 'shield') { f.sh -= GUARD.drain; if (f.sh <= 0) breakGuard(f, ev); }
     } else if (f.st === 'turn') {
@@ -226,8 +227,9 @@ export function stepMovement(f, inp, prevInp, stage, ev) {
       if (I.jump && !P.jump) { f.st = 'jumpsquat'; f.t = 0; }
       else if (f.vx === 0 || f.t >= 12) { f.st = 'idle'; f.t = 0; if (I.x !== 0) { f.face = I.x; if (I.run) { f.st = 'dash'; f.vx = I.x * div(c.dash * 9, 10); } } }
     } else if (f.st === 'idle' || f.st === 'walk' || f.st === 'dash' || f.st === 'crouch') {
-      const id = pickMove(f, inp, prevInp), dg = id ? '' : pickDodge(f, I, P);
-      if (I.grab && !P.grab) startGrab(f); else if (id) startAttack(f, id, I); else if (dg) startDodge(f, dg, I, ev); else if (I.shield) { f.st = 'shield'; f.t = 0; } else groundControl(f, I, P, c, ev);
+      const early = f.st === 'dash' && f.t < DASH_INIT;   // 走り出しの間はガードも回避も出せない
+      const id = pickMove(f, inp, prevInp), dg = id || early ? '' : pickDodge(f, I, P);
+      if (I.grab && !P.grab) startGrab(f); else if (id) startAttack(f, id, I); else if (dg) startDodge(f, dg, I, ev); else if (I.shield && !early) { f.st = 'shield'; f.t = 0; } else groundControl(f, I, P, c, ev);
     } else if (f.st === 'dodge') {
       // 前後回避は決まった間だけ進む。前方回避は終わると振り向く
       const roll = f.dk === 'rollF' || f.dk === 'rollB';

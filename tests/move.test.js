@@ -46,7 +46,7 @@ test('すり抜け床は下から通り抜けて上に着地でき、下を弾�
   const f = spawn('astral', PX, 0); run(f, A.jumpSquat + 1, JUMP);
   let passed = false; for (let i = 0; i < 200; i++) { run(f, 1, JUMP); if (!f.ground && f.y > P0.y) passed = true; }
   assert.ok(passed, '床より上まで上がる'); assert.equal(f.y, P0.y); assert.equal(f.plat, 0); assert.equal(f.ground, true); assert.equal(f.st, 'idle');
-  run(f, 1, DOWN); assert.equal(f.ground, false, '床から降りる');
+  run(f, 3, DOWN); assert.equal(f.ground, false, '床から降りる');
   run(f, 200, 0); assert.equal(f.y, 0); assert.equal(f.plat, -1);
 });
 test('下を押したまま落ちると床をすり抜ける', () => {
@@ -84,7 +84,7 @@ test('しゃがみから攻撃すると下強攻撃、ジャンプもできる',
   let f = spawn(); run(f, 8, DOWN); run(f, 1, DOWN | ATTACK); assert.equal(f.move, 'dtilt');
   f = spawn(); run(f, 8, DOWN); run(f, 1, DOWN | JUMP); assert.equal(f.st, 'jumpsquat');
 });
-test('すり抜け床の上では、下を入れた瞬間は降り、床に乗ったまましゃがむことはない', () => { const p = altar.platforms[0], f = spawn('astral', PX, p.y); f.plat = 0; run(f, 1, DOWN); assert.equal(f.ground, false); });
+test('すり抜け床の上で下を入れ続けると、3F 目に降りる', () => { const p = altar.platforms[0], f = spawn('astral', PX, p.y); f.plat = 0; run(f, 3, DOWN); assert.equal(f.ground, false); });
 test('ダッシュをやめると、慣性で少し滑ってから止まる', () => {
   const f = run(spawn('astral', -4000), 20, RIGHT | RUN), x0 = f.x; let n = 0; while (f.vx !== 0 && n < 100) { run(f, 1, 0); n++; }
   assert.ok(n >= 18 && n <= 34, '止まるまで ' + n + ' フレーム'); assert.ok(f.x - x0 >= 1500, '滑る距離 ' + (f.x - x0));

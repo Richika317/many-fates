@@ -49,7 +49,7 @@ test('方向を入れた空中回避はその方向へ進む。斜めは速さ�
 test('空中回避中に着地すると、長めの着地硬直になる', () => {
   const f = air(); while (f.vy > -60) run(f, 1, 0); while (f.y > 900) run(f, 1, 0);
   run(f, 1, SHIELD | DOWN); assert.equal(f.dk, 'airDir'); while (!f.ground) run(f, 1, 0);
-  assert.equal(f.st, 'land'); assert.equal(f.lag, 9); assert.equal(f.dk, '');
+  assert.equal(f.st, 'land'); assert.equal(f.lag, 20); assert.equal(f.dk, '');
 });
 test('回避を続けて使うと、隙が増えて当たらない時間が減る。時間をおくと元に戻る', () => {
   const f = spawn(); run(f, 1, SHIELD | DOWN); const lag1 = f.lag, inv1 = f.di1 - f.di0; run(f, lag1, 0);

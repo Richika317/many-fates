@@ -29,6 +29,12 @@ export function knockback(dmgAfter, weight, hit, chargeMul) {
 // 1 回ぶんの「当たった」を反映する。a: 当てた側（飛び道具なら撃った人、ヒットストップは受けない）、dir: 飛ばす向き
 export function land(state, a, v, h, mul, dir, hx, hy, proj = false) {
   const dmg = div(h.dmg * mul, 1000), lag = 4 + div(dmg, 30);
+  if (v.st === 'shieldoff' && v.t < GUARD.just) {
+    // ジャストガード: ガードを解いた直後に受けた。無傷で、受けた側が先に動ける
+    if (!proj) a.hitlag = lag + 14; v.hitlag = lag + 3; v.st = 'idle'; v.t = 0; v.lag = 0; v.vx = 0;
+    state.events.push({k: 'parry', slot: v.slot, x: hx, y: hy, v: dmg});
+    return;
+  }
   if (v.st === 'shield') {
     // ガードで受けた: ％は増えず、耐久が減って少し押される。尽きたら割れる
     v.sh -= dmg * GUARD.dmgMul; v.hitstun = 2 + div(dmg, 12); v.vx = dir * (40 + div(dmg * 6, 10));
