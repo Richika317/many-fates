@@ -117,7 +117,7 @@ async function start() {
   overlay.hidden = true;
   showStage(cfg.stage); stats = cfg.chars.map(() => ({taken: 0, falls: 0}));
   state = createMatch({stage: cfg.stage, stocks: cfg.stocks, players: cfg.chars.map(c => ({char: c}))});
-  fx.views = views; fx.clear(); view.snap(); hud.start(state);
+  fx.views = views; fx.clear(); fx.warm(view.renderer, view.camera); view.snap(); hud.start(state);
   mode = 'count'; countdown = 150; paused = false; loop.reset();
 }
 function toMenu(to = 'chars') { mode = 'menu'; overlay.hidden = true; hud.hide(); for (const v of views) v.hide(); state = null; screen = to; menu.hidden = false; drawMenu(); }
@@ -163,8 +163,11 @@ function renderFn(dt) {
 }
 const loop = makeLoop({stepFn, renderFn, now: () => performance.now()});
 window.__game.tick = () => loop.tick();
+window.__game.render = () => renderFn(1 / 60);
+window.__game.debug = () => ({cam: view.camera.position.toArray().map(v => Math.round(v * 100) / 100), fx: fx.fx.items.length, projs: fx.projs.size, tris: view.renderer.info.render.triangles, calls: view.renderer.info.render.calls});
 // 動作確認用: n フレーム進める。draw が true なら毎フレーム描く
 window.__game.advance = (n, draw = true) => { for (let i = 0; i < n; i++) { stepFn(); if (draw || i === n - 1) renderFn(1 / 60); } };
 // 動作確認用: ?manual を付けると自動では進めない
-if (!new URLSearchParams(location.search).has('manual')) (function frame() { loop.tick(); requestAnimationFrame(frame); })();
+// 途中で何か失敗しても画面が止まったままにならないよう、次のフレームは必ず予約する
+if (!new URLSearchParams(location.search).has('manual')) (function frame() { requestAnimationFrame(frame); try { loop.tick(); } catch (e) { console.error(e); } })();
 document.addEventListener('visibilitychange', () => loop.reset());

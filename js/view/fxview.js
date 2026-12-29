@@ -60,5 +60,15 @@ export class FxView {
     for (const p of state ? state.projs : []) { live.add(p.id); let m = this.projs.get(p.id); if (!m) { m = SHAPES[p.kind](); this.scene.add(m); this.projs.set(p.id, m); } m.position.set(p.x / 1000, p.y / 1000, .1); m.scale.set(p.dir, 1, 1); if (p.kind === 'fire') m.rotation.z = t * 9; }
     for (const [id, m] of this.projs) if (!live.has(id)) { this.scene.remove(m); this.projs.delete(id); }
   }
+  // 試合前の準備: 飛び道具・バリア・光の粒などを一度だけ描いておき、初めて出た瞬間に画面が引っかからないようにする
+  warm(renderer, camera) {
+    const tmp = Object.keys(SHAPES).map(k => { const m = SHAPES[k](); m.position.set(0, -60, 0); this.scene.add(m); return m; });
+    const p = new THREE.Vector3(0, -60, 0); this.fx.burst(4, p, {life: .05}); this.fx.glow?.(p, {r: 1, life: .05}); this.fx.ring?.(p, {r: 1, life: .05, y: -60});
+    for (const v of this.views) { v.bubble.visible = true; v.bubble.position.set(0, -60, 0); }
+    try { renderer.compile(this.scene, camera); renderer.render(this.scene, camera); } catch (e) { console.warn(e); }
+    for (const m of tmp) this.scene.remove(m);
+    for (const v of this.views) v.bubble.visible = false;
+    this.fx.clear();
+  }
   clear() { this.syncProjs(null, 0); this.fx.clear(); this.seen.clear(); this.shake = 0; }
 }

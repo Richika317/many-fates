@@ -65,7 +65,8 @@ export class FighterView {
       this.clip = null;
       if (seg.clipAt !== undefined) {
         // 振りのクリップは、当たる瞬間が技の発生に合うよう前半の速さを決め、後半は技の終わりまでかけて戻す（途中で固まらないように）
-        const m = MOVES[f.char][f.move], f0 = m.hits[0].f0 + 1, K = this.rig.set[seg.pose].K, end = K[K.length - 1][0];
+        const m = MOVES[f.char][f.move], f0 = (m.hits.length ? m.hits[0].f0 : m.shoot ? m.shoot.f : 8) + 1,   // 判定のない技（飛び道具など）は、撃つ瞬間に合わせる
+        K = this.rig.set[seg.pose].K, end = K[K.length - 1][0];
         this.clip = {f0, before: THREE.MathUtils.clamp(seg.clipAt / (f0 / 60), .4, 3.2), after: THREE.MathUtils.clamp((end - seg.clipAt) / (Math.max(4, m.total - f0) / 60), .3, 3.2)};
       }
     }
