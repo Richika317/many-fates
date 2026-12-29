@@ -13,6 +13,8 @@ const MODEL_H = {astral: 1.574, elfin: 1.611};   // モデルの元の身長
 const YAW = 1.2;                                  // 横向きから少しだけ手前へ向ける（ラジアン）
 export const SLOT_COLOR = ['#ff5a5a', '#4f8dff', '#ffc93c', '#4fd07a'];
 
+// 進む速さ → 足の回転の速さ。足が床をすべりにくい値を tools/ugoki.mjs で測って決める
+export const STRIDE = {astral: {dash: .06, walk: .08, walkMax: 9}, elfin: {dash: .07, walk: .08, walkMax: 9}};
 // 頭の上の札（「1P」や「CPU」）を描く
 function drawTag(c, slot, text) {
   const g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height);
@@ -105,8 +107,8 @@ export class FighterView {
     const hc = this.h / 2, shake = frozen && f.st !== 'attack' ? Math.sin(f.hitlag * 2.4) * .06 : 0;
     g.position.set(f.x / 1000 + Math.sin(this.roll) * hc + shake, f.y / 1000 + hc - Math.cos(this.roll) * hc, 0);
     this.tag.position.set(f.x / 1000, f.y / 1000 + this.h + .5, .2);
-    // 歩きは小さな歩幅、ダッシュは全力の走り。足の回転が進む速さと合うよう、歩きは控えめに渡す
-    const sp = f.st === 'dash' ? Math.abs(f.vx) * .06 : Math.min(3.2, Math.abs(f.vx) * .03), free = f.st === 'idle' || f.st === 'walk' || f.st === 'dash';
+    // 歩きは小さな歩幅、ダッシュは全力の走り。足の回転を進む速さに合わせる
+    const S = STRIDE[f.char], sp = f.st === 'dash' ? Math.abs(f.vx) * S.dash : Math.min(S.walkMax, Math.abs(f.vx) * S.walk), free = f.st === 'idle' || f.st === 'walk' || f.st === 'dash';
     const p = this.last || {x: f.x, y: f.y}, i = adt > 0 ? 1 / adt / 1000 : 0, c = THREE.MathUtils.clamp;
     const opt = {speed: free ? sp : 0, air: f.ground ? 0 : -f.vy * .06, free, ground: f.ground,
       vel: {f: c((f.x - p.x) * i * f.face, -12, 15), s: 0, u: c((f.y - p.y) * i, -14, 12)}, turn: 0};

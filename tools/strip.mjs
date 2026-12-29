@@ -21,7 +21,7 @@ async function film(name, cells, stepN, who = 0) {
 }
 const S = {
   idle: async () => { await reset(); await adv(20, true); await film('idle', 10, 6); },
-  walk: async () => { await reset(); await adv(10, true); await keys(['KeyD']); await film('walk', 12, 4); await keys([], ['KeyD']); },
+  walk: async () => { await reset(-5000); await adv(10, true); await keys(['ShiftLeft', 'KeyD']); await adv(12, true); await film('walk', 12, 3); await keys([], ['KeyD', 'ShiftLeft']); },
   dash: async () => { await reset(-5000); await adv(10, true); await keys(['KeyD']); await adv(2, true); await keys([], ['KeyD']); await adv(2, true); await keys(['KeyD']); await film('dash', 12, 3); await keys([], ['KeyD']); },
   jump: async () => { await reset(); await adv(10, true); await keys(['Space']); await film('jump', 12, 5); await keys([], ['Space']); },
   jab: async () => { await reset(); await adv(10, true); await keys(['KeyJ']); await adv(1, true); await keys([], ['KeyJ']); await film('jab1', 9, 2); },

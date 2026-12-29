@@ -1,7 +1,7 @@
 // メニュー、試合の開始と終了、毎フレームの流れ
 import {createScene} from '../view/scene.js';
 import {buildStage, LOOKS} from '../view/stageview.js';
-import {FighterView, SLOT_COLOR} from '../view/fighterview.js';
+import {FighterView, SLOT_COLOR, STRIDE} from '../view/fighterview.js';
 import {FxView} from '../view/fxview.js';
 import {Hud} from '../view/hud.js';
 import * as au from '../../ra/audio.js';
@@ -218,6 +218,8 @@ function renderFn(dt) {
 const loop = makeLoop({stepFn, renderFn, now: () => performance.now()});
 window.__game.tick = () => loop.tick();
 window.__game.render = () => renderFn(1 / 60);
+window.__game.view = () => ({views, STRIDE});
+window.__game.step1 = () => stepFn();
 window.__game.debug = () => ({cam: view.camera.position.toArray().map(v => Math.round(v * 100) / 100), fx: fx.fx.items.length, projs: fx.projs.size, tris: view.renderer.info.render.triangles, calls: view.renderer.info.render.calls});
 // 動作確認用: n フレーム進める。draw が true なら毎フレーム描く
 window.__game.advance = (n, draw = true) => { for (let i = 0; i < n; i++) { stepFn(); if (draw || i === n - 1) renderFn(1 / 60); } };
