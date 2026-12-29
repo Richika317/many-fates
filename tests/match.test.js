@@ -19,7 +19,7 @@ test('撃墜ラインの外に出るとストックが 1 減り、％とゲー�
   assert.ok(s.events.some(e => e.k === 'ko' && e.slot === 1)); assert.equal(result(s), null);
 });
 test('上下の撃墜ラインでも撃墜になる', () => {
-  let s = mk(3); s.fighters[0].y = STAGES.altar.blast.y1 + 500; s.fighters[0].ground = false; s.fighters[0].st = 'air'; s = play(s, 1); assert.equal(s.fighters[0].stocks, 2);
+  let s = mk(3); s.fighters[0].y = STAGES.altar.blast.y1 + 500; s.fighters[0].ground = false; s.fighters[0].st = 'tumble'; s.fighters[0].hitstun = 30; s = play(s, 1); assert.equal(s.fighters[0].stocks, 2);
   let t = mk(3); t.fighters[0].x = STAGES.altar.ground.x1 + 3000; t.fighters[0].y = STAGES.altar.blast.y0 + 100; t.fighters[0].ground = false; t.fighters[0].st = 'air'; t = play(t, 30); assert.equal(t.fighters[0].stocks, 2);
 });
 test('撃墜から 60 フレーム後に上から復帰し、120 フレーム無敵になる', () => {

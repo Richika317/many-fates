@@ -52,7 +52,7 @@ export function land(state, a, v, h, mul, dir, hx, hy, proj = false, kbMul = mul
     if (v.sh <= 0) { v.hitlag = 0; breakGuard(v, state.events); }
     return;
   }
-  v.dmg = v.dmg + dmg > MAX_DMG ? MAX_DMG : v.dmg + dmg; v.lc = 0;
+  v.dmg = v.dmg + dmg > MAX_DMG ? MAX_DMG : v.dmg + dmg; v.lc = 0; v.lt = 0;
   // ひるまない時間中: ダメージだけ受けて、技は続く。構え（guard）なら受けたぶんを次の斬撃の強化にためる
   const am = v.st === 'attack' ? MOVES[v.char][v.move] : null;
   if (am && am.armor && v.t >= am.armor.f0 && v.t <= am.armor.f1) {
@@ -89,8 +89,9 @@ export const hittable = v => v.st !== 'dead' && v.inv === 0 && !intangible(v);
 // つかみ関係を解く。つかんだ側は少し隙ができ、つかまれた側は軽く浮いて離れる
 function release(a, v) {
   a.partner = -1; v.partner = -1;
-  if (a.st === 'hold') { a.st = 'land'; a.t = 0; a.lag = GRABS.releaseLag; }
-  if (v.st === 'held') { v.st = 'air'; v.t = 0; v.ground = false; v.plat = -2; v.vx = a.face * 70; v.vy = 110; v.jumps = 1; }
+  // つかみ抜け: 両方に同じ長さの硬直。放されたほうは、しばらくつかまれない
+  if (v.st === 'held') { v.st = 'hitstun'; v.t = 0; v.hitstun = a.st === 'hold' ? GRABS.releaseLag : 10; v.vx = a.face * 70; v.vy = 0; v.gi = GRABS.immune; if (!v.ground) { v.vy = 110; v.jumps = 1; } }
+  if (a.st === 'hold') { a.st = 'land'; a.t = 0; a.lag = GRABS.releaseLag; a.vx = -a.face * 40; }
 }
 // つかみの進行: つかむ → つかみ攻撃 / 投げ / 時間切れで放す。inputs は今の入力、prev は 1 フレーム前の入力
 export function resolveGrabs(state, inputs, prev) {
@@ -101,18 +102,27 @@ export function resolveGrabs(state, inputs, prev) {
     const p = fs[f.partner], ok = p.partner === f.slot && ((f.st === 'hold' && p.st === 'held') || (f.st === 'held' && p.st === 'hold'));
     if (!ok) { if (f.st === 'hold') release(f, p); else if (p.st === 'hold') release(p, f); else { if (p.partner === f.slot) release(p, f); else release(f, f); } }
   }
+  const want = new Map();
   for (const a of fs) {
     const gk = GRABS[a.dk || 'stand'];
     if (a.st !== 'grab' || a.hitlag > 0 || a.t < gk.f0 || a.t > gk.f1) continue;
     let best = null, bd = 0;
     for (const v of fs) {
-      if (v === a || !hittable(v) || v.partner >= 0 || v.st === 'break' || v.st === 'ledge' || v.st === 'getup') continue;
+      if (v === a || !hittable(v) || v.partner >= 0 || v.gi > 0 || v.st === 'break' || v.st === 'ledge' || v.st === 'getup') continue;
       const dx = (v.x - a.x) * a.face, dy = v.y - a.y;
       if (dx < -150 || dx > GRABS.reach + CHARS[v.char].width || dy < -900 || dy > 1100) continue;
       if (!best || dx < bd) { best = v; bd = dx; }
     }
-    if (!best) continue;
-    const v = best;
+    if (best) want.set(a, best);
+  }
+  // つかみ相殺: 同時につかみ合ったら、どちらもつかめずに少しダメージを受けて弾かれる
+  for (const [a, v] of want) {
+    if (want.get(v) !== a) continue;
+    a.dmg = a.dmg + GRABS.clashDmg > MAX_DMG ? MAX_DMG : a.dmg + GRABS.clashDmg; a.st = 'land'; a.t = 0; a.lag = GRABS.releaseLag; a.dk = ''; a.vx = -a.face * 120;
+    state.events.push({k: 'guard', slot: a.slot, x: a.x + a.face * 400, y: a.y + 1000, v: GRABS.clashDmg});
+  }
+  for (const [a, v] of want) {
+    if (a.st !== 'grab' || v.partner >= 0 || v.st === 'held' || v.st === 'hold') continue;
     a.st = 'hold'; a.t = 0; a.vx = 0; a.dk = ''; a.partner = v.slot; a.pc = 0; a.lag = GRABS.hold + div(v.dmg, 10);
     v.st = 'held'; v.t = 0; v.partner = a.slot; v.move = ''; v.hitIds = []; v.charge = 0; v.hitstun = 0; v.dk = ''; v.lag = 0; v.ff = false; v.vx = 0; v.vy = 0; v.pull = 0;
     state.events.push({k: 'grab', slot: a.slot, x: v.x, y: v.y + 1000, v: 0});
@@ -130,7 +140,7 @@ export function resolveGrabs(state, inputs, prev) {
     if ((x !== 0 || y !== 0) && a.t >= 2 && (fresh || a.t >= 14)) {
       const id = y > 0 ? 'u' : y < 0 ? 'd' : x === a.face ? 'f' : 'b';
       if (id === 'b') { a.face = -a.face; v.x = a.x + a.face * GRABS.offset; }
-      a.partner = -1; v.partner = -1; a.st = 'throw'; a.t = 0; a.lag = GRABS.throwLag; v.st = 'hitstun';
+      a.partner = -1; v.partner = -1; a.st = 'throw'; a.t = 0; a.lag = GRABS.throwLag; v.st = 'hitstun'; v.gi = GRABS.immune;
       state.events.push({k: 'throw', slot: a.slot, x: v.x, y: v.y + 1000, v: 0});
       land(state, a, v, THROWS[id], 1000, a.face, v.x, v.y + 1000);
     } else if ((inp & 16) && !(old & 16) && a.pc === 0) {
