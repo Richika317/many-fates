@@ -15,7 +15,7 @@ const lerp = (a, b, lv) => a + (b - a) * (lv - 1) / 8;
 export const cpuTraits = lv => ({react: Math.round(lerp(34, 3, lv)), attack: lerp(.22, .95, lv), guard: lerp(0, .85, lv), smart: lerp(.1, .95, lv), recover: lerp(.35, 1, lv), tech: lerp(0, .9, lv), idle: lerp(.5, 0, lv)});
 
 export class Cpu {
-  constructor(level = 3, seed = 1) { this.lv = Math.max(1, Math.min(9, level | 0)); this.T = cpuTraits(this.lv); this.s = (seed * 2654435761) >>> 0 || 1; this.wait = 0; this.queue = []; this.move = 0; this.guardT = 0; this.mash = 0; this.habit = {shield: 3, jump: 2, poke: 3, roll: 1}; this.seen = ''; this.calm = 0; }
+  constructor(level = 3, seed = 1) { this.lv = Math.max(1, Math.min(9, level | 0)); this.T = cpuTraits(this.lv); this.s = (seed * 2654435761) >>> 0 || 1; this.wait = 0; this.queue = []; this.move = 0; this.guardT = 0; this.mash = 0; this.habit = {shield: 3, jump: 2, poke: 3, roll: 1}; this.seen = ''; this.calm = 0; this.techW = {spot: 1, away: 1, toward: 1, miss: 1, attack: 1}; }
   rnd() { this.s = (Math.imul(this.s, 1664525) + 1013904223) >>> 0; return this.s / 4294967296; }
   chance(p) { return this.rnd() < p; }
   // このスマッシュを今当てたら撃墜できそうか（実際の計算で飛ばしてみる）
@@ -43,6 +43,33 @@ export class Cpu {
     if (mode === 'jump') return f.ground ? (prev & JUMP ? away | JUMP : JUMP | away) : away;
     if (mode === 'roll') return f.ground ? (t % 12 < 4 ? SHIELD : SHIELD | away) : 0;
     if (!near) return 0; if (f.ground) return prev & (ATTACK | C_LEFT | C_RIGHT) ? 0 : ATTACK; return prev & (C_LEFT | C_RIGHT) ? 0 : dir > 0 ? C_RIGHT : C_LEFT;
+  }
+  // 受け身・起き上がりの行き先を選ぶ。相手との距離と崖の近さで重みを変え、狩られた行き先は選びにくくする
+  pickTech(me, foe, g, tech) {
+    const d = Math.abs(foe.x - me.x), W = this.techW, back = foe.x >= me.x ? me.x - g.x0 : g.x1 - me.x, near = d < 1800, mid = d < 3800;
+    const w = near ? {spot: 28, away: 24, toward: 28, miss: 20} : mid ? {spot: 36, away: 18, toward: 20, miss: 26} : {spot: 58, away: 32, toward: 4, miss: 6};
+    if (!tech) { w.miss = 0; w.attack = near ? 26 : 0; }
+    if (back < 1900) w.away *= .3;                                                                       // 後ろが崖: 転がると追いつめられる
+    if (foe.st === 'attack' && near && MOVES[foe.char][foe.move].total - foe.t < 14) w.spot *= .7;
+    let sum = 0; for (const k in w) sum += w[k] *= W[k]; let r = this.rnd() * sum; for (const k in w) { r -= w[k]; if (r <= 0) return k; } return 'spot';
+  }
+  // 選んだ行き先を覚え、45F の間に攻撃を受けたら「読まれている」とみなして減らす。無事なら少しずつ元へ戻す
+  note(k, me) { this.tried = {k, dmg: me.dmg, n: 75}; }
+  learn(me) {
+    const q = this.tried; if (!q) return;
+    if (me.dmg > q.dmg || me.st === 'held') { this.techW[q.k] = Math.max(.25, this.techW[q.k] * .55); this.tried = null; }
+    else if (--q.n <= 0) { this.techW[q.k] = Math.min(1.2, this.techW[q.k] + .2); this.tried = null; }
+  }
+  wakeup(me, foe, g, toward, away) {
+    this.queue.length = 0; this.kept = undefined; this.keep = 0; this.tailN = 0;
+    if (!this.wake) { const r = this.rnd(); this.wake = {at: TECH.downWait + 1 + (r < .4 ? 0 : r < .75 ? 6 + (this.rnd() * 14 | 0) : 22 + (this.rnd() * 26 | 0)), last: 0}; }
+    if (me.t <= TECH.downWait) return 0;
+    const d = Math.abs(foe.x - me.x), m = foe.st === 'attack' ? MOVES[foe.char][foe.move] : null, end = m ? Math.max(0, ...m.hits.map(h => h.f1)) : 0;
+    const whiff = this.lv >= 7 && m && d < 2600 && foe.t > end && m.total - foe.t > 10;                   // 相手が空振りした: 今が起き時
+    if (!whiff && me.t < this.wake.at) return 0;
+    if (me.t === this.wake.last + 1) return 0; this.wake.last = me.t;
+    const k = whiff ? (d < 1500 && m.total - foe.t > 22 ? 'attack' : 'spot') : this.pickTech(me, foe, g, false); this.note(k, me);
+    return k === 'attack' ? ATTACK : k === 'away' ? away : k === 'toward' ? toward : UP;
   }
   // 何フレームか続ける入力を予約する（ボタンは 1 回押して離す）
   press(inp, hold = 2, after = 0) { this.queue.push({inp, n: hold}); if (after) this.queue.push({inp: 0, n: after}); }
@@ -74,9 +101,17 @@ export class Cpu {
       if (this.lv >= 9 && me.hitlag > 0 && me.ls > 0) { if (me.hitlag <= 2 || this.di === undefined) this.di = this.bestDI(state, slot); inp |= this.di; }
       else if (this.lv >= 5) inp |= home | (off ? UP : 0);
       if (me.hitlag === 0) this.di = undefined;
-      if (me.st === 'tumble' && me.vy < 0 && !off && me.y - g.y < -me.vy * (TECH.early - 2) && me.y > g.y && me.tkL === 0 && (this.lv >= 9 || this.chance(T.tech * .5))) inp |= SHIELD | (this.lv >= 9 ? (foe.x > me.x ? LEFT : RIGHT) : 0);
+      // 受け身: その場・後ろ・前・わざと取らずにダウン、を散らして読まれにくくする。決めたら着地まで変えない
+      if (me.st === 'tumble' && me.vy < 0 && !off && me.y - g.y < -me.vy * (TECH.early - 2) && me.y > g.y) {
+        const go = () => (this.tkPick === 'away' ? away : this.tkPick === 'toward' ? toward : 0);
+        if (this.tkPick === undefined && me.tkL === 0) { this.tkPick = this.chance(this.lv >= 9 ? 1 : T.tech) ? this.pickTech(me, foe, g, true) : 'miss'; if (this.tkPick !== 'miss') { this.note(this.tkPick, me); return SHIELD | go(); } }
+        else if (this.tkPick && this.tkPick !== 'miss') return go();
+      }
       return inp;
     }
+    this.tkPick = undefined; this.learn(me);
+    // ダウン中: すぐ起きる・間を置く・相手の空振りを見てから動く、を使い分ける
+    if (me.st === 'down') return this.wakeup(me, foe, g, toward, away); this.wake = undefined;
     // 崖につかまっている: 動けるようになったら、相手の位置を見て上がり方を選ぶ
     if (me.st === 'ledge') {
       this.queue.length = 0;
@@ -252,7 +287,6 @@ export class Cpu {
       return o;
     }
     if (me.st === 'ledge') { const f = me.face > 0 ? RIGHT : LEFT, b = me.face > 0 ? LEFT : RIGHT; add('崖待つ', [[0, 1, 1]], 8); add('崖上がり', [[f, 1], [0, 1]]); add('崖攻撃', [[ATTACK, 1], [0, 1]]); add('崖回避', [[SHIELD, 1], [0, 1]]); add('崖ジャンプ', [[JUMP, 1], [f, 1, 1]]); add('崖ジャンプ前', [[JUMP, 1], [f, 5], [(me.face > 0 ? C_RIGHT : C_LEFT) | f, 1], [f, 1, 1]]); add('崖離しJ', [[b, 1], [f, 2], [JUMP | f, 8], [f, 1, 1]]); return o; }
-    if (me.st === 'down') { add('ダウン待つ', [[0, 1, 1]], 5); add('起き上がり', [[UP, 1], [0, 1]]); add('起き前', [[tw, 1], [0, 1]]); add('起き後', [[aw, 1], [0, 1]]); add('起き攻撃', [[ATTACK, 1], [0, 1]]); return o; }
     if (me.ground) {
       add('待つ', [[0, 1, 1]], 2); add('歩く', [[tw, 1, 1]], 3); add('走る', [[tw | RUN, 1, 1]], 3); add('下がる', [[aw | RUN, 1, 1]], 4);
       add('ガード', [[SHIELD, 1, 1]], 2);
@@ -291,7 +325,7 @@ export class Cpu {
   busy(f) { return f.st === 'hitstun' || f.st === 'tumble' || f.st === 'held' || f.st === 'stun' || f.st === 'frozen' || f.st === 'land' || f.hitlag > 0 || (f.st === 'attack' && MOVES[f.char][f.move].total - f.t > 12); }
   // 行動を選ぶ。動ける状態でなければ null（ほかの決まりに任せる）
   pro(state, slot, me, foe, g) {
-    const free = me.st === 'idle' || me.st === 'walk' || me.st === 'dash' || me.st === 'crouch' || me.st === 'turn' || me.st === 'air' || me.st === 'hold' || me.st === 'shield' || me.st === 'ledge' || (me.st === 'down' && me.t >= 2);
+    const free = me.st === 'idle' || me.st === 'walk' || me.st === 'dash' || me.st === 'crouch' || me.st === 'turn' || me.st === 'air' || me.st === 'hold' || me.st === 'shield' || me.st === 'ledge';
     if (!free) return null;
     if (this.keep > 0 && this.kept !== undefined && me.st !== 'hold') { this.keep--; return this.kept; }
     // 何人もの Lv9 が同じフレームに考えないよう、1 フレームおきにずらす

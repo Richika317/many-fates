@@ -5,7 +5,7 @@ import {CHARS} from './chars.js';
 import {MOVES, GRABS} from './moves.js';
 
 const WALK_ACCEL = 12, DASH_ACCEL = 34;
-const DASH_INIT = 10;                      // ダッシュの出だしの長さ。この間は反対へすぐ切り返せる   // 地上の加速（単位/フレーム²）
+export const DASH_INIT = 10;                      // ダッシュの出だしの長さ。この間は反対へすぐ切り返せる   // 地上の加速（単位/フレーム²）
 const AIR_FRICTION = 2;                    // 空中で入力がないときの減速
 const AIR_OVER_DECAY = 3;                  // 空中の最高速を超えているときの減速
 const LAND_LAG = 4, SHORT_LAND_LAG = 2;    // 着地の硬直（大ジャンプ・急降下・空中ジャンプ後など / 小ジャンプ）
@@ -60,7 +60,7 @@ export const intangible = f => (f.st === 'dodge' && f.t >= f.di0 && f.t <= f.di1
 export function newFighter(slot, charId, spawn, stocks) {
   return {slot, char: charId, x: spawn.x, y: spawn.y, vx: 0, vy: 0, rush: 0, rk: 0, fi: 0, tip: 0, rise: 0, face: spawn.x > 0 ? -1 : 1, ground: true, plat: -1,
     st: 'idle', t: 0, jumps: 1, dmg: 0, stocks, inv: 0, hitlag: 0, hitstun: 0, move: '', hitIds: [], gauge: 0,
-    dropT: 0, lag: 0, ff: false, charge: 0, chold: 0, tapX: 99, tapY: 99,
+    dropT: 0, lag: 0, ff: false, charge: 0, chold: 0, tapX: 99, tapY: 99, tapD: 0,
     dk: '', di0: 0, di1: 0, ddx: 0, ddy: 0, airDodged: false, stale: 0, staleT: 0, dmx: 0, sh: GUARD.max, q: [], shot: false, noUp: false, partner: -1, pc: 0, sj: false, lc: 0, lgT: 0, tkT: 0, tkL: 0, bi: 0, bt: 0, bx: 99, by: 99, fr: 0, rs: 0, la: 0, ls: 0, sdT: 0, gi: 0, lt: 0, sjq: 0, lastInp: 0};
 }
 
@@ -118,9 +118,12 @@ export function pickMove(f, inp, prevInp) {
   return y > 0 ? 'uair' : y < 0 ? 'dair' : x === 0 ? 'nair' : x === f.face ? 'fair' : 'bair';
 }
 
+const TURN_B = 5;
 function startAttack(f, id, I) {
   if (f.ground) { const d = I.cx !== 0 ? I.cx : I.x; if (d !== 0 && (id === 'fsmash' || id === 'ftilt')) f.face = d; }
-  if (id === 'sspecial' && I.x !== 0) f.face = I.x;
+  if ((id === 'sspecial' || MOVES[f.char][id].up) && I.x !== 0) f.face = I.x;   // 横必殺技と、斜めに入れた上必殺技は、倒した方を向く
+  // 空ダの 2 式・4 式: 空中で後ろへはじいてすぐ必殺技を押すと、振り向いて出る（勢いはそのまま）
+  else if (!f.ground && (id === 'nspecial' || id === 'dspecial') && f.tapX <= TURN_B && f.tapD === -f.face) f.face = -f.face;
   if (MOVES[f.char][id].up) { f.noUp = true; f.jumps = 0; f.ff = false; }
   f.st = 'attack'; f.move = id; f.t = 0; f.hitIds = []; f.charge = 0; f.shot = false;
 }
@@ -154,6 +157,7 @@ function specialMove(f, ix = 0, iy = 0, ev = null, g = null) {
   }
   const dv = m.dive; if (dv && g && !f.ground && f.t >= dv.from && f.t <= dv.hold + 1 && f.x > g.x0 && f.x < g.x1 && f.y > g.y) { if (f.t > dv.hold) f.t = dv.hold; f.vx = f.face * dv.vx; f.vy = dv.vy; f.ff = true; return true; }
   if (mv && mv.hang && f.t > mv.f1 && f.t <= mv.hang) { f.vx = approach(f.vx, 0, 12); f.vy = 12; return true; }   // 頂点で少し止まって、振り下ろす
+  if (m.up && mv && f.t <= mv.f0 && ix !== 0) f.face = ix;   // 昇り始めるまでは、倒した方へ向き直れる
   if (!mv || f.t < mv.f0 || f.t > mv.f1) return false;
   if (mv.warp) {
     // ワープ: 消える瞬間に倒している方向（8 方向。倒していなければ真上）へ、決まった速さで一気に移る
@@ -166,7 +170,7 @@ function specialMove(f, ix = 0, iy = 0, ev = null, g = null) {
     return true;
   }
   // 上へ昇る技は、向きに関係なく倒した方へ同じ速さで進める（後ろ向きで出しても台へ戻れる）
-  f.vx = m.up && ix !== 0 ? ix * (mv.vx > 80 ? mv.vx : 80) : f.face * mv.vx; f.vy = mv.vy; if (mv.vy > 0 && f.ground) { f.ground = false; f.plat = -2; }
+  f.vx = m.up && ix !== 0 ? ix * (mv.side || (mv.vx > 80 ? mv.vx : 80)) : f.face * mv.vx; f.vy = mv.vy; if (mv.vy > 0 && f.ground) { f.ground = false; f.plat = -2; }
   return true;
 }
 
@@ -309,6 +313,7 @@ function move(f, inp, prevInp, stage, ev, use) {
   if (f.st === 'getup') { getupStep(f, stage); return; }
   if (f.st === 'held') { f.vx = 0; f.vy = 0; return; }   // つかまれている間は動けない（位置はつかんだ側に合わせる）
   if (f.st !== 'shield' && f.st !== 'break' && f.st !== 'stun' && f.sh < GUARD.max) f.sh = f.sh + GUARD.regen > GUARD.max ? GUARD.max : f.sh + GUARD.regen;
+  if (I.x !== 0 && I.x !== P.x) f.tapD = I.x;
   f.tapX = I.x !== 0 && I.x !== P.x ? 0 : f.tapX < 99 ? f.tapX + 1 : 99;
   f.tapY = I.y !== 0 && I.y !== P.y ? 0 : f.tapY < 99 ? f.tapY + 1 : 99;
   if (use) { f.tapX = f.bx; f.tapY = f.by; }   // 覚えていた入力は、押したときのはじき具合で扱う
@@ -410,7 +415,7 @@ function move(f, inp, prevInp, stage, ev, use) {
       if (f.t >= f.lag) { f.st = 'air'; f.t = 0; f.dk = ''; f.lag = 0; }
     } else if (f.st === 'attack') {
       // 空中の必殺技は、出して 4F 以内に反対へ倒すと向きと横の勢いが反転する
-      if (f.move.slice(-7) === 'special' && f.t >= 1 && f.t <= 4 && I.x === -f.face && I.x !== P.x) { f.face = -f.face; f.vx = -f.vx; }
+      if (f.move.slice(-7) === 'special' && f.t <= 4 && I.x === -f.face && I.x !== P.x) { f.face = -f.face; f.vx = -f.vx; }
       airDrift(f, I, P, c); attackControl(f, I, P, c); noGravity = specialMove(f, I.x, I.y, ev, stage.ground) || noGravity; }
   }
 

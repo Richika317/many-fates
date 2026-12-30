@@ -84,3 +84,16 @@ test('上必殺技の上昇中は、向きに関係なく左右へ同じ速さ�
   const e = spawn('elfin'); Object.assign(e, {y: 3000, ground: false, plat: -2, st: 'air', face: 1}); run(e, 1, SPECIAL | UP); run(e, MOVES.elfin.uspecial.move.f0 + 3, LEFT); assert.ok(e.vx < 0, 'エルフィンも横へ動ける');
   for (const face of [1, -1]) { const f = spawn(); Object.assign(f, {x: G.x0 - 400, y: G.y - 900, vx: 0, vy: -60, ground: false, plat: -2, st: 'attack', move: 'uspecial', t: 40, noUp: true, face}); run(f, 1, 0); assert.equal(f.st, 'ledge', '向き ' + face); assert.equal(f.face, 1); }
 });
+test('空ダ 2 式・4 式: 後ろへはじいてすぐ必殺技を押すと振り向き、続けて反対へ倒すと勢いも反転する', () => {
+  const air = vx => { const f = spawn(); Object.assign(f, {y: 3000, ground: false, plat: -2, st: 'air', vx, vy: 0, face: 1}); return f; };
+  const a = air(-100); run(a, 2, LEFT); run(a, 1, SPECIAL); assert.equal(a.move, 'nspecial'); assert.equal(a.face, -1, '振り向く'); assert.ok(a.vx < 0, '勢いはそのまま');
+  run(a, 1, RIGHT); assert.equal(a.face, 1); assert.ok(a.vx > 50, '前へ反転する');
+  const b = air(100); run(b, 2, LEFT); run(b, 9, 0); run(b, 1, SPECIAL); assert.equal(b.face, 1, '間があいたら振り向かない');
+});
+test('上必殺技は、斜めに入れた方を向いて、その方向へ昇る', () => {
+  for (const ch of ['astral', 'elfin']) for (const face of [1, -1]) for (const [k, d] of [[LEFT, -1], [RIGHT, 1]]) for (const air of [0, 1]) {
+    const f = spawn(ch); f.face = face; if (air) Object.assign(f, {y: 3000, ground: false, plat: -2, st: 'air'}); run(f, 1, SPECIAL | UP | k); assert.equal(f.move, 'uspecial'); assert.equal(f.face, d, ch + ' すぐ向く');
+    run(f, MOVES[ch].uspecial.move.f0 + 2, UP | k); assert.equal(f.face, d); assert.ok(f.vx * d > 80);
+  }
+  const f = spawn(); f.face = 1; run(f, 1, SPECIAL | UP); run(f, 4, UP | LEFT); assert.equal(f.face, -1, '昇り始める前なら、あとから倒しても向く');
+});

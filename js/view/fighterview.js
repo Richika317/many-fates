@@ -6,7 +6,7 @@ import {Trail} from '../../ra/fx.js';
 import {SETS} from '../../ra/motion.js';
 import {CHARS} from '../sim/chars.js';
 import {MOVES, GRABS, THROWS} from '../sim/moves.js';
-import {intangible, warping, GUARD} from '../sim/fighter.js';
+import {intangible, warping, GUARD, DASH_INIT} from '../sim/fighter.js';
 import {POSE_OF, EXTRA, segmentAt} from './poses.js';
 import {FootLock, FootPlant} from './footlock.js';
 import {ledgeAt, ledgeRoot, ledgeGrip} from './ledge.js';
@@ -104,8 +104,9 @@ export class FighterView {
     if (f.st === 'hitstun' || f.st === 'tumble') return this.hurt(f);
     if (f.st === 'walk') { const p = Math.abs(f.vx) > 55 ? 'jogP' : 'walkP'; return {key: p, seg: {pose: p, rate: 14}}; }
     if (f.st === 'idle' && Math.abs(f.vx) > 45 && f.vx * f.face > 0 || f.st === 'turn') return {key: 'brake', seg: {pose: 'brakeP', rate: 30}};
-    if (f.st === 'jumpsquat') return {key: 'squat', seg: {pose: 'crouchJ', rate: 60}};
-    if (f.st === 'air') { const v = f.vy, p = f.ff ? 'diveP' : v > 130 ? 'jumpA' : v > 45 ? 'jump' : v > -70 ? 'apexP' : 'fall'; return {key: p, seg: {pose: p, rate: p === 'jumpA' ? 34 : 13}}; }
+    if (f.st === 'jumpsquat') return {key: 'squat', seg: {pose: 'crouchJ', rate: 75}};
+    if (f.st === 'air') { const v = f.vy, p = this.twirl > .15 ? 'twirlP' : f.ff ? 'diveP' : v > 70 ? 'riseP' : v > -50 ? 'crestP' : 'fallP'; return {key: p, seg: {pose: p, rate: p === 'riseP' ? 75 : p === 'twirlP' ? 24 : p === 'diveP' ? 16 : 8}}; }   // 上昇の形は一瞬で決まり、あとはゆっくり変わる
+    if (f.st === 'dash' && f.t < DASH_INIT) return {key: 'step:' + f.face, seg: {pose: 'stepK', rate: 99}};
     const pose = f.st === 'jumpsquat' ? 'land' : f.st === 'land' ? 'land' : f.st === 'turn' ? 'stop' : f.st === 'dash' ? 'run' : air ? (f.vy > 0 ? 'jump' : 'fall') : 'idle';
     return {key: pose, seg: {pose, rate: pose === 'land' ? 26 : 12}};
   }
@@ -224,7 +225,8 @@ export class FighterView {
     if (this.off) { g.position.x += this.off.x; g.position.y += this.off.y; g.position.z += this.off.z; }
     this.tag.position.set(f.x / 1000, f.y / 1000 + this.h + .5, .2);
     // 歩きは小さな歩幅、ダッシュは全力の走り。足の回転を進む速さに合わせる
-    const S = STRIDE[f.char], sp = f.st === 'dash' ? Math.abs(f.vx) * S.dash : Math.min(S.walkMax, Math.abs(f.vx) * S.walk), free = f.st === 'idle' || f.st === 'walk' || f.st === 'dash';
+    const S = STRIDE[f.char], sp = f.st === 'dash' ? Math.abs(f.vx) * S.dash : Math.min(S.walkMax, Math.abs(f.vx) * S.walk), step = f.st === 'dash' && f.t < DASH_INIT, free = (f.st === 'idle' || f.st === 'walk' || f.st === 'dash') && !step;
+    if (step) this.rig.ph = Math.PI * 1.02;   // 走り出しの最後に着く左足から、走りの 1 歩目につなぐ
     const p = this.last || {x: f.x, y: f.y}, i = adt > 0 ? 1 / adt / 1000 : 0, c = THREE.MathUtils.clamp;
     const opt = {speed: free ? sp : 0, air: f.ground ? 0 : -f.vy * .06, free, ground: (LG ? LG.u > .7 : f.ground) && !this.body,
       vel: {f: c((f.x - p.x) * i * f.face, -12, 15), s: 0, u: c((f.y - p.y) * i, -14, 12)}, turn: 0};
@@ -233,13 +235,14 @@ export class FighterView {
     // 体ごと回る動きは、対戦の計算のコマに関節をぴったり合わせる
     if (this.body && this.rig.clip && !frozen) { this.rig.clip.t = Math.min(this.rig.clip.end, bodyT / 60); this.rig.cs = 1e-6; }
     if (LG && this.rig.clip && !frozen) { this.rig.clip.t = Math.min(this.rig.clip.end, LG.u); this.rig.cs = 1e-6; }
+    if (step && this.rig.clip && !frozen) { this.rig.clip.t = Math.min(this.rig.clip.end, f.t / 60); this.rig.cs = 1e-6; }
     const syn = !LG && f.st === 'attack' && this.rig.clip && this.rig.set[seg.pose]; if (syn && syn.sync && !frozen) { this.rig.clip.t = Math.min(this.rig.clip.end, Math.max(0, f.t - (syn.from || 0)) / 60); this.rig.cs = 1e-6; }
     if (this.rig.clip && !frozen && (f.st === 'grab' || f.st === 'throw' || f.st === 'hold')) { this.rig.clip.t = Math.min(this.rig.clip.end, (f.st === 'grab' ? grabClock(f) : f.st === 'hold' && f.pc > 0 ? GRABS.pummelGap - f.pc : f.t) / 60); this.rig.cs = 1e-6; }
     // 振っている間は武器の先に光の跡を引く。速い振りでも跡がなめらかになるよう、1 フレームを細かく刻む
     const mv = f.st === 'attack' && !LG ? MOVES[f.char][f.move] : null, swing = !!mv && (mv.hits.some(h => f.t >= h.f0 - (/^u/.test(f.move) ? 6 : 3) && f.t <= h.f1 + 2) || (!!mv.shoot && mv.shoot.kind !== 'ember' && f.t >= mv.shoot.f - 4 && f.t <= mv.shoot.f + 4));
     const w = this.k.nodes.weaponR, tip = () => [w.localToWorld(new THREE.Vector3(0, 0, .25)), w.localToWorld(new THREE.Vector3(0, -.03, 1.12))];
     if (swing && adt > 0) { const n = 8, sf = Math.min(1, adt * 60); for (let q = 1; q <= n; q++) { this.rig.update(adt / n, opt); this.blend.apply(adt / n); g.updateMatrixWorld(true); aimWeapon(this.k.nodes, f, f.t - sf + sf * q / n); if (q < n) { this.trail.push(1, ...tip(), adt / n); this.fadeIn(adt / n); } } this.trail.push(1, ...tip(), adt / n); this.fadeIn(adt / n); this.trail.update(1); }
-    else { this.rig.update(rdt, opt); this.blend.apply(adt); if (f.char === 'astral') { g.updateMatrixWorld(true); (this.heavy || (this.heavy = new Heavy(this.k.nodes, g))).update(f.st === 'dash' && !frozen, adt); } g.updateMatrixWorld(true); this.settle(f, bodyT, adt); if (mv) aimWeapon(this.k.nodes, f, f.t); this.up = Math.max(0, Math.min(1, (this.up || 0) + (f.char === 'elfin' && (!LG && (UPRIGHT[f.st] || this.key === 'landK') || (f.move === 'uspecial' && f.st === 'attack' && f.t < 14)) ? 1 : -1) * adt * 12)); if (this.up > 0) holdUp(this.k.nodes, f.face, this.up); this.tin = 0; if (!frozen) this.trail.update(0, ...tip(), dt); }
+    else { this.rig.update(rdt, opt); this.blend.apply(adt); if (f.char === 'astral') { g.updateMatrixWorld(true); (this.heavy || (this.heavy = new Heavy(this.k.nodes, g))).update(f.st === 'dash' && !step && !frozen, adt); } g.updateMatrixWorld(true); this.settle(f, bodyT, adt); if (mv) aimWeapon(this.k.nodes, f, f.t); this.up = Math.max(0, Math.min(1, (this.up || 0) + (f.char === 'elfin' && (!LG && (UPRIGHT[f.st] || this.key === 'landK') || (f.move === 'uspecial' && f.st === 'attack' && f.t < 14)) ? 1 : -1) * adt * 12)); if (this.up > 0) holdUp(this.k.nodes, f.face, this.up); this.tin = 0; if (!frozen) this.trail.update(0, ...tip(), dt); }
     // 両手の構え: ガードと、剣を突き立てる（杖で地面を打つ）必殺技
     const N = this.k.nodes, ST = STANCE[f.char], ramp = (k, on, r) => this[k] = c((this[k] || 0) + (on ? 1 : -1.2) * adt * r, 0, 1), ds = f.st === 'attack' && f.move === 'dspecial';
     stance(N, f.face, f.hitstun > 0 ? {...ST.guard, x: ST.guard.x - .1, e: ST.guard.e + 8} : ST.guard, ramp('gw', f.st === 'shield', 16));
@@ -257,7 +260,7 @@ export class FighterView {
     if (this.shield) this.holdShield(f, ds, adt, N);
     // 歩き・走りの間は、着いた足を床に止める
     if (!this.feet) this.feet = new FootLock(this.k.nodes);
-    if (f.ground && (f.st === 'dash' || f.st === 'walk') && this.lastFace === f.face) this.feet.update(f.y / 1000, f.face, adt > 0); else this.feet.reset();
+    if (f.ground && !step && (f.st === 'dash' || f.st === 'walk') && this.lastFace === f.face) this.feet.update(f.y / 1000, f.face, adt > 0); else this.feet.reset();
     const PL = !LG && !hop && f.ground && !this.body && Math.abs(this.roll) < .05 && !this.off && (f.st === 'attack' || PLANT[f.st]) && !(f.st === 'idle' && this.landT > .2 && Math.abs(f.vx) > 60); if (!this.plant) this.plant = new FootPlant(N, this.k.base && this.k.base.ft); const lift = f.char === 'astral' && f.st === 'attack' && (f.move === 'fsmash' && f.t >= 18 && f.t < 27 || f.move === 'dsmash' && f.t >= 17 && f.t < 26); this.plant.free = lift ? 'L' : '';   // 振りかぶりで前足を高く上げる
     this.plant.update(f.y / 1000, f.face, PL, adt || (frozen ? 0 : dt));
     if (!this.step) this.step = new Step(N); if (!frozen) this.step.update(f.y / 1000, PL && !lift && f.st === 'attack' && f.t > 1, adt); this.blend.keep(frozen || !adt || blendTime(f, this.key) === 0 ? 0 : .62 * Math.min(3, adt * 60), f.st === 'attack');

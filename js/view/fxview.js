@@ -230,7 +230,7 @@ export class FxView {
       const S = this.smoke || (this.smoke = {}), k = f.slot; if (f.st !== 'tumble' || f.hitstun <= 0 || f.hitlag > 0) S[k] = null; else if (!S[k]) S[k] = {x: f.x / 1000, y: f.y / 1000 + .85, on: sp > 215, n: 0};
       if (S[k] && S[k].on && sp > 95) { const o = S[k], x = f.x / 1000, y = f.y / 1000 + .85; let d = Math.hypot(x - o.x, y - o.y); const gap = .30; for (let q = 0; d > gap && q < 14; q++) { o.x += (x - o.x) / d * gap; o.y += (y - o.y) / d * gap; d -= gap; o.n++; const r = Math.random; this.v.ball(new THREE.Vector3(o.x + (r() - .5) * .14, o.y + (r() - .5) * .14, -.35 - (o.n % 5) * .07), .35 + .07 * r() + .07 * (o.n % 3 === 0), .46 + .16 * r(), f.vx * .0012, f.vy * .0012 + .3); } }
       if (f.ground && f.hitlag <= 0 && Math.abs(f.vx) > 70 && (f.st === 'turn' || f.st === 'idle') && now % 2 === 0 && T['s' + k] !== now) { T['s' + k] = now; const w = Math.sign(f.vx); this.v.puff(new THREE.Vector3(f.x / 1000 + w * (.25 + Math.random() * .2), f.y / 1000 + .10, .25), {v: [w * 1.6, .7], size: .16 + .06 * Math.random(), life: .34}); }   // 止まる・切り返すとき、足もとで土が立つ
-      if (f.st === 'dash' && f.ground && f.t === 1 && T['d' + f.slot] !== now) { T['d' + f.slot] = now; this.v.dust(new THREE.Vector3(f.x / 1000, f.y / 1000, 0), 4, {dir: -f.face, v: 3.5}); }
+      if (f.st === 'dash' && f.ground && f.t === 3 && T['d' + f.slot] !== now) { T['d' + f.slot] = now; this.v.dust(new THREE.Vector3(f.x / 1000 - f.face * .3, f.y / 1000, 0), 11, {dir: -f.face, v: 5.5, size: .36}); }   // 蹴り出しの土煙
     }
     for (const [id, m] of this.projs) if (!live.has(id)) { dropShot(this.scene, m); this.projs.delete(id); }
   }

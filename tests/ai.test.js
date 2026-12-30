@@ -58,3 +58,15 @@ test('Lv9 は、相手がよくやる行動を覚える（人読み）。エル�
   const c = new Cpu(9, 3), me = {x: 0, y: 0}, f = st => ({x: 1500, y: 0, st}); for (let i = 0; i < 12; i++) { c.watch(f('idle'), me); c.watch(f('shield'), me); } assert.ok(c.habit.shield > c.habit.jump * 2 && c.habit.shield > c.habit.poke * 2);
   const names = x => c.options({char: 'elfin', st: 'idle', ground: true, x: 0, face: 1, tapX: 99}, {x, ground: true, st: 'frozen'}, 1).map(o => o.name); assert.ok(names(4000).includes('竜巻')); assert.ok(!names(1200).some(n => /溜め|竜巻/.test(n)));
 });
+test('CPU の受け身と起き上がりは、その場・前・後ろ・様子見に散る。狩られた行き先は減る', () => {
+  const g = STAGES.altar.ground, tech = {}, wake = {}, at = new Set();
+  for (let i = 0; i < 160; i++) {
+    let s = createMatch({stage: 'altar', stocks: 3, players: [{char: 'astral'}, {char: 'elfin'}]}); const cpu = new Cpu(9, i + 1);
+    Object.assign(s.fighters[0], {x: 0, y: g.y + 2600, vx: 0, vy: 0, ground: false, plat: -2, st: 'tumble', t: 0, hitstun: 60, inv: 0}); Object.assign(s.fighters[1], {x: 1500, y: g.y, vx: 0, ground: true, plat: -1, st: 'idle', inv: 0});
+    let k = '', w = ''; for (let t = 0; t < 200 && !w; t++) { s = step(s, [cpu.think(s, 0), 0]); const f = s.fighters[0]; if (!k && f.st === 'tech') { k = f.dk === 'techS' ? 'spot' : f.ddx > 0 ? 'toward' : 'away'; break; } if (!k && f.st === 'down') k = 'miss'; if (k === 'miss' && f.st !== 'down') { w = f.st === 'attack' ? 'attack' : f.dk === 'riseS' ? 'spot' : f.ddx > 0 ? 'toward' : 'away'; at.add(t); } }
+    tech[k] = (tech[k] || 0) + 1; if (w) wake[w] = (wake[w] || 0) + 1;
+  }
+  if (process.env.SHOW) console.log(tech, wake, at.size);
+  for (const k of ['spot', 'away', 'toward', 'miss']) assert.ok(tech[k] >= 14, k + JSON.stringify(tech)); assert.ok(Object.keys(wake).length >= 3, JSON.stringify(wake)); assert.ok(at.size >= 6, '起きる間合いも散る');
+  const c = new Cpu(9, 3), me = {dmg: 100, st: 'tech'}; c.note('away', me); c.learn({dmg: 180, st: 'hitstun'}); assert.ok(c.techW.away < .6);
+});
