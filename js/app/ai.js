@@ -139,6 +139,11 @@ export class Cpu {
       }
       return inp;
     }
+    // 弱が当たったら、最後の段まで出し切る（原作の弱は途中で止めるほうが損）。ガードされたら止める
+    if (this.lv >= 4 && me.st === 'attack' && /^jab/.test(me.move) && me.ground) {
+      const c = MOVES[me.char][me.move].cancel; if (me.t < 2 || this.jabGo === undefined) this.jabGo = this.lv >= 7 || this.chance(T.smart);
+      if (c && this.jabGo && me.hitIds.length && foe.st === 'hitstun') { this.queue.length = 0; this.kept = undefined; this.tailN = 0; return me.t >= c.f - 1 && !(me.lastInp & ATTACK) ? ATTACK : 0; }
+    }
     // 予約した入力があれば、それを続ける
     if (this.lv >= 7) this.watch(foe, me);
     // しばらく何も当たっていないのに台の上と下で止まっていたら、床を降りて仕掛ける

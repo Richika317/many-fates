@@ -33,15 +33,15 @@ const until = (s, b) => { while (s.fighters[1].hitlag > 0) s = step(s, [0, b]); 
 test('試合の中でも、ヒットストップが終わる瞬間の方向でベクトル変更がかかる', () => {
   const a = until(launched(), 0), b = until(launched(), UP).fighters[1]; assert.notEqual(b.vy, a.fighters[1].vy); assert.ok(b.vy > a.fighters[1].vy);
 });
-test('ヒットストップずらし: 止まっている間に方向を入れ直すと、その向きへ少し動く。次は 4F 後から', () => {
-  assert.deepEqual([SDI.shift, SDI.gap, SDI.auto], [600, 4, 300]);
+test('ヒットストップずらし（原作と同じ 1 回 2 単位）: 止まっている間に方向を入れ直すと、その向きへ少し動く。次は 4F 後から', () => {
+  assert.deepEqual([SDI.shift, SDI.gap, SDI.auto], [200, 4, 266]);
   const s = launched(), x = s.fighters[1].x, y = s.fighters[1].y;
-  let t = step(s, [0, LEFT]); assert.equal(t.fighters[1].x, x - 600); assert.equal(t.fighters[1].y, y);
-  t = step(t, [0, 0]); t = step(t, [0, UP]); assert.equal(t.fighters[1].y, y, '4F たつまでは動かない'); t = step(t, [0, 0]); t = step(t, [0, 0]); t = step(t, [0, UP]); assert.equal(t.fighters[1].y, y + 600);
-  const d = step(s, [0, LEFT | UP]); assert.equal(d.fighters[1].x, x - 424); assert.equal(d.fighters[1].y, y + 424);
+  let t = step(s, [0, LEFT]); assert.equal(t.fighters[1].x, x - 200); assert.equal(t.fighters[1].y, y);
+  t = step(t, [0, 0]); t = step(t, [0, UP]); assert.equal(t.fighters[1].y, y, '4F たつまでは動かない'); t = step(t, [0, 0]); t = step(t, [0, 0]); t = step(t, [0, UP]); assert.equal(t.fighters[1].y, y + 200);
+  const d = step(s, [0, LEFT | UP]); assert.equal(d.fighters[1].x, x - 141); assert.equal(d.fighters[1].y, y + 141);
 });
-test('自動ずらし: ヒットストップの最後のフレームに倒している方向へ、半分だけ動く', () => {
+test('自動ずらし: 原作と同じく電撃の攻撃だけ。ふつうの攻撃は、倒しているだけではずれない', () => {
   let s = launched(); while (s.fighters[1].hitlag > 1) s = step(s, [0, 0]); const x = s.fighters[1].x; s.fighters[1].lastInp = LEFT;
-  const a = step(s, [0, LEFT]).fighters[1], b = step(s, [0, 0]).fighters[1]; assert.equal(a.x, x - 300); assert.equal(b.x, x);
+  assert.equal(step(s, [0, LEFT]).fighters[1].x, x); s.fighters[1].ae = 1; assert.equal(step(s, [0, LEFT]).fighters[1].x, x - 266); assert.equal(step(s, [0, 0]).fighters[1].x, x);
 });
-test('ずらしの状態も指紋に入る', () => { const s = createMatch({stage: 'altar', stocks: 3, players: [{char: 'astral'}, {char: 'elfin'}]}); for (const k of ['la', 'ls', 'sdT']) { const c = clone(s); c.fighters[0][k] = 3; assert.notEqual(hash(c), hash(s), k); } });
+test('ずらしの状態も指紋に入る', () => { const s = createMatch({stage: 'altar', stocks: 3, players: [{char: 'astral'}, {char: 'elfin'}]}); for (const k of ['la', 'ls', 'sdT', 'ae']) { const c = clone(s); c.fighters[0][k] = 3; assert.notEqual(hash(c), hash(s), k); } });

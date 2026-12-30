@@ -74,16 +74,20 @@ export function land(state, a, v, h, mul, dir, hx, hy, proj = false, kbMul = mul
   // tip: 当たった相手を剣の先に刺したまま運ぶ（場所は match.js の tipHold が毎コマ合わせる）
   if (h.tip) { v.tip = a.slot + 1; v.vx = 0; v.vy = 0; v.ground = false; v.plat = -2; v.hitstun = 20; v.st = 'hitstun'; v.t = 0; v.move = ''; v.hitIds = []; v.charge = 0; v.dk = ''; v.lag = 0; if (!proj) a.hitlag = 2; v.hitlag = 2; state.events.push({k: 'hit', slot: v.slot, x: hx, y: hy, v: dmg}); return; }
   if (h.drag) { v.vx = a.vx; v.vy = h.lift || a.vy; v.ground = false; v.plat = -2; v.hitstun = h.drag; v.st = 'hitstun'; v.t = 0; v.move = ''; v.hitIds = []; v.dk = ''; v.lag = 0; if (!proj) a.hitlag = 2; v.hitlag = 2; state.events.push({k: 'hit', slot: v.slot, x: hx, y: hy, v: dmg}); return; }
+  // hook: 弱の先のほうで当てたとき。弱い力で手前へ引き寄せて、次の段が届くようにする（原作の弱の 180° の先端と同じ）
+  if (h.hook && (v.x - a.x) * dir > h.hook[0]) h = {...h, angle: 180, kb: h.hook[1]};
   let kb = knockback(v.dmg, CHARS[v.char].weight, h, kbMul); if (v.st === 'crouch') kb = div(kb * CROUCH_KB, 100);
   const heat = a.dmg <= HEAT_FROM ? 0 : a.dmg >= HEAT_TO ? HEAT_TO - HEAT_FROM : a.dmg - HEAT_FROM; kb = div(kb * (1000 + div(HEAT_MAX * 10 * heat, HEAT_TO - HEAT_FROM)), 1000);
+  // 361: 原作の共通の角度。弱い攻撃は地面に立ったまま真横へ押され、強くなるほど浮く（空中の相手は 45°）
+  const ang = h.angle !== 361 ? h.angle : !v.ground ? 45 : kb < 60 ? 0 : kb >= 88 ? 38 : div((kb - 60) * 38, 28);
   const sp = div(kb * SPEED, 100);
-  v.vx = div(sp * cosd(h.angle) * dir, 1024);
-  v.vy = div(sp * sind(h.angle), 1024);
+  v.vx = div(sp * cosd(ang) * dir, 1024);
+  v.vy = div(sp * sind(ang), 1024);
   const bounce = v.ground && v.vy < 0; if (bounce) v.vy = div(-v.vy * 4, 5);   // 地上で下向きに打たれたら跳ね返る
   if (v.vy > 0) { v.ground = false; v.plat = -2; }
-  v.hitstun = div(kb * STUN, 10) < STUN_MIN ? STUN_MIN : div(kb * STUN, 10);
+  v.hitstun = (div(kb * STUN, 10) < STUN_MIN ? STUN_MIN : div(kb * STUN, 10)) + (h.more || 0); v.ae = h.elec && (ang <= 70 || ang >= 110) ? 1 : 0;
   // ベクトル変更の対象: 強く飛ばされて空中にいて、角度が浅すぎないとき。ヒットストップが終わる瞬間に applyDI がかける
-  const h0 = ((h.angle % 360) + 360) % 360, ha = bounce ? 360 - h0 : h0;   // 床で跳ねたら、跳ねたあとの向きで計算する
+  const h0 = ((ang % 360) + 360) % 360, ha = bounce ? 360 - h0 : h0;   // 床で跳ねたら、跳ねたあとの向きで計算する
   v.ls = kb > TUMBLE_KB && !v.ground && ha >= DI.minAngle && ha <= 360 - DI.minAngle ? (bounce ? div(sp * 9, 10) : sp) : 0; v.la = dir > 0 ? ha : (540 - ha) % 360; v.sdT = 0;
   v.st = kb >= TUMBLE_KB ? 'tumble' : 'hitstun';
   // 強い吹っ飛びほど、はじめが速く、すぐに勢いが抜ける（道すじと飛ぶ距離は同じで、時間だけ縮む）
@@ -182,7 +186,8 @@ export function resolveGrabs(state, inputs, prev) {
 // ベクトル変更: turn 角度の変わる最大（度）、minAngle これより浅い吹っ飛びには効かない、lsiBelow 変更後の角度がこれ未満なら速さも変わる（上で up/1000 倍、下で down/1000 倍）
 export const DI = {turn: 10, minAngle: 10, lsiBelow: 65, up: 1095, down: 920};
 // ヒットストップずらし: shift 1 回で動く距離、gap 次のずらしまでの間隔、auto 最後のフレームに自動で動く距離
-export const SDI = {shift: 600, gap: 4, auto: 300};
+// 原作（SP）の値: 1 回 2 単位。倒しているだけでずれるのは電撃の攻撃だけ（1.33 単位 × 2）
+export const SDI = {shift: 200, gap: 4, auto: 266};
 const stick = inp => [inp & 1 ? -1 : inp & 2 ? 1 : 0, inp & 4 ? 1 : inp & 8 ? -1 : 0];
 // 吹っ飛ぶ向きと速さを、倒している方向で変える（ヒットストップが終わる瞬間に 1 回）
 export function applyDI(f, inp) {
@@ -206,7 +211,7 @@ export function hitlagFrame(f, inp, prev, ground, ev = null) {
   if (f.st !== 'hitstun' && f.st !== 'tumble') return;
   const [x, y] = stick(inp), [px, py] = stick(prev);
   if (f.hitlag > 0) { if ((x !== 0 || y !== 0) && (x !== px || y !== py) && f.sdT === 0) { nudge(f, x, y, SDI.shift, ground); f.sdT = SDI.gap; if (ev) ev.push({k: 'sdi', slot: f.slot, x: f.x, y: f.y + 850, v: (x + 1) * 3 + y + 1}); } return; }
-  if (x !== 0 || y !== 0) nudge(f, x, y, SDI.auto, ground);
+  if (f.ae && (x !== 0 || y !== 0)) nudge(f, x, y, SDI.auto, ground); f.ae = 0;
   const vx = f.vx, vy = f.vy; applyDI(f, inp); if (ev && (f.vx !== vx || f.vy !== vy)) ev.push({k: 'di', slot: f.slot, x: f.x, y: f.y + 850, v: 0});
 }
 

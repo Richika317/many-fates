@@ -15,7 +15,7 @@ test('すべての判定のフレームと数値が正しい範囲にある', ()
     const m = MOVES[c][id]; assert.ok(Number.isInteger(m.total) && m.total > 0 && m.hits.length > 0, `${c}.${id}`);
     for (const h of m.hits) {
       assert.ok(0 <= h.f0 && h.f0 <= h.f1 && h.f1 < m.total, `${c}.${id} frames`);
-      assert.ok(h.r > 0 && h.dmg > 0 && h.angle >= 0 && h.angle <= 360 && h.kb >= 0 && h.kbg >= 0, `${c}.${id} values`);
+      assert.ok(h.r > 0 && h.dmg > 0 && h.angle >= 0 && h.angle <= 361 && h.kb >= 0 && h.kbg >= 0, `${c}.${id} values`);
       for (const k of ['f0', 'f1', 'x', 'y', 'r', 'dmg', 'angle', 'kb', 'kbg']) assert.ok(Number.isInteger(h[k]), `${c}.${id}.${k}`);
     }
   }
@@ -78,7 +78,7 @@ test('スマッシュは攻撃を押し続けると最大までたまり、離�
   const none = spawn(); run(none, 1, RIGHT | ATTACK); run(none, m.charge.from + 2, 0); assert.equal(none.charge, 0);
   const half = spawn(); run(half, 1, RIGHT | ATTACK); run(half, m.charge.from + 30, ATTACK); assert.equal(half.charge, 30); run(half, 1, 0); run(half, 3, 0); assert.equal(half.charge, 30); assert.equal(half.t, m.charge.from + 4);
 });
-test('空中攻撃が終わると空中の状態に戻る', () => { const f = airborne('elfin'); run(f, 1, UP | ATTACK); run(f, MOVES.elfin.uair.total, 0); assert.equal(f.st, 'air'); assert.equal(f.move, ''); });
+test('空中攻撃が終わると空中の状態に戻る', () => { const f = airborne('elfin'); f.y += 9000; run(f, 1, UP | ATTACK); run(f, MOVES.elfin.uair.total, 0); assert.equal(f.st, 'air'); assert.equal(f.move, ''); });
 test('空中攻撃中に着地すると、その技の着地硬直になる', () => {
   const f = spawn(); run(f, CHARS.astral.jumpSquat + 1, 0 | JUMP); run(f, 1, 0); while (f.vy > -100) run(f, 1, 0);
   run(f, 1, DOWN | ATTACK); assert.equal(f.move, 'dair');
@@ -112,7 +112,7 @@ test('アストラルの技の発生とダメージは設計の表どおり（�
 test('空中攻撃の発生・全体・着地の隙は表どおり（全体は原作に近づけ、着地すれば早く動ける）', () => {
   const row = (c, id) => { const m = MOVES[c][id]; return [m.hits[0].f0, m.total, m.landLag]; };
   assert.deepEqual(['nair', 'fair', 'bair', 'uair', 'dair'].map(id => row('astral', id)), [[7, 44, 6], [8, 28, 4], [8, 42, 11], [9, 42, 7], [13, 50, 14]]);
-  assert.deepEqual(['nair', 'fair', 'bair', 'uair', 'dair'].map(id => row('elfin', id)), [[4, 40, 6], [5, 34, 7], [7, 38, 9], [5, 36, 6], [7, 44, 11]]);
+  assert.deepEqual(['nair', 'fair', 'bair', 'uair', 'dair'].map(id => row('elfin', id)), [[4, 40, 6], [5, 34, 7], [7, 38, 9], [9, 42, 9], [7, 44, 11]]);
 });
 
 test('スマッシュは最大まで溜めたあとも、押している間は 2 秒まで構えていられる。威力は 1.4 倍のまま', () => {
@@ -120,9 +120,13 @@ test('スマッシュは最大まで溜めたあとも、押している間は 2
   for (let i = 0; i < 400; i++) { s = step(s, [ATTACK, 0]); const f = s.fighters[0]; if (f.move === 'fsmash' && f.t === from) held++; if (held === 100) assert.equal(f.charge, 60); }
   assert.ok(held >= 180 && held <= 182, '構えていた長さ ' + held);
 });
-test('弱 4 段は、重い相手が途中でガードしようとしても最後までつながる', () => {
-  for (const me of ['astral', 'elfin']) for (const other of ['elfin', 'astral']) for (const dmg of [0, 300, 600, 1000]) for (const gap of me === 'elfin' ? [900, 1200, 1500] : [900, 1200]) {
-    let s = createMatch({stage: 'altar', stocks: 3, players: [{char: me}, {char: other}]}), was = dmg; const hit = []; Object.assign(s.fighters[0], {x: 0, face: 1}); Object.assign(s.fighters[1], {x: gap, dmg});
-    for (let i = 0; i < 140; i++) { s = step(s, [i % 2 ? 0 : ATTACK, hit.length ? SHIELD : 0]); if (s.fighters[1].dmg !== was) { was = s.fighters[1].dmg; hit.push(s.fighters[0].move); } if (i > 20 && s.fighters[0].st !== 'attack') break; }
-    assert.deepEqual(hit, ['jab1', 'jab2', 'jab3', 'jab4'], `${me} → ${other} ${dmg / 10}% ${gap}`); }
+// 原作の弱: 1〜3 段目は相手を浮かせず、地面に立たせたままのけぞらせる。先のほうで当てると手前へ引き寄せて、次の段が届く
+const ESCAPE = {ガード: () => SHIELD, 後ろに倒す: () => RIGHT, 前に倒す: () => LEFT, 上: () => UP, ジャンプ: i => i % 2 ? JUMP : 0, 後ろへジャンプ: i => (i % 2 ? JUMP : 0) | RIGHT, 攻撃: i => i % 2 ? ATTACK : 0, 回避: i => i % 2 ? SHIELD | RIGHT : RIGHT};
+test('弱 4 段は、1 段目が当たれば、相手がどう逃げようとしても最後までつながる', () => {
+  const bad = [];
+  for (const me of ['astral', 'elfin']) for (const other of ['elfin', 'astral']) for (const dmg of [0, 300, 600, 1000, 1500]) for (let gap = 600; gap <= 2300; gap += 100) for (const e in ESCAPE) {
+    let s = createMatch({stage: 'altar', stocks: 3, players: [{char: me}, {char: other}]}), was = dmg; const hit = []; Object.assign(s.fighters[0], {x: -1500, face: 1}); Object.assign(s.fighters[1], {x: -1500 + gap, face: -1, dmg});
+    for (let i = 0; i < 170; i++) { s = step(s, [i % 2 ? 0 : ATTACK, hit.length ? ESCAPE[e](i) : 0]); const [a, v] = s.fighters; if (v.dmg !== was) { was = v.dmg; hit.push(a.move); if (a.move !== 'jab4' && !v.ground) { bad.push(`${me} → ${other} ${dmg / 10}% ${gap} ${a.move} で浮いた`); break; } } if (i > 20 && a.st !== 'attack') break; }
+    if (hit.length && hit[0] === 'jab1' && hit.join() !== 'jab1,jab2,jab3,jab4') bad.push(`${me} → ${other} ${dmg / 10}% ${gap} ${e}: ${hit}`); }
+  assert.equal(bad.length, 0, bad.length + ' 件: ' + bad.slice(0, 12).join(' / '));
 });
