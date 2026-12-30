@@ -333,8 +333,8 @@ for (const c of ['astral', 'elfin']) {
     const at = t => t <= h ? t / h * a : a + (t - h) / (end - h) * (T - out - a), L = K.map(([t, q]) => [at(t), q]).filter(([t], i, all) => i === 0 || t - all[i - 1][0] > .55 / 60 || Math.abs(t - a) < 1e-6); for (let i = L.length - 2; i > 0; i--) if (L[i + 1][0] - L[i][0] < .55 / 60) L.splice(i, 1); L.push([T, {B: 1}]);
     const c = E[id + 'K'] = {sync: 1, raw: 1, plant: !K.some(k => k[1].F2), K: L}; if (id === 'jab3') c.turn = KSP.map((v, i) => [at(.235 * i / (KSP.length - 1)), -2 * Math.PI * v]);
     if (id === 'jab4') c.hop = Array.from({length: 13}, (_, i) => [at((h - .072) * i / 12), Math.sin(i / 12 * Math.PI) * .5]); }
-  // 試作（?jab）: エルフィンの弱 4 段を 10の試練 の 4 つの振りにする
-  if (staff && globalThis.__jab) for (const [id, src, hit, from] of [['jab1', 'e1', .174, .05], ['jab2', 'e2', .256, 0], ['jab3', 'e3', .18, 0], ['jab4', 'e4', .35, 0]]) {
+  // エルフィンの弱 4 段も 10の試練 の 4 つの振り（すくい上げ・回転払い・突き・跳んで突き立て）
+  if (staff) for (const [id, src, hit, from] of [['jab1', 'e1', .174, .05], ['jab2', 'e2', .256, 0], ['jab3', 'e3', .18, 0], ['jab4', 'e4', .35, 0]]) {
     const m = MOVES.elfin[id], a = m.hits[0].f0 / 60, T = (m.total + 1) / 60, K = STAFF4[src].filter(k => k[0] > from).map(([t, q]) => [t - from, q]), h = hit - from, end = K[K.length - 1][0], out = Math.min(.12, T * .3), at = t => t <= h ? t / h * a : a + (t - h) / (end - h) * (T - out - a);
     const c = E[id + 'K'] = {sync: 1, raw: 1, plant: id !== 'jab4', K: [...K.map(([t, q]) => [at(t), q]), [T, {B: 1}]]};
     if (id === 'jab2') c.turn = Array.from({length: 25}, (_, i) => { const e = i / 24; return [at(.331 * e), -2 * Math.PI * e * e * (3 - 2 * e)]; });

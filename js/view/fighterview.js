@@ -164,7 +164,7 @@ export class FighterView {
     let gone = false; if (flashing(f)) { const q = flashPos(f); gone = q.hide; if (this.fi !== q.i) { this.fi = q.i; if (q.i) { this.yaw = q.face * YAW; this.last = {x: q.x, y: q.y}; if (this.plant) this.plant = null; this.step = null; } } f = {...f, x: q.x, y: q.y, face: q.face, ground: q.ground}; } else this.fi = 0;
     const b = this.bubble, on = f.st === 'shield'; b.visible = on;
     if (on) { const r = this.h * (.3 + .32 * f.sh / GUARD.max), u = b.material.uniforms; this.bt += dt; b.scale.setScalar(r); b.position.set(f.x / 1000, f.y / 1000 + this.h * .5, 0); u.t.value = this.bt; u.hit.value = f.hitstun > 0 || f.hitlag > 0 ? .8 : 0; u.low.value = f.sh < GUARD.max * .25 ? 1 : 0; }
-    const reach = globalThis.__jab && f.char === 'elfin' && f.st === 'attack' && /^jab/.test(f.move) && f.move + f.t !== this.lastAt; this.lastAt = f.move + f.t;   /* 試作: 当たる姿勢まで進めてから止める */ const frozen = f.hitlag > 0 && !reach, adt = frozen ? 0 : dt; if (!frozen) this.lastLag = 0;
+    const reach = f.st === 'attack' && /^jab/.test(f.move) && f.move + f.t !== this.lastAt; this.lastAt = f.move + f.t;   /* 弱は速いので、当たる姿勢まで進めてから止める */ const frozen = f.hitlag > 0 && !reach, adt = frozen ? 0 : dt; if (!frozen) this.lastLag = 0;
     if (this.landT > 0) this.landT -= adt;
     const {key, seg} = this.choose(f);
     if (key !== this.key) {

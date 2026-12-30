@@ -120,9 +120,9 @@ test('スマッシュは最大まで溜めたあとも、押している間は 2
   for (let i = 0; i < 400; i++) { s = step(s, [ATTACK, 0]); const f = s.fighters[0]; if (f.move === 'fsmash' && f.t === from) held++; if (held === 100) assert.equal(f.charge, 60); }
   assert.ok(held >= 180 && held <= 182, '構えていた長さ ' + held);
 });
-test('アストラルの弱 4 段は、重い相手が途中でガードしようとしても最後までつながる', () => {
-  for (const other of ['elfin', 'astral']) for (const dmg of [0, 300, 600, 1000]) for (const gap of [900, 1200]) {
-    let s = createMatch({stage: 'altar', stocks: 3, players: [{char: 'astral'}, {char: other}]}), was = dmg; const hit = []; Object.assign(s.fighters[0], {x: 0, face: 1}); Object.assign(s.fighters[1], {x: gap, dmg});
+test('弱 4 段は、重い相手が途中でガードしようとしても最後までつながる', () => {
+  for (const me of ['astral', 'elfin']) for (const other of ['elfin', 'astral']) for (const dmg of [0, 300, 600, 1000]) for (const gap of me === 'elfin' ? [900, 1200, 1500] : [900, 1200]) {
+    let s = createMatch({stage: 'altar', stocks: 3, players: [{char: me}, {char: other}]}), was = dmg; const hit = []; Object.assign(s.fighters[0], {x: 0, face: 1}); Object.assign(s.fighters[1], {x: gap, dmg});
     for (let i = 0; i < 140; i++) { s = step(s, [i % 2 ? 0 : ATTACK, hit.length ? SHIELD : 0]); if (s.fighters[1].dmg !== was) { was = s.fighters[1].dmg; hit.push(s.fighters[0].move); } if (i > 20 && s.fighters[0].st !== 'attack') break; }
-    assert.deepEqual(hit, ['jab1', 'jab2', 'jab3', 'jab4'], `${other} ${dmg / 10}% ${gap}`); }
+    assert.deepEqual(hit, ['jab1', 'jab2', 'jab3', 'jab4'], `${me} → ${other} ${dmg / 10}% ${gap}`); }
 });

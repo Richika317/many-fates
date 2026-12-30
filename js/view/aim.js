@@ -18,8 +18,8 @@ const lift = (h, e0 = -20, e1 = 44) => [[st(h.f0 - 6), null, -58, -36, .8], [st(
 const stab = (h, e = -8) => [[st(h.f0 - 7), null, e + 10, 34, .5], [st(h.f0 - 2), null, e + 4, 16, .36], [h.f0, null, e, 0, .96], [h.f1, null, e, 0, .99], [h.f1 + 6, null, e - 4, 0, .8]];
 const push = (K, a, b) => K.map(k => [k[0] <= a ? k[0] * b / a : k[0] + b - a, ...k.slice(1)]);   // 発生を a から b へ変えたとき、構えだけをのばす
 const PLAN = {
-  jab1: (m, c) => c === 'elfin' ? stab(m.hits[0], 13) : null, jab3: (m, c) => c === 'elfin' ? stab(m.hits[0], 8) : null, dash: (m, c) => c === 'elfin' ? stab(m.hits[0], -12) : lift(m.hits[0], -34, 30),
-  jab4: (m, c) => c === 'elfin' ? stab(m.hits[0], 14) : null, jab2: (m, c) => c === 'elfin' ? stab(m.hits[0], 10) : null, ftilt: m => [[st(m.hits[0].f0 - 8), null, 14, 130, .75], [st(m.hits[0].f0 - 3), null, 20, 120, .85], [m.hits[0].f0, null, -2, 46, .96], [m.hits[0].f1, null, -14, -40, .98], [m.hits[0].f1 + 6, null, -18, -66, .92]], dtilt: m => flat(m.hits[0], 0, 26, -24), getupatk: m => flat(m.hits[0], 0, 50, -40),
+  /* 弱 4 段は 2 人とも 10の試練 の振りのまま（向きを直さない） */ dash: (m, c) => c === 'elfin' ? stab(m.hits[0], -12) : lift(m.hits[0], -34, 30),
+  ftilt: m => [[st(m.hits[0].f0 - 8), null, 14, 130, .75], [st(m.hits[0].f0 - 3), null, 20, 120, .85], [m.hits[0].f0, null, -2, 46, .96], [m.hits[0].f1, null, -14, -40, .98], [m.hits[0].f1 + 6, null, -18, -66, .92]], dtilt: m => flat(m.hits[0], 0, 26, -24), getupatk: m => flat(m.hits[0], 0, 50, -40),
   // 溜めの間は、武器が体の後ろの低い所にある。そこから大きく回して当たる所へ
   fsmash: m => { const c = m.charge.from, a = m.hits[0].f0, b = m.hits[0].f1, u = (a - c) / 12; return [[2, null, 160, 40, .7], [c, null, 204, 26, .85], [c + 2 * u, null, 208, 24, .85], [a - 5 * u, null, 158, 10, .92], [a - 2 * u, null, 92, 4, .96], [a, null, 34, 0, .98], [(a + b) / 2, null, -8, 0, .98], [b, null, -32, 0, .97], [b + 12, null, -34, 0, .95]]; }, fair: m => over(m.hits[0], 0, 20, -44), utilt: m => rise(m.hits[0], 30, 125), usmash: m => { const c = m.charge.from, a = m.hits[0].f0, b = m.hits[0].f1, u = (a - c) / 11; return [[2, null, -90, 50, .8], [c, null, -166, 26, .85], [c + 2 * u, null, -170, 24, .85], [a - 5 * u, null, -110, 8, .92], [a - 2.4 * u, null, -44, 4, .96], [a, null, 26, 0, .98], [(a + b) / 2, null, 92, 0, .98], [b, null, 160, 0, .97], [b + 10, null, 176, 0, .9]]; },
   uair: m => rise(m.hits[0], -38, 135), bair: m => back(m.hits[0], 0, 145, 205), dair: m => down(m.hits[0], 0),
@@ -77,7 +77,6 @@ const TIP = new THREE.Vector3(0, -.03, 1.12), GRIP = new THREE.Vector3(0, 0, 0);
 export function point(n, d, w) { n.weaponR.localToWorld(B.copy(TIP)); n.weaponR.localToWorld(C.copy(GRIP)); B.sub(C).normalize(); q.setFromUnitVectors(B, d); const r = Q().slerp(q, w); turn(n.handR, r); }
 // t: 技の何フレーム目か（小数可）
 export function aimWeapon(n, f, t) {
-  if (globalThis.__jab && f.char === 'elfin' && f.move.startsWith('jab')) return;   // 試作の振りは、元の動きのまま
   const K = planOf(f.char, f.move); if (f.skipAim || !K || !n.armR || !n.foreR || !n.handR || !n.weaponR) return;
   const t0 = K[0][0], t1 = K[K.length - 1][0], out = Math.max(9, MOVES[f.char][f.move].total - t1), ts = Math.max(0, t0 - 5), w0 = THREE.MathUtils.clamp(Math.min((t - ts) / Math.min(5, Math.max(2, t0 + 1.5 - ts)), (t1 + out - t) / out), 0, 1), w = w0 * w0 * (3 - 2 * w0); if (w <= 0) return;
   const hits = MOVES[f.char][f.move].hits; n.armR.getWorldPosition(S); n.handR.getWorldPosition(P);

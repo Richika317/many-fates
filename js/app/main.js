@@ -1,5 +1,4 @@
 // メニュー、試合の開始と終了、毎フレームの流れ
-import './trial.js';
 import {join} from '../view/grapple.js';
 import {createScene} from '../view/scene.js';
 import {buildStage, lightStage, LOOKS} from '../view/stageview.js';
