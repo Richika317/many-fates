@@ -10,7 +10,8 @@ import {STAGES} from '../sim/stage.js';
 import {CHARS} from '../sim/chars.js';
 import {createMatch, step, result} from '../sim/match.js';
 import {Controls} from './controls.js';
-import {Cpu} from './ai.js';
+import {CpuLine, wake} from './cpuline.js';
+const MANUAL = new URLSearchParams(location.search).has('manual');   // 動作確認用: 自動では進めない
 import {makeLoop} from './loop.js';
 import {Profiles} from './profiles.js';
 import {createMenu} from './menu.js';
@@ -53,7 +54,7 @@ overlay.remove(); ui.append(overlay);
 // ---- 試合 ----
 async function start() {
   au.init(); endVictory();
-  menu.hide(); overlay.hidden = true;
+  menu.hide(); overlay.hidden = true; if (!MANUAL) wake(cfg.count);
   showOverlay('<p class="load">読み込み中…</p>');
   try {
     for (const v of views) v.hide();
@@ -70,9 +71,9 @@ async function start() {
   }
   overlay.hidden = true;
   showStage(cfg.stage); stats = cfg.chars.map(() => ({taken: 0, falls: 0}));
-  cpus = players().map((p, i) => p.kind === 'cpu' ? new Cpu(p.lv, (Math.random() * 1e9 | 0) + i) : null);
+  cpus = players().map((p, i) => p.kind === 'cpu' ? new CpuLine(p.lv, (Math.random() * 1e9 | 0) + i, i, !MANUAL) : null);
   state = createMatch({stage: cfg.stage, stocks: cfg.stocks, players: cfg.chars.map(c => ({char: c}))});
-  fx.views = views; fx.clear(); fx.warm(view.renderer, view.camera); view.snap(); hud.start(state, players().map((p, i) => p.kind === 'cpu' ? 'CPU Lv.' + p.lv : i + 1 + 'P')); hud.box.classList.remove('fin');
+  fx.views = views; fx.clear(); fx.warm(view); view.snap(); hud.start(state, players().map((p, i) => p.kind === 'cpu' ? 'CPU Lv.' + p.lv : i + 1 + 'P')); hud.box.classList.remove('fin');
   // 試合前: 対戦する 2 人とステージ名を見せてから、カウントに入る
   const who = i => cfg.slots[i].kind === 'cpu' ? 'CPU Lv.' + cfg.slots[i].lv : i + 1 + 'P';
   const side = i => `<div class="sp sp${i}" style="--c:${SLOT_COLOR[i]}"><img src="./img/cut_${cfg.chars[i]}.webp" alt=""><div class="spn"><b>${who(i)}</b>${CHARS[cfg.chars[i]].name}</div></div>`;
@@ -123,7 +124,7 @@ function stepFn() {
   if (controls.takeLost() && players().some(p => p.kind === 'human')) { paused = true; showOverlay('<h2>コントローラーが外れました</h2><p>つなぎ直してから再開してください。</p><button data-a="go">再開</button><button data-a="menu">設定に戻る</button>', a => { if (a === 'go') { paused = false; overlay.hidden = true; loop.reset(); } else toMenu(); }); return; }
   // 人の入力と CPU の入力を、枠ごとに合わせる
   const inp = controls.poll(state.fighters.length, players().map(p => p.kind === 'human'));
-  cpus.forEach((c, i) => { if (c) inp[i] = c.think(state, i); });
+  cpus.forEach((c, i) => { if (c) inp[i] = c.think(state); });
   before = state; state = step(state, inp);
   fx.consume(state);
   for (const e of state.events) {
@@ -175,5 +176,5 @@ window.__game.debug = () => ({cam: view.camera.position.toArray().map(v => Math.
 window.__game.advance = (n, draw = true) => { for (let i = 0; i < n; i++) { stepFn(); if (draw || i === n - 1) renderFn(1 / 60); } };
 // 動作確認用: ?manual を付けると自動では進めない
 // 途中で何か失敗しても画面が止まったままにならないよう、次のフレームは必ず予約する
-if (!new URLSearchParams(location.search).has('manual')) (function frame() { requestAnimationFrame(frame); try { loop.tick(); } catch (e) { console.error(e); } })();
+if (!MANUAL) (function frame() { requestAnimationFrame(frame); try { loop.tick(); } catch (e) { console.error(e); } })();
 document.addEventListener('visibilitychange', () => { loop.reset(); if (!au.idle() || !document.hidden) au.suspend(document.hidden); });

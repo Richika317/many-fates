@@ -105,6 +105,8 @@ export class Vfx {
   get active() { return this.L.length > 0 || this.D.live > 0; }
   // きらめきと火の粉をまわりへ散らす
   glitter(p, n, rad, pal, {v = 1.2, up = .6, size = 1, life = 1} = {}) { for (let i = 0; i < n; i++) { const a = rnd(0, 6.28), q = rad * Math.sqrt(Math.random()), tw = i % 3 === 0; this.D.emit(p.x + Math.cos(a) * q, p.y + Math.sin(a) * q, p.z + rnd(-.1, .2), rnd(0, 6.28), rnd(.1, v), (tw ? rnd(.05, .13) : rnd(.012, .032)) * size, rnd(.25, .75) * life, pal, tw ? 1 : 2, -up, 2); } }
+  // 試合前の準備用: 光の全種類を 1 枚ずつ出す（どの描き方も、試合中に初めて作らないように）
+  all(p) { for (const n in F) this.quad(n, 'sword', p, .1, .1, 0, 1); }
   add(o, life, f) { this.scene.add(o); const i = {o, life, t: 0, f}; this.L.push(i); f && f(0, 0, i); return i; }
   drop(i) { this.scene.remove(i.o); i.o.traverse(m => { if (m.isMesh) m.material.dispose(); }); }
   quad(name, pal, p, sx, sy, rot, life, f, order = 6) {

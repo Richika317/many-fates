@@ -1,4 +1,6 @@
 // 対戦の計算が出した出来事（当たった、撃墜された、着地した…）を、エフェクトと音に変える
+import {iceBlock} from '../../ra/ice.js';
+import {makeHalo} from './grapple.js';
 import * as THREE from 'three';
 import {flashPos} from './flash.js';
 import {FX} from '../../ra/fx.js';
@@ -8,6 +10,8 @@ import {MOVES} from '../sim/moves.js';
 import {Vfx, makeShot, dropShot, ENCHANT} from './vfx.js';
 
 const KEEP = 240;   // 何フレーム前まで「再生済み」を覚えておくか
+// 撃墜の光の柱
+const beam = (col, o) => new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({color: col, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, side: 2}));
 export class FxView {
   constructor(scene) { this.scene = scene; this.projs = new Map(); this.fx = new FX(scene); this.v = new Vfx(scene); this.trailT = {}; this.seen = new Map(); this.shake = 0; this.views = []; }
   resize(h, pr) { if (this.fx.pm?.uniforms?.h) this.fx.pm.uniforms.h.value = h * pr * .9; }
@@ -60,7 +64,7 @@ export class FxView {
       // 撃墜の光の柱: 飛んでいった場所から台の中心へ向けて、その人の色の光が走る
       const to = new THREE.Vector3(0, 2, 0), dir = to.clone().sub(p), len = Math.min(46, dir.length() * 1.6) || 20, ang = Math.atan2(dir.y, dir.x);
       for (const [w, col, o] of [[5.5, c, .55], [2.2, '#ffffff', .9]]) {
-        const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({color: col, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, side: 2}));
+        const m = beam(col, o);
         m.position.set(p.x + Math.cos(ang) * len / 2, p.y + Math.sin(ang) * len / 2, 1); m.rotation.z = ang; m.scale.set(len, w, 1); m.renderOrder = 20; this.scene.add(m);
         (this.beams || (this.beams = [])).push({m, w, o, t: 0, life: .55});
       }
@@ -271,11 +275,15 @@ export class FxView {
     for (const [id, m] of this.projs) if (!live.has(id)) { dropShot(this.scene, m); this.projs.delete(id); }
   }
   // 試合前の準備: 飛び道具・バリア・光の粒などを一度だけ描いておき、初めて出た瞬間に画面が引っかからないようにする
-  warm(renderer, camera) {
+  // 描き方は「ふつうの絵」と「光のにじみ」の 2 通りずつ要るので、両方を描く
+  warm(view) {
+    const {renderer, camera} = view, ice = iceBlock(), grip = makeHalo(), pillar = beam('#fff', .01); grip.visible = true; for (const o of [ice, grip, pillar]) { o.position.set(0, -60, 0); this.scene.add(o); }
     const tmp = ['fire', 'ember', 'icebolt', 'tornado'].map(k => { const m = makeShot(k); m.o.position.set(0, -60, 0); this.scene.add(m.o); return m; });
-    const p = new THREE.Vector3(0, -60, 0); this.v.impact(p, 0, 1, 'sword'); this.v.dust(p, 2); this.v.slam(p, 1);  this.v.bolt(p, p.clone().setX(1), .3, .1); this.fx.burst(4, p, {life: .05}); this.fx.glow?.(p, {r: 1, life: .05}); this.fx.ring?.(p, {r: 1, life: .05, y: -60});
+    const p = new THREE.Vector3(0, -60, 0); this.v.all(p); this.fx.iceSpikes(p, {n: 5, r: .1, h: .1, life: .05}, -60); this.fx.shards(p, {n: 2, life: .05}); this.v.impact(p, 0, 1, 'sword'); this.v.dust(p, 2); this.v.slam(p, 1);  this.v.bolt(p, p.clone().setX(1), .3, .1); this.fx.burst(4, p, {life: .05}); this.fx.glow?.(p, {r: 1, life: .05}); this.fx.ring?.(p, {r: 1, life: .05, y: -60});
     for (const v of this.views) { v.bubble.visible = true; v.bubble.position.set(0, -60, 0); if (v.shield) { v.shield.visible = true; v.shield.position.set(0, -60, 0); } }
-    try { renderer.compile(this.scene, camera); renderer.render(this.scene, camera); } catch (e) { console.warn(e); }
+    const cull = []; this.scene.traverse(o => { if (o.isMesh && o.frustumCulled && o.getWorldPosition(p).y < -40) { cull.push(o); o.frustumCulled = false; } });
+    try { renderer.compile(this.scene, camera); view.render(true); } catch (e) { console.warn(e); }
+    for (const o of cull) o.frustumCulled = true; this.scene.remove(ice); this.scene.remove(grip); this.scene.remove(pillar);
     for (const m of tmp) dropShot(this.scene, m); this.v.clear();
     for (const v of this.views) { v.bubble.visible = false; if (v.shield) v.shield.visible = false; }
     this.fx.clear();

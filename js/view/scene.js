@@ -23,8 +23,14 @@ class Glow {
   }
 }
 
+// 効果の材質を捨てると、描き方（シェーダー）の準備まで捨てられ、次に同じ効果が出たとき作り直しで画面が一瞬止まる。
+// その描き方を使う最後の 1 つだけは捨てずに残す（残る数は、描き方の種類の数まで）
+function keepShaders(renderer) {
+  renderer.debug.checkShaderErrors = false; const was = THREE.Material.prototype.dispose;
+  THREE.Material.prototype.dispose = function () { const P = renderer.properties.get(this).programs; if (P) for (const p of P.values()) if (p.usedTimes <= 1) return; was.call(this); };
+}
 export function createScene(canvas) {
-  const renderer = new THREE.WebGLRenderer({canvas, antialias: true, powerPreference: 'high-performance'});
+  const renderer = new THREE.WebGLRenderer({canvas, antialias: true, powerPreference: 'high-performance'}); keepShaders(renderer);
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.toneMapping = THREE.NoToneMapping;
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(FOV, 1, .1, 600);
