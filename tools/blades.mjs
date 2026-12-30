@@ -2,7 +2,7 @@
 // 技の動き・発生を変えたら、必ずこれをやり直す: node tools/blades.mjs（先に python3 -m http.server 8765）
 import {createRequire} from 'node:module'; import fs from 'node:fs'; const {chromium} = createRequire('/opt/npm-tools/node_modules/')('playwright');
 import {MOVES} from '../js/sim/moves.js';
-const IDS = {astral: ['jab1', 'jab2', 'jab3', 'jab4', 'dash', 'ftilt', 'utilt', 'dtilt', 'getupatk', 'fsmash', 'usmash', 'dsmash', 'nair', 'fair', 'bair', 'uair', 'dair', 'uspecial'], elfin: ['jab1', 'jab2', 'jab3', 'dash', 'ftilt', 'utilt', 'dtilt', 'getupatk', 'nair', 'fair', 'bair', 'uair', 'dair']};
+const IDS = {astral: ['jab1', 'jab2', 'jab3', 'jab4', 'dash', 'ftilt', 'utilt', 'dtilt', 'getupatk', 'fsmash', 'usmash', 'dsmash', 'nair', 'fair', 'bair', 'uair', 'dair', 'uspecial'], elfin: ['dash', 'ftilt', 'utilt', 'dtilt', 'getupatk', 'nair', 'fair', 'bair', 'uair', 'dair']};
 const AIR = new Set(['nair', 'fair', 'bair', 'uair', 'dair']), out = {}, dry = process.argv[2] === 'check';
 const b = await chromium.launch({executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox']});
 for (const c of ['astral', 'elfin']) {

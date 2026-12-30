@@ -61,7 +61,7 @@ export function newFighter(slot, charId, spawn, stocks) {
   return {slot, char: charId, x: spawn.x, y: spawn.y, vx: 0, vy: 0, rush: 0, rk: 0, fi: 0, tip: 0, rise: 0, face: spawn.x > 0 ? -1 : 1, ground: true, plat: -1,
     st: 'idle', t: 0, jumps: 1, dmg: 0, stocks, inv: 0, hitlag: 0, hitstun: 0, move: '', hitIds: [], gauge: 0,
     dropT: 0, lag: 0, ff: false, charge: 0, chold: 0, tapX: 99, tapY: 99, tapD: 0,
-    dk: '', di0: 0, di1: 0, ddx: 0, ddy: 0, airDodged: false, stale: 0, staleT: 0, dmx: 0, sh: GUARD.max, q: [], shot: false, noUp: false, partner: -1, pc: 0, sj: false, lc: 0, lgT: 0, tkT: 0, tkL: 0, bi: 0, bt: 0, bx: 99, by: 99, fr: 0, rs: 0, la: 0, ls: 0, sdT: 0, gi: 0, lt: 0, sjq: 0, lastInp: 0};
+    dk: '', di0: 0, di1: 0, ddx: 0, ddy: 0, airDodged: false, stale: 0, staleT: 0, dmx: 0, sh: GUARD.max, q: [], shot: false, noUp: false, help: 0, partner: -1, pc: 0, sj: false, lc: 0, lgT: 0, tkT: 0, tkL: 0, bi: 0, bt: 0, bx: 99, by: 99, fr: 0, rs: 0, la: 0, ls: 0, sdT: 0, gi: 0, lt: 0, sjq: 0, lastInp: 0};
 }
 
 // 今立っている面（地面か床）
@@ -75,14 +75,14 @@ function land(f, plat, y, ev, ix = 0) {
   const tumbling = f.st === 'tumble';
   // 叩き切りながら降りる技: 着地しても技は続き、着地の衝撃の判定が出る
   const dm = f.st === 'attack' ? MOVES[f.char][f.move].dive : null;
-  if (dm && f.t >= dm.from && f.t <= dm.hold) { f.ground = true; f.plat = plat; f.y = y; f.vx = 0; f.vy = 0; f.jumps = 1; f.ff = false; f.noUp = false; f.airDodged = false; f.dropT = 0; f.lc = 0; f.lt = 0; f.t = dm.land; if (ev) ev.push({k: 'impact', slot: f.slot, x: f.x, y: f.y, v: 0}); return; }
+  if (dm && f.t >= dm.from && f.t <= dm.hold) { f.ground = true; f.plat = plat; f.y = y; f.vx = 0; f.vy = 0; f.jumps = 1; f.ff = false; f.noUp = false; f.help = 0; f.airDodged = false; f.dropT = 0; f.lc = 0; f.lt = 0; f.t = dm.land; if (ev) ev.push({k: 'impact', slot: f.slot, x: f.x, y: f.y, v: 0}); return; }
   const am = f.st === 'attack' ? MOVES[f.char][f.move] : null, lastHit = am && am.hits.length ? am.hits[am.hits.length - 1].f1 : 0;
   // オートキャンセル: 空中攻撃の出始め（3F 未満）か終わり際に着地したら、ふつうの小さい着地になる
   const auto = am && f.move.slice(-3) === 'air' && (f.t < 3 || f.t >= (lastHit + 1 > am.total - 7 ? lastHit + 1 : am.total - 7));
-  const lag = auto ? SHORT_LAND_LAG : f.st === 'attack' ? (MOVES[f.char][f.move].landLag || LAND_LAG) : f.st === 'tumble' ? TUMBLE_LAND_LAG : f.st === 'dodge' ? (f.dk !== 'airDir' ? AIR_DODGE_LAND_LAG : f.t <= 6 ? AIR_DIR_LAND_MAX : AIR_DIR_LAND_MAX + 6 - f.t < AIR_DIR_LAND_MIN ? AIR_DIR_LAND_MIN : AIR_DIR_LAND_MAX + 6 - f.t) : f.sj && !f.ff ? SHORT_LAND_LAG : LAND_LAG;
+  const lag = auto ? SHORT_LAND_LAG : f.st === 'air' && f.help ? HELP_LAND_LAG : f.st === 'attack' ? (MOVES[f.char][f.move].landLag || LAND_LAG) : f.st === 'tumble' ? TUMBLE_LAND_LAG : f.st === 'dodge' ? (f.dk !== 'airDir' ? AIR_DODGE_LAND_LAG : f.t <= 6 ? AIR_DIR_LAND_MAX : AIR_DIR_LAND_MAX + 6 - f.t < AIR_DIR_LAND_MIN ? AIR_DIR_LAND_MIN : AIR_DIR_LAND_MAX + 6 - f.t) : f.sj && !f.ff ? SHORT_LAND_LAG : LAND_LAG;
   const iced = f.st === 'frozen' ? f.lag - f.t : 0;
   const stunned = f.st === 'hitstun' && f.hitstun > 0 ? f.hitstun : 0;   // 弱い攻撃でひるんだまま着地した: ひるみは残りの時間だけ続く
-  f.hitstun = 0; f.dk = ''; f.airDodged = false; f.noUp = false;
+  f.hitstun = 0; f.dk = ''; f.airDodged = false; f.noUp = false; f.help = 0;
   const broken = f.st === 'break';
   f.ground = true; f.plat = plat; f.y = y; f.vy = 0; f.jumps = 1; f.ff = false; f.dropT = 0; f.sj = false; f.lc = 0; f.lt = 0;
   f.st = broken ? 'stun' : 'land'; f.t = 0; f.lag = broken ? (GUARD.stun - div(f.dmg, 10) < GUARD.stunMin ? GUARD.stunMin : GUARD.stun - div(f.dmg, 10)) : lag; f.move = ''; f.hitIds = [];
@@ -118,7 +118,7 @@ export function pickMove(f, inp, prevInp) {
   return y > 0 ? 'uair' : y < 0 ? 'dair' : x === 0 ? 'nair' : x === f.face ? 'fair' : 'bair';
 }
 
-const TURN_B = 5;
+const TURN_B = 5, HELP_LAND_LAG = 20;
 function startAttack(f, id, I) {
   if (f.ground) { const d = I.cx !== 0 ? I.cx : I.x; if (d !== 0 && (id === 'fsmash' || id === 'ftilt')) f.face = d; }
   if ((id === 'sspecial' || MOVES[f.char][id].up) && I.x !== 0) f.face = I.x;   // 横必殺技と、斜めに入れた上必殺技は、倒した方を向く
@@ -144,7 +144,7 @@ function attackControl(f, I, P, c) {
   if (m.charge && f.t === m.charge.from && held && f.charge < m.charge.max) { f.charge++; f.chold = 0; }   // ためている間は進めない
   else if (m.charge && !m.charge.sp && f.t === m.charge.from && held && f.charge > 0 && f.chold < CHARGE_HOLD) f.chold++;   // ためきっても、押している間はさらに 2 秒まで構えていられる
   else f.t++;
-  if (f.t >= m.total) { f.st = f.ground ? 'idle' : 'air'; f.t = 0; f.move = ''; f.hitIds = []; }
+  if (f.t >= m.total) { if (m.helpless && !f.ground) f.help = 1; f.st = f.ground ? 'idle' : 'air'; f.t = 0; f.move = ''; f.hitIds = []; }
 }
 
 // 必殺技の「決まった速さで進む」区間。進んでいる間は true（落ちない）
@@ -255,7 +255,7 @@ function ledgeControl(f, I, P, c, stage) {
   if (f.t === LEDGE.noInv) f.inv = LEDGE.inv[f.lc - 1] || 0;
   if (f.t < LEDGE.lock) return;
   const freshX = I.x !== 0 && I.x !== P.x, freshY = I.y !== 0 && I.y !== P.y;
-  const off = () => { f.st = 'air'; f.t = 0; f.lgT = LEDGE.regrab; f.jumps = 1; f.noUp = false; f.airDodged = false; f.ff = false; f.sj = false; };
+  const off = () => { f.st = 'air'; f.t = 0; f.lgT = LEDGE.regrab; f.jumps = 1; f.noUp = false; f.help = 0; f.airDodged = false; f.ff = false; f.sj = false; };
   if (I.attack && !P.attack) {
     // 崖上がり攻撃: 台の上に上がって攻撃する。判定が消えるまで無敵
     f.x = ex + f.face * LEDGE.atkX; f.y = g.y; f.ground = true; f.plat = -1; f.lc = 0; f.jumps = 1;
@@ -402,6 +402,7 @@ function move(f, inp, prevInp, stage, ev, use) {
       f.vx = approach(f.vx, 0, KB_DECAY);
       if (--f.hitstun <= 0) { f.hitstun = 0; f.st = 'air'; f.t = 0; }
       else if (f.hitstun <= 4) { const id = pickMove(f, inp, prevInp); if (id) { f.hitstun = 0; startAttack(f, id, I); } }   // 硬直が切れる少し前から空中攻撃は出せる
+    } else if (f.st === 'air' && f.help) { airDrift(f, I, P, c);   // 尻もち落下: 左右に流れることと急降下だけ
     } else if (f.st === 'air') {
       const id = pickMove(f, inp, prevInp), dg = id ? '' : pickDodge(f, I, P);
       if (id) startAttack(f, id, I); else if (dg) startDodge(f, dg, I, ev); else airControl(f, I, P, c, ev);
@@ -456,7 +457,7 @@ function move(f, inp, prevInp, stage, ev, use) {
       const side = f.x < g.x0 && f.x >= g.x0 - LEDGE.reachX ? 1 : f.x > g.x1 && f.x <= g.x1 + LEDGE.reachX ? -1 : 0;
       if (side !== 0) {
         f.st = 'ledge'; f.t = 0; f.face = side; f.x = (side === 1 ? g.x0 : g.x1) - side * LEDGE.hangX; f.y = g.y - LEDGE.hangY; f.vx = 0; f.vy = 0;
-        f.move = ''; f.hitIds = []; f.charge = 0; f.ff = false; f.dk = ''; f.lag = 0; f.lc++; f.jumps = 1; f.noUp = false; f.airDodged = false; f.sj = false;
+        f.move = ''; f.hitIds = []; f.charge = 0; f.ff = false; f.dk = ''; f.lag = 0; f.lc++; f.jumps = 1; f.noUp = false; f.help = 0; f.airDodged = false; f.sj = false;
         if (ev) ev.push({k: 'ledge', slot: f.slot, x: f.x, y: f.y + 1600, v: 0});
         return;
       }

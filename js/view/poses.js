@@ -3,7 +3,7 @@ import {LAUNCH_POSE} from './launch.js';
 import {GRAPPLE_POSE} from './grapple.js';
 import {bodyClips} from './body.js';
 import {MOVES} from '../sim/moves.js';
-import {HEAVY, chain} from './heavy.js';
+import {HEAVY, chain, snapOf, late} from './heavy.js';
 import {WIN} from './winpose.js';
 import {LEDGE_POSE} from './ledge.js';
 // 技ごとのポーズの並び。対戦の計算が出した「どの技の何フレーム目か」から、見た目のポーズを選ぶ
@@ -128,10 +128,11 @@ for (const c of ['astral', 'elfin']) {
   }
   // ===== 必殺技 =====
   if (!staff) {
-    // 小さな火球: 剣は後ろへ引いたまま、空いた手のひらを突き出して撃つ
-    const eW = {hips: [2, 26, 0], chest: [4, 24, 0], head: [-6, -40, 0], legR: [6, 0, -7], shinR: [36, 0, 0], legL: [-26, 0, 7], shinL: [44, 0, 0], armL: [-6, 0, 14], foreL: [-126, 0, 0], armR: [22, 0, -30], foreR: [-46, 0, 0], handR: [40, 0, 0]};
-    const eS = {hips: [12, -22, 0], chest: [10, -26, 0], head: [-16, 36, 0], legR: [26, 0, -7], shinR: [16, 0, 0], legL: [-50, 0, 7], shinL: [54, 0, 0], armL: [-94, 0, 2], foreL: [-4, 0, 0], armR: [44, 0, -30], foreR: [-34, 0, 0], handR: [50, 0, 0]};
-    E.emberK = {K: [[.075, eW], [.15, eS], [.20, eS], [.42, rest]]};
+    // 小さな火球（原作のルフレのサンダーと勇者のメラを見て作った形）: 背を向けるほどひねって手を腰へ引く → 深く踏みこみ、空いた手のひらを前へ突き出す → 低い姿勢のまま止まる。剣は後ろへ引いて伸ばす
+    const eg = (h, c, n, R, L, fr) => ({hips: h, chest: c, head: n, legR: [R[0], 0, -9], shinR: [R[1], 0, 0], legL: [L[0], 0, 9], shinL: [L[1], 0, 0], foreR: [-20, 0, 0], handR: [60, 0, 0], ...fr});
+    const e0 = eg([14, 40, 0], [10, 34, 0], [-20, -62, 0], [-22, 78], [-54, 76], {armL: [20, 0, 6], foreL: [-128, 0, 0], armR: [-34, 0, -20], M: [0, -.12]}), e1 = eg([18, 48, 0], [14, 40, 0], [-26, -72, 0], [-26, 92], [-66, 92], {armL: [34, 0, 4], foreL: [-134, 0, 0], armR: [-46, 0, -20], M: [0, -.18]});
+    const eS = eg([12, -42, 0], [6, -38, 0], [-14, 66, 0], [32, 10], [-98, 84], {armL: [-94, 0, 2], foreL: [-2, 0, 0], armR: [52, 0, -44], M: [0, .30]}), eH = {...eS, hips: [14, -44, 0], chest: [8, -40, 0], M: [0, .32]};
+    E.emberK = {sync: 1, K: chain([[3 / 60, e0], [6.5 / 60, e1], [9 / 60, eS], [13 / 60, eH], [20 / 60, eH], [33 / 60, rest]], .7, 11, 1, {f0: 9, T: 32})};
     // トリプルスラッシュ（時刻は技のコマそのもの）: 低く構える → 切り抜け → 滑りながら振り向く → 返す刃 → 振り向く → 斬り上げて決め
     const f = n => n / 60, low = {legR: [-78, 0, -9], shinR: [88, 0, 0], legL: [26, 0, 9], shinL: [36, 0, 0]};
     const t0 = {hips: [30, -30, 0], chest: [30, -34, 0], head: [-44, 56, 0], legR: [-60, 0, -9], shinR: [98, 0, 0], legL: [4, 0, 9], shinL: [84, 0, 0], armR: [34, 0, -40], foreR: [-40, 0, 0], handR: [40, 0, 0], armL: [-34, 0, -10], foreL: [-90, 0, 0]};
@@ -156,13 +157,15 @@ for (const c of ['astral', 'elfin']) {
       E.tripleK = {sync: 1, K: [[f(5), t0], [f(11), {...t0, hips: [36, 36, 0], chest: [34, 38, 0], head: [-46, -68, 0]}], [f(15), t1], [f(18), t1f], [f(21), up], [f(24), {...dn, hips: [20, 6, 0], chest: [16, 6, 0], head: [-30, -10, 0], armL: [-14, 0, 20], foreL: [-54, 0, 0]}], [f(26), dn], [f(31), low], [f(35), {...hi, hips: [10, 4, 0], chest: [0, 4, 0], head: [-22, -8, 0], legR: [-70, 0, -10], shinR: [62, 0, 0], legL: [-12, 0, 10], shinL: [52, 0, 0]}], [f(39), {...hi, hips: [-12, 30, 0], chest: [-30, 30, 0], head: [-8, -48, 0], legR: [-52, 0, -10], shinR: [44, 0, 0], legL: [28, 0, 12], shinL: [10, 0, 0]}], [f(47), {...hi, hips: [-12, 32, 0], chest: [-30, 31, 0], head: [-8, -50, 0], legR: [-54, 0, -10], shinR: [48, 0, 0], legL: [28, 0, 12], shinL: [12, 0, 0]}], [f(54), P(14, 14, 10, 14, -18, -22, [-40, 54], [16, 34], back)], [f(63), rest]]}; }
     // 上必殺（10の試練 のアストインパクトの形）: 両手で低く構えて沈む → 1 回大きく切り上げ、その姿勢のまま昇る（足はそろえてばたつかせない）
     // → 頂点で両手を頭上に掲げて反る → 全身を折って叩き切りながら降りる → 片ひざで着地
+    // 尻もち落下（原作のアイク）: 力が抜けて前へ垂れ、腕と剣は上へ流れ、足は後ろへ残る
+    const helpOf = () => ({hips: [58, 0, 0], chest: [26, 0, 0], head: [10, 0, 0], armR: [66, 0, -22], foreR: [-20, 0, 0], handR: [66, 0, 0], armL: [58, 0, 26], foreL: [-34, 0, 0], legR: [-30, 0, -8], shinR: [34, 0, 0], legL: [-6, 0, 8], shinL: [58, 0, 0]}); E.helpP = helpOf();
     const two = {foreR: [-24, 0, 0], handR: [40, 0, 0]}, vW = {...two, hips: [26, -26, 0], chest: [30, -26, 0], head: [-34, 44, 0], legR: [-60, 0, -10], shinR: [112, 0, 0], legL: [-76, 0, 10], shinL: [104, 0, 0], armR: [4, 0, -20], armL: [-10, 0, -30], foreL: [-40, 0, 0]};
     const vU = {...two, hips: [-6, 10, 0], chest: [-14, 10, 0], head: [-26, -10, 0], legR: [-34, 0, -4], shinR: [58, 0, 0], legL: [10, 0, 4], shinL: [20, 0, 0], armR: [-150, 0, 0], armL: [-60, 0, 20], foreL: [-60, 0, 0]};
     const vH = {...vU, hips: [-9, 14, 0], chest: [-18, 12, 0], legR: [-40, 0, -4], shinR: [66, 0, 0], legL: [14, 0, 4], shinL: [28, 0, 0]};
     const vT = {...two, hips: [-12, 0, 0], chest: [-30, 0, 0], head: [-6, 0, 0], legR: [-46, 0, -5], shinR: [96, 0, 0], legL: [-20, 0, 5], shinL: [88, 0, 0], armR: [-172, 0, -4], foreR: [-50, 0, 0], armL: [-120, 0, 10], foreL: [-60, 0, 0]};
     const vS = {...two, hips: [26, 0, 0], chest: [44, 0, 0], head: [-34, 0, 0], legR: [-66, 0, -6], shinR: [80, 0, 0], legL: [-30, 0, 6], shinL: [86, 0, 0], armR: [-70, 0, 6], foreR: [-8, 0, 0], armL: [-80, 0, -6], foreL: [-10, 0, 0]};
     const vL = {...two, hips: [22, 0, 0], chest: [32, 0, 0], head: [-34, 0, 0], legR: [-112, 0, -10], shinR: [90, 0, 0], legL: [-20, 0, 10], shinL: [100, 0, 0], armR: [-60, 0, 6], foreR: [-10, 0, 0], armL: [-70, 0, -6], foreL: [-12, 0, 0]};
-    E.raveK = {sync: 1, K: [[f(5), vW], [f(9), {...vW, hips: [30, -30, 0], chest: [34, -30, 0]}], [f(13), vU], [f(20), vH], [f(28), vH], [f(33), vT], [f(35), {...vT, chest: [-33, 0, 0]}], [f(39), vS], [f(41), vS], [f(43.5), vL], [f(50), vL], [f(55), {...vL, hips: [16, 0, 0], chest: [20, 0, 0], head: [-20, 0, 0], legR: [-76, 0, -8], shinR: [76, 0, 0], legL: [-4, 0, 8], shinL: [70, 0, 0]}], [f(61), rest]]};
+    E.raveK = {sync: 1, K: [[f(5), vW], [f(9), {...vW, hips: [30, -30, 0], chest: [34, -30, 0]}], [f(13), vU], [f(20), vH], [f(28), vH], [f(33), vT], [f(35), {...vT, chest: [-33, 0, 0]}], [f(38.4), vS], [f(41), vS], [f(48), {...vS, hips: [34, 0, 0], chest: [50, 0, 0], legR: [-84, 0, -6], shinR: [104, 0, 0], legL: [-8, 0, 6], shinL: [96, 0, 0]}], [f(55), helpOf()]]};
     // 下必殺: 盾を体の前に構えて沈み、肩から押し込むように突進する → 当たったら足を開いて踏みとどまる
     const hW = {hips: [10, 30, 0], chest: [16, 24, 0], head: [-18, -44, 0], legR: [-20, 0, -9], shinR: [66, 0, 0], legL: [-56, 0, 9], shinL: [80, 0, 0], armL: [-60, 0, -10], foreL: [-90, 0, 0], armR: [30, 0, -34], foreR: [-50, 0, 0], handR: [50, 0, 0]};
     const hG = {hips: [34, -20, 0], chest: [28, -18, 0], head: [-46, 32, 0], legR: [28, 0, -8], shinR: [40, 0, 0], legL: [-86, 0, 8], shinL: [84, 0, 0], armL: [-82, 0, -4], foreL: [-60, 0, 0], armR: [52, 0, -28], foreR: [-30, 0, 0], handR: [50, 0, 0]};
@@ -258,7 +261,7 @@ for (const c of ['astral', 'elfin']) {
     const w3 = {...arm, ...front, hips: [6, -34, 0], chest: [4, -32, 0], head: [-10, 60, 0], ...legsL(-22, 60, 6, 70)}, s3 = {...arm, ...back, hips: [16, 22, 0], chest: [10, 24, 0], head: [-22, -36, 0], ...legsR(-78, 74, 32, 16)}, f3 = {...s3, hips: [18, 26, 0], chest: [13, 28, 0], head: [-26, -44, 0]};
     const ws = {...arm, ...front, hips: [4, -38, 0], chest: [2, -36, 0], head: [-6, 64, 0], ...legsL(-26, 48, 10, 60)}, ss = {...arm, ...back, hips: [12, 12, 0], chest: [8, 14, 0], head: [-18, -24, 0], ...legsR(-70, 66, 30, 16)}, fs = {...ss, hips: [12, 30, 0], chest: [10, 32, 0], head: [-18, -54, 0]};
     const wd = {...arm, ...front, hips: [28, -26, 0], chest: [18, -24, 0], head: [-38, 42, 0], ...legsL(-74, 92, 22, 66)}, sd = {...arm, ...back, hips: [20, 14, 0], chest: [4, 16, 0], head: [-24, -26, 0], ...legsR(-80, 72, 34, 20)}, fd = {...sd, hips: [10, 26, 0], chest: [-6, 28, 0], head: [-10, -46, 0]};
-    E.jab1K = atk('jab1', w1, s1, f1); E.jab2K = atk('jab2', f1, s2, f2); E.jab3K = atk('jab3', w3, s3, f3); E.ftiltK = atk('ftilt', ws, ss, fs); E.dashK = atk('dash', wd, staff ? {...sd, hips: [26, 14, 0], chest: [10, 16, 0], ...legsR(-102, 86, 32, 14)} : sd, staff ? {...fd, hips: [24, 26, 0], chest: [6, 28, 0], head: [-26, -46, 0], ...legsR(-104, 92, 33, 16)} : fd); }
+    E.jab1K = atk('jab1', w1, s1, f1); E.jab2K = staff ? atk('jab2', f1, {...s2, hips: [14, -8, 0], chest: [12, -10, 0], head: [-20, 16, 0], ...legsL(-70, 60, 28, 16)}, {...s2, hips: [15, -14, 0], chest: [12, -16, 0], head: [-20, 26, 0], ...legsL(-74, 64, 28, 18)}) : atk('jab2', f1, s2, f2); E.jab3K = staff ? atk('jab3', f2, s1, f1) : atk('jab3', w3, s3, f3); if (staff) E.jab4K = atk('jab4', w3, {...s3, hips: [20, 26, 0], chest: [8, 28, 0], ...legsR(-98, 82, 34, 12)}, {...f3, hips: [18, 30, 0], chest: [6, 32, 0], ...legsR(-100, 88, 34, 14)}); E.ftiltK = atk('ftilt', ws, ss, fs); E.dashK = atk('dash', wd, staff ? {...sd, hips: [26, 14, 0], chest: [10, 16, 0], ...legsR(-102, 86, 32, 14)} : sd, staff ? {...fd, hips: [24, 26, 0], chest: [6, 28, 0], head: [-26, -46, 0], ...legsR(-104, 92, 33, 16)} : fd); }
   // ===== アストラルの空中技と強攻撃 =====
   if (!staff) { const F = n => n / 60, L = (a, b, c, d) => ({legR: [a, 0, -7], shinR: [b, 0, 0], legL: [c, 0, 7], shinL: [d, 0, 0]}), arm = {armR: [-60, 0, -10], foreR: [-30, 0, 0], handR: [40, 0, 0]}, back = {armL: [30, 0, 34], foreL: [-50, 0, 0]}, front = {armL: [-54, 0, 10], foreL: [-70, 0, 0]};
     const p = (hx, hy, cx, cy, nx, ny, legs, fr) => ({...arm, ...fr, hips: [hx, hy, 0], chest: [cx, cy, 0], head: [nx, ny, 0], ...legs}), C = L => ({sync: 1, K: L.map(([n, q]) => [F(n), q])});
@@ -293,6 +296,7 @@ for (const c of ['astral', 'elfin']) {
     E.uairK = C([[2, p(14, -10, 18, -12, -28, 16, L(-66, 96, -36, 84), front)], [4, p(6, -2, 6, -2, -28, 2, L(-58, 88, -14, 56), front)], [6, p(-10, 6, -20, 8, -28, -10, L(-88, 112, 16, 12), back)], [11, p(-12, 8, -23, 10, -28, -12, L(-92, 120, 20, 14), back)], [21, rest]]);
     // 空下: ひざを抱えて杖を引き上げ、体ごと真下へ突き下ろす
     E.dairK = C([[4, p(-6, 0, -8, 0, 6, 0, L(-86, 108, -72, 104), {armL: [-110, 0, -4], foreL: [-60, 0, 0]})], [7.4, p(22, 0, 34, 0, -8, 0, L(-104, 122, -90, 118), {armL: [-70, 0, -8], foreL: [-20, 0, 0]})], [10, p(26, 0, 40, 0, -8, 0, L(-108, 124, -94, 120), {armL: [-64, 0, -8], foreL: [-14, 0, 0]})], [18, p(24, 0, 36, 0, -8, 0, L(-100, 118, -86, 114), {armL: [-64, 0, -8], foreL: [-16, 0, 0]})], [31, rest]]); }
+  if (staff) for (const [id, old] of [['fair', 4], ['bair', 6], ['uair', 4]]) { const f0 = MOVES.elfin[id].hits[0].f0; E[id + 'K'].K = late(E[id + 'K'].K, old, f0); }
   // ===== スマッシュ =====（溜め: from のコマの姿勢で止まる。深く沈み、武器は体の後ろ、顔だけ相手を見る。放すと全身で振り抜いて、低く大きく止まる）
   { const M = MOVES[staff ? 'elfin' : 'astral'], q = staff ? .85 : 1, F = n => n / 60, L = (a, b, c, d) => ({legR: [a, 0, -8], shinR: [b, 0, 0], legL: [c, 0, 8], shinL: [d, 0, 0]}), arm = {armR: [-60, 0, -10], foreR: [-30, 0, 0], handR: [40, 0, 0]};
     const reach = {armL: [-76, 0, -6], foreL: [-24, 0, 0]}, back = {armL: [34, 0, 38], foreL: [-34, 0, 0]}, tuck = {armL: [-50, 0, 10], foreL: [-80, 0, 0]};
@@ -313,13 +317,13 @@ for (const c of ['astral', 'elfin']) {
     const big = (q, k) => { const o = {...q}, u = 1 + (k - 1) * .6; o.hips = [c(q.hips[0] * u, -30, 44), R(q.hips[1] * (Math.abs(q.hips[1]) > 70 ? 1 : k)), 0]; o.chest = [c(q.chest[0] * k, -34, 58), c(R(q.chest[1] * k), -49, 49), 0]; const dy = o.hips[1] + o.chest[1] - q.hips[1] - q.chest[1], dx = o.hips[0] + o.chest[0] - q.hips[0] - q.chest[0]; o.head = [c(q.head[0] - dx * .7, -49, 48), c(R(q.head[1] - dy * .8), -79, 79), 0];
       if (q.armL) o.armL = [q.armL[0] * u, q.armL[1] || 0, c((q.armL[2] || 0) * k, -60, 60)]; for (const S of 'RL') { const l = q['leg' + S], n = q['shin' + S]; o['leg' + S] = [c(l[0] * u, -122, 34), l[1], l[2] * u]; o['shin' + S] = [c(n[0] * (1 + (u - 1) * .5), 0, 138), 0, 0]; } return o; };
     const fast = K => { let v = 0; for (let i = 1; i < K.length; i++) { const [a, p] = K[i - 1], [b, q] = K[i], n = (b - a) * 60; if (p.B || q.B) continue; for (const j in q) if (Array.isArray(q[j]) && Array.isArray(p[j]) && j !== 'M') for (let e = 0; e < 3; e++) v = Math.max(v, Math.abs((q[j][e] || 0) - (p[j][e] || 0)) / n); } return v; };
-    for (const id of ['jab1', 'jab2', 'jab3', 'dash', 'ftilt', 'utilt', 'dtilt', 'nair', 'fair', 'bair', 'uair', 'dair', 'fsmash', 'usmash', 'dsmash']) {
+    for (const id of ['jab1', 'jab2', 'jab3', ...(staff ? ['jab4'] : []), 'dash', 'ftilt', 'utilt', 'dtilt', 'nair', 'fair', 'bair', 'uair', 'dair', 'fsmash', 'usmash', 'dsmash']) {
       const E0 = E[id + 'K']; if (!E0) continue; const m = M[id], f0 = m.hits[0].f0, sm = /smash/.test(id), g = {jab1: .5, jab2: .5, jab3: 1, dash: .6, ftilt: 1.2, fsmash: 1.7, dtilt: .6, fair: .7}[id] || 0;
-      let K = E0.K; for (let k = 1.4; k > 1.01; k -= .05) { const N = E0.K.map(([t, q]) => [t, q.B ? q : big(q, k)]); if (fast(N) <= 38.5) { K = N; break; } }
+      let K = E0.K; for (let k = 1.65; k > 1.01; k -= .05) { const N = E0.K.map(([t, q]) => [t, q.B ? q : big(q, k)]); if (fast(N) <= 62) { K = N; break; } }
       // 体ごと後ろへ引いてから、前へ踏みこむ
       E0.K = K.map(([t, q]) => q.B || !g ? [t, q] : [t, {...q, M: [0, t * 60 < f0 - 1 ? -.11 * g : .15 * g]}]); } }
   // 地上の剣技は重さを作りこんだもの（heavy.js）に差しかえ、残りの振りも 脚・腰 → 胸 → 腕 の順にずらす
-  const M0 = MOVES[staff ? 'elfin' : 'astral']; for (const id of ['ftilt', 'utilt', 'dtilt', 'dash', 'jab1', 'jab2', 'jab3', 'nair', 'fair', 'bair', 'uair', 'dair', 'fsmash', 'usmash', 'dsmash']) { const e = E[id + 'K']; if (e && e.sync) e.K = chain(e.K, M0[id].hits[0].f0 < 6 ? .6 : .9, Math.max(...M0[id].hits.map(h => h.f1)), staff ? .8 : 1); }
+  const M0 = MOVES[staff ? 'elfin' : 'astral']; for (const id of ['ftilt', 'utilt', 'dtilt', 'dash', 'jab1', 'jab2', 'jab3', ...(staff ? ['jab4'] : []), 'nair', 'fair', 'bair', 'uair', 'dair', 'fsmash', 'usmash', 'dsmash']) { const e = E[id + 'K']; if (e && e.sync) e.K = chain(e.K, M0[id].hits[0].f0 < 6 ? .6 : .9, Math.max(...M0[id].hits.map(h => h.f1)), staff ? 1 : 1.15, {...snapOf(staff ? 'elfin' : 'astral', id), flat: id === 'nair'}); }
   if (!staff) Object.assign(E, HEAVY);
   // アストラルの弱 4 段は、10の試練 の通常攻撃の振りをそのまま使う。当たる瞬間を技の発生に合わせて、時間だけ詰める
   if (!staff) for (const [id, src, hit] of [['jab1', 'k1h', .092], ['jab2', 'k2', .130], ['jab3', 'k3', .162], ['jab4', 'k4', .312]]) {
@@ -363,13 +367,13 @@ export const POSE_OF = {
     bair: [{until: 60, pose: 'bairK', rate: 99, back: true}],
     uair: [{until: 60, pose: 'uairK', rate: 99}],
     dair: [{until: 60, pose: 'dairK', rate: 99}],
-    nspecial: clip(24, 'emberK', .15),
+    nspecial: [{until: 60, pose: 'emberK', rate: 99}],
     sspecial: [{until: 62, pose: 'tripleK', rate: 99}],
     uspecial: [{until: 70, pose: 'raveK', rate: 99}],
     dspecial: [{until: 46, pose: 'bashK', rate: 99}],
   },
   elfin: {
-    jab1: [{until: 60, pose: 'jab1K', rate: 99}], jab2: [{until: 60, pose: 'jab2K', rate: 99}], jab3: [{until: 60, pose: 'jab3K', rate: 99}],
+    jab1: [{until: 60, pose: 'jab1K', rate: 99}], jab2: [{until: 60, pose: 'jab2K', rate: 99}], jab3: [{until: 60, pose: 'jab3K', rate: 99}], jab4: [{until: 60, pose: 'jab4K', rate: 99}],
     dash: [{until: 60, pose: 'dashK', rate: 99}],
     ftilt: [{until: 60, pose: 'ftiltK', rate: 99}],
     utilt: [{until: 60, pose: 'utiltK', rate: 99}],
@@ -383,10 +387,10 @@ export const POSE_OF = {
     bair: [{until: 60, pose: 'bairK', rate: 99}],
     uair: [{until: 60, pose: 'uairK', rate: 99}],
     dair: [{until: 60, pose: 'dairK', rate: 99}],
-    nspecial: clip(29, 'fireK', .20),
-    sspecial: clip(40, 'boltK', .235),
+    nspecial: clip(36, 'fireK', .20),
+    sspecial: clip(44, 'boltK', .235),
     uspecial: clip(44, 'warpK', .35),
-    dspecial: clip(36, 'castK', .25),
+    dspecial: clip(42, 'castK', .25),
   },
 };
 

@@ -13,7 +13,7 @@ import {ledgeAt, ledgeRoot, ledgeGrip} from './ledge.js';
 import {Blend, blendTime, Step, Heavy} from './human.js';
 import {Launch, launchKind, flinchKind} from './launch.js';
 import {point, aimWeapon, holdUp, stance, reachL, clearFloor, layWeapon, gripTwo, STANCE} from './aim.js';
-import {slashMat} from './vfx.js';
+import {slashMat, tintTrail, ENCHANT} from './vfx.js';
 import {makeShield} from './shield.js';
 import {flashing, flashPos} from './flash.js';
 import {usmashLift} from './heavy.js';
@@ -105,7 +105,7 @@ export class FighterView {
     if (f.st === 'walk') { return {key: 'walk', seg: {pose: 'jogP', rate: 14}}; }
     if (f.st === 'idle' && Math.abs(f.vx) > 45 && f.vx * f.face > 0 || f.st === 'turn') return {key: 'brake', seg: {pose: 'brakeP', rate: 30}};
     if (f.st === 'jumpsquat') return {key: 'squat', seg: {pose: 'crouchJ', rate: 75}};
-    if (f.st === 'air') { const v = f.vy, p = this.twirl > .15 ? 'twirlP' : f.ff ? 'diveP' : v > 70 ? 'riseP' : v > -50 ? 'crestP' : 'fallP'; return {key: p, seg: {pose: p, rate: p === 'riseP' ? 75 : p === 'twirlP' ? 24 : p === 'diveP' ? 16 : 8}}; }   // 上昇の形は一瞬で決まり、あとはゆっくり変わる
+    if (f.st === 'air') { const v = f.vy, p = f.help ? 'helpP' : this.twirl > .15 ? 'twirlP' : f.ff ? 'diveP' : v > 70 ? 'riseP' : v > -50 ? 'crestP' : 'fallP'; return {key: p, seg: {pose: p, rate: p === 'helpP' ? 10 : p === 'riseP' ? 75 : p === 'twirlP' ? 24 : p === 'diveP' ? 16 : 8}}; }   // 上昇の形は一瞬で決まり、あとはゆっくり変わる
     if (f.st === 'dash' && f.t < DASH_INIT) return {key: 'step:' + f.face, seg: {pose: 'stepK', rate: 99}};
     const pose = f.st === 'jumpsquat' ? 'land' : f.st === 'land' ? 'land' : f.st === 'turn' ? 'stop' : f.st === 'dash' ? 'run' : air ? (f.vy > 0 ? 'jump' : 'fall') : 'idle';
     return {key: pose, seg: {pose, rate: pose === 'land' ? 26 : 12}};
@@ -189,6 +189,10 @@ export class FighterView {
     if (this.twirl > 0) this.twirl = Math.max(0, this.twirl - adt / .3);
     const tw = this.twirl || 0; g.rotation.y = this.yaw - f.face * Math.PI * 2 * tw * tw * (3 - 2 * tw);
     this.rig.spin = seg.spin || 0;
+    // のびちぢみ: 踏み切りで縦にのび、着地でつぶれ、すぐ元へ戻る（当たり判定の要る攻撃中は使わない）
+    { const st = f.st, was = this.sst; if (st !== was) { if (st === 'air' && was === 'jumpsquat') this.sqz = .13; else if (was === 'air' && (st === 'land' || st === 'idle')) this.sqz = -.13; this.sst = st; }
+      const goal = st === 'jumpsquat' ? -.09 : st === 'air' && f.ff ? .05 : 0, calm = st === 'air' || st === 'land' || st === 'idle' || st === 'jumpsquat' || st === 'dash' || st === 'walk'; this.sqz = (this.sqz || 0) + (goal - (this.sqz || 0)) * (1 - Math.exp(-adt * (calm ? 11 : 60))); if (Math.abs(this.sqz) < .002 || !calm && Math.abs(this.sqz) < .01) this.sqz = 0;
+      const S0 = this.s0 || (this.s0 = g.scale.y), y = 1 + this.sqz, w = 1 / Math.sqrt(y); g.scale.set(S0 * w, S0 * y, S0 * w); }
     // 吹っ飛び中は体ごと回る
     const D2R = Math.PI / 180; let bodyT = 0;
     if (this.body) {
@@ -241,6 +245,7 @@ export class FighterView {
     // 振っている間は武器の先に光の跡を引く。速い振りでも跡がなめらかになるよう、1 フレームを細かく刻む
     const mv = f.st === 'attack' && !LG ? MOVES[f.char][f.move] : null, swing = !!mv && (mv.hits.some(h => f.t >= h.f0 - (/^u/.test(f.move) ? 6 : 3) && f.t <= h.f1 + 2) || (!!mv.shoot && mv.shoot.kind !== 'ember' && f.t >= mv.shoot.f - 4 && f.t <= mv.shoot.f + 4));
     const w = this.k.nodes.weaponR, tip = () => [w.localToWorld(new THREE.Vector3(0, 0, .25)), w.localToWorld(new THREE.Vector3(0, -.03, 1.12))];
+    if (f.char === 'elfin' && f.st === 'attack') tintTrail(this.trail, ENCHANT[f.move] || 'staff');
     if (swing && adt > 0) { const n = 8, sf = Math.min(1, adt * 60); for (let q = 1; q <= n; q++) { this.rig.update(adt / n, opt); this.blend.apply(adt / n); g.updateMatrixWorld(true); aimWeapon(this.k.nodes, f, f.t - sf + sf * q / n); if (q < n) { this.trail.push(1, ...tip(), adt / n); this.fadeIn(adt / n); } } this.trail.push(1, ...tip(), adt / n); this.fadeIn(adt / n); this.trail.update(1); }
     else { this.rig.update(rdt, opt); this.blend.apply(adt); if (f.char === 'astral') { g.updateMatrixWorld(true); (this.heavy || (this.heavy = new Heavy(this.k.nodes, g))).update(f.st === 'dash' && !step && !frozen, adt); } g.updateMatrixWorld(true); this.settle(f, bodyT, adt); if (mv) aimWeapon(this.k.nodes, f, f.t); this.up = Math.max(0, Math.min(1, (this.up || 0) + (f.char === 'elfin' && (!LG && (UPRIGHT[f.st] || this.key === 'landK') || (f.move === 'uspecial' && f.st === 'attack' && f.t < 14)) ? 1 : -1) * adt * 12)); if (this.up > 0) holdUp(this.k.nodes, f.face, this.up); this.tin = 0; if (!frozen) this.trail.update(0, ...tip(), dt); }
     // 両手の構え: ガードと、剣を突き立てる（杖で地面を打つ）必殺技

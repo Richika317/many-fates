@@ -5,6 +5,8 @@ import {EXTRA} from '../js/view/poses.js';
 // 決まり: 腕と脚は - で前へ上がる、fore は - で曲がる、shin は + で曲がる（10の試練の kadou.py と同じ範囲）
 const LIM = {fore: [-150, 5, 'ひじ'], shin: [-3, 140, 'ひざ'], leg: [-125, 35, 'もも'], hand: [-80, 110, '手首'], head: [-50, 50, '頭の上下'], chest: [-35, 60, '胸の前後']}, YAW = {head: 80, chest: 50};
 // 弱 4 段は 10の試練 の振りを、発生に合わせて時間だけ詰めたもの。もとの角度を変えないので、ここだけ範囲と速さに少し余裕を持たせる
+// 攻撃の振りは、原作（構えから振りきりまで約 4 コマ）に合わせて速く動いてよい
+const SWING = name => /^(jab[1-4]|[fud]tilt|[fud]smash|dash|[nfbud]air|uair|dair|ember)K$/.test(name);
 const RA = name => /^jab[1-4]K/.test(name) ? 2 : 0;
 const eachPose = fn => { for (const c in EXTRA) for (const name in EXTRA[c]) { const p = EXTRA[c][name]; fn(c, name, p); if (p.K) for (const [t, k] of p.K) fn(c, `${name}@${t}`, k); } };
 test('関節の角度が、体の動く範囲に収まっている', () => {
@@ -18,7 +20,7 @@ test('動きの途中で、関節が 1 コマに 40° より速く回らない�
   const bad = [];
   for (const c in EXTRA) for (const name in EXTRA[c]) { const K = EXTRA[c][name].K; if (!K) continue;
     for (let i = 1; i < K.length; i++) { const [t0, a] = K[i - 1], [t1, b] = K[i], frames = (t1 - t0) * 60; if (a.B || b.B) continue;
-      for (const j in b) { const va = a[j], vb = b[j]; if (!Array.isArray(vb) || !Array.isArray(va)) continue; for (let x = 0; x < 3; x++) { const d = Math.abs((vb[x] || 0) - (va[x] || 0)) / frames; if (d > (c === 'astral' && RA(name) ? 65 : 40)) bad.push(`${c}.${name} ${t0}→${t1} ${j}[${x}] ${Math.round(d)}°/コマ`); } } } }
+      for (const j in b) { const va = a[j], vb = b[j]; if (!Array.isArray(vb) || !Array.isArray(va)) continue; for (let x = 0; x < 3; x++) { const d = Math.abs((vb[x] || 0) - (va[x] || 0)) / frames; if (d > (SWING(name) ? 76 : 40)) bad.push(`${c}.${name} ${t0}→${t1} ${j}[${x}] ${Math.round(d)}°/コマ`); } } } }
   assert.deepEqual(bad, []);
 });
 test('キーの時刻は前から順に並んでいて、間が 1 コマより短くない', () => {

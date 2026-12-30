@@ -43,8 +43,8 @@ test('飛び道具も状態の一部: コピーとハッシュに含まれる', 
 });
 // ---- アストラルの必殺技 ----
 const until = (s, n, a = 0, b = 0, f = () => {}) => { for (let i = 0; i < n; i++) { s = step(s, [a, b]); f(s, i); } return s; };
-test('通常必殺: 小さい火球を飛ばす。後隙は短い', () => {
-  const m = MOVES.astral.nspecial; assert.equal(m.shoot.kind, 'ember'); assert.ok(m.total - m.shoot.f <= 16); assert.ok(PROJ.ember.r < PROJ.fire.r && PROJ.ember.dmg < PROJ.fire.dmg);
+test('通常必殺: 小さい火球を飛ばす。後隙は原作のルフレのサンダーくらい', () => {
+  const m = MOVES.astral.nspecial; assert.equal(m.shoot.kind, 'ember'); assert.ok(m.total - m.shoot.f <= 24); assert.ok(PROJ.ember.r < PROJ.fire.r && PROJ.ember.dmg < PROJ.fire.dmg);
   let s = mk('astral', 'elfin', 3000); s = play(s, 1, SPECIAL); s = play(s, 45); assert.equal(s.fighters[1].dmg, PROJ.ember.dmg); assert.ok(s.fighters[1].x > 3000);
 });
 test('横必殺: ちょうど 3 回斬り、3 回目で大きく飛ばす。0〜100％で途中で抜けられない', () => {
@@ -63,9 +63,11 @@ test('上必殺: 当て続けながら上がり、最後に斜め下へたたき
     s = until(s, 90, 0, 0, t => { const v = t.fighters[1], h = t.events.filter(e => e.k === 'hit' && e.slot === 1).length; n += h; if (h) last = {vx: v.vx, vy: v.vy}; top = Math.max(top, v.y); });
     assert.ok(n >= 7, `${pct}%: ${n} 回`); assert.ok(top > 2000, '一緒に上がる ' + top); assert.ok(last.vy < -100 && last.vx > 60, '斜め下へ ' + JSON.stringify(last)); }
 });
-test('上必殺: 台の上なら、叩き切りながら自分も地上に降りる。場外では降りずに崖へ戻れる', () => {
-  let s = mk('astral', 'elfin', 6400); s = play(s, 1, SPECIAL | UP); let top = 0, at = -1, imp = 0; s = until(s, 80, 0, 0, (t, i) => { const a = t.fighters[0]; top = Math.max(top, a.y); imp += t.events.filter(e => e.k === 'impact').length; if (at < 0 && top > 2000 && a.ground) at = i; });
-  assert.ok(top > 2800); assert.equal(imp, 1); assert.ok(at > 30 && at < 55, '降りるまで ' + at); assert.equal(s.fighters[0].st, 'idle');
+test('上必殺: 頂点の空中で叩き切り、降りない。そのあとは尻もち落下で、着地するまで何も出せない。崖には戻れる', () => {
+  let s = mk('astral', 'elfin', 6400); s = play(s, 1, SPECIAL | UP); let y36 = 0, y44 = 0; s = until(s, 54, 0, 0, t => { const a = t.fighters[0]; if (a.t === 36) y36 = a.y; if (a.t === 45) y44 = a.y; });
+  assert.ok(y36 > 2800); assert.ok(Math.abs(y44 - y36) < 200, '叩き切る間は高さを保つ'); const f = s.fighters[0]; assert.equal(f.st, 'air'); assert.equal(f.help, 1);
+  for (const i of [ATTACK, SPECIAL, JUMP, SHIELD]) { const q = play(s, 3, i); assert.equal(q.fighters[0].st, 'air', '尻もち落下中は動けない ' + i); }
+  const x = f.x, q = play(s, 12, LEFT); assert.ok(q.fighters[0].x < x, '左右には流れる'); s = until(s, 120, 0, 0, () => {}); assert.equal(s.fighters[0].st, 'idle'); assert.equal(s.fighters[0].help, 0);
   let o = mk('astral', 'elfin', 0); Object.assign(o.fighters[0], {x: 7600, y: -1800, ground: false, plat: -2, st: 'air', face: -1, jumps: 0, vy: 0}); o = play(o, 1, SPECIAL | UP); o = play(o, 60, LEFT); assert.ok(o.fighters[0].st === 'ledge' || o.fighters[0].ground, o.fighters[0].st);
 });
 test('上必殺: 上がり始めはひるまない', () => {

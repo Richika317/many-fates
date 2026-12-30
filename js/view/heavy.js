@@ -3,6 +3,7 @@
 //  2. 前足の踏みこみ → 腰 → 胸 → 腕 → 刃 の順に動く。当たる直前まで刃は後ろに残り、手に引っぱられて遅れてくる
 //  3. 振りきったら深い踏みこみのまま重さを受け止め、それから剣を引きずるように戻る
 // 体のキー: [コマ, 腰[前後, ひねり], 胸[前後, ひねり], 左脚[もも, すね], 右脚[もも, すね], 腰の前後の移動, 空いた手]
+import {MOVES} from '../sim/moves.js';
 const F = n => n / 60, c = (x, a, b) => Math.max(a, Math.min(b, x));
 const HAND = {two: {armL: [-76, 0, -6], foreL: [-30, 0, 0]}, back: {armL: [36, 0, 40], foreL: [-36, 0, 0]}, tuck: {armL: [-40, 0, 14], foreL: [-88, 0, 0]}, fwd: {armL: [-84, 0, 10], foreL: [-22, 0, 0]}, open: {armL: [-34, 0, 54], foreL: [-30, 0, 0]}};
 const BODY = {
@@ -26,7 +27,7 @@ const BODY = {
 };
 // 頭はいつも相手を見る: 腰と胸のひねり・傾きのぶんを首で戻す
 const pose = ([, h, b, l, r, m, hand]) => ({hips: [h[0], h[1], 0], chest: [b[0], b[1], 0], head: [c(-(h[0] + b[0]) * .78, -49, 48), c(-(h[1] + b[1]) * .84, -79, 79), 0], armR: [-60, 0, -10], foreR: [-30, 0, 0], handR: [40, 0, 0], ...HAND[hand],
-  legL: [l[0], 0, 9], shinL: [l[1], 0, 0], legR: [r[0], 0, -9], shinR: [r[1], 0, 0], M: [0, m]});
+  legL: [l[0], 0, 9], shinL: [l[1], 0, 0], legR: [r[0], 0, -9], shinR: [r[1], 0, 0], M: [0, m * 1.3]});
 
 // なめらかな補間（行き過ぎない）
 export function smooth(X, Y, x) {
@@ -37,7 +38,10 @@ export function smooth(X, Y, x) {
 // 体の順番: 脚と腰が先、胸が続き、頭と空いた手は少し遅れる（コマ数）
 const LEAD = {hips: 2.0, leg: 2.2, shin: 2.2, M: 1.7, chest: .8, head: -.4, armL: -1.0, foreL: -1.6};
 // hit: 振りきったコマ。そのあと体は、だんだん小さくなる波で揺れて止まる（腰 → 胸 → 頭と腕の順に遅れる）
-export function chain(K, scale = 1, hit = 0, sway = 1) {
+// snap: {f0: 当たり始め, from: 溜めで止まるコマ, T: 技の全体}。原作のアイクの横スマッシュを 1 コマずつ測ると、構えから振りきりまで約 4 コマ、そのあと 15 コマ以上ほぼ止まる。
+// それに合わせて、溜めを引きのばし、振りを縮め、振りきった姿勢を長く保つ（メリハリ）
+export function chain(K, scale = 1, hit = 0, sway = 1, snap = null) {
+  if (snap) K = punch(K, snap);
   const A = K.filter(([, p]) => !p.B), rest = K.filter(([, p]) => p.B), X = A.map(([t]) => t * 60), J = new Set(A.flatMap(([, p]) => Object.keys(p))), end = X[X.length - 1], out = [];
   if (A.length < 3 || A.some(([, p]) => [...J].some(j => j !== 'M' && !Array.isArray(p[j])))) return K;
   const T = [X[0]]; for (let f = Math.ceil(X[0] + 1); f <= end - 1; f++) T.push(f); if (end - T[T.length - 1] >= .999) T.push(end); else T[T.length - 1] = end;
@@ -49,14 +53,27 @@ export function chain(K, scale = 1, hit = 0, sway = 1) {
     if (o.hips) { o.hips[0] += a * 4; o.hips[1] += a * 5; } if (o.chest) { o.chest[0] += b * 6; o.chest[1] += b * 5; } if (o.head) o.head[0] = c(o.head[0] - (a * 4 + b * 5) + e * 4, -49, 49); if (o.armL) o.armL[0] += e * 20; if (o.foreL) o.foreL[0] = Math.min(4, o.foreL[0] - Math.max(0, e) * 22);
   }
   for (const [, o] of out) { if (o.chest) { o.chest[0] = c(o.chest[0], -35, 60); o.chest[1] = c(o.chest[1], -50, 50); } if (o.head) o.head[1] = c(o.head[1], -80, 80); for (const S of 'RL') { if (o['leg' + S]) o['leg' + S][0] = c(o['leg' + S][0], -125, 35); if (o['fore' + S]) o['fore' + S][0] = c(o['fore' + S][0], -150, 5); } }
-  // どの関節も 1 コマに 38°より速く回さない。速すぎる所は、早めに動き始めて遅めに着くようにならす
+  // どの関節も 1 コマに 38°（振る瞬間だけ 72°）より速く回さない。速すぎる所は、早めに動き始めて遅めに着くようにならす
   for (const j of J) { if (j === 'M') continue; for (let e = 0; e < 3; e++) {
-    const y = out.map(([, o]) => o[j][e]), a = [...y], b = [...y], g = i => 38 * (out[i][0] - out[i - 1][0]) * 60;
+    const y = out.map(([, o]) => o[j][e]), a = [...y], b = [...y], g = i => (snap && Math.abs(out[i][0] * 60 - snap.f0 + 1) <= 5 ? 72 : 38) * (out[i][0] - out[i - 1][0]) * 60;
     for (let i = 1; i < y.length; i++) a[i] = c(a[i], a[i - 1] - g(i), a[i - 1] + g(i)); for (let i = y.length - 1; i > 0; i--) b[i - 1] = c(b[i - 1], b[i] - g(i), b[i] + g(i)); out.forEach(([, o], i) => { o[j][e] = (a[i] + b[i]) / 2; }); } }
   return [...out, ...rest];
 }
+// 時間の配り直し: 当たりの前後だけ動きを詰め、そのぶん溜めを長くする。最後の姿勢は、技の終わり近くまで残す
+function punch(K, {f0, from = 0, T, flat = false}) {
+  const A = K.filter(([, p]) => !p.B), rest = K.filter(([, p]) => p.B).map(([, p]) => [F(T + 1), p]); if (A.length < 3) return K;
+  const L = A[A.length - 1][0] * 60, w = Math.min((f0 - from) * .62, 8), v = Math.min((L - f0) * .6, 6), q = flat ? 1 : .52;
+  const warp = t => t <= from ? t : t < f0 - w ? from + (t - from) * (f0 - w * q - from) / (f0 - w - from) : t < f0 ? f0 - (f0 - t) * q : t < f0 + v ? f0 + (t - f0) * q : f0 + v * q + (t - f0 - v) * (L - f0 - v * q) / Math.max(.01, L - f0 - v);
+  const out = []; for (const [t, p] of A) { let n = warp(t * 60); if (out.length) n = Math.max(n, out[out.length - 1][0] * 60 + 1.001); out.push([F(n), p]); }
+  // 戻りは終わりの 3 割（6 コマ以上）で一気に。それまでは振りきった姿勢のまま
+  const back = T + 1 - Math.max(6, (T - f0) * .30), e = out[out.length - 1][0] * 60; if (back > e + 2) out.push([F(back), A[A.length - 1][1]]);
+  return [...out, ...rest];
+}
+// 発生を a から b へ変えたとき、構えだけをのばす
+export const late = (K, a, b) => K.map(([t, p]) => [t * 60 <= a ? t * b / a : t + (b - a) / 60, p]);
 const END = {ftilt: 15, dash: 20, utilt: 17, dtilt: 9, fsmash: 33, usmash: 29, dsmash: 30};
-export const HEAVY = Object.fromEntries(Object.entries(BODY).map(([id, L]) => [id + 'K', {sync: 1, K: chain(L.map(k => [F(k[0]), k.length === 1 ? {B: 1} : pose(k)]), /jab|dtilt/.test(id) ? .7 : 1, END[id], /smash/.test(id) ? 1.25 : 1)}]));
+export const snapOf = (c, id) => { const m = MOVES[c][id]; return {f0: m.hits[0].f0, from: m.charge ? m.charge.from : 0, T: m.total}; };
+export const HEAVY = Object.fromEntries(Object.entries(BODY).map(([id, L]) => [id + 'K', {sync: 1, K: chain(L.map(k => [F(k[0]), k.length === 1 ? {B: 1} : pose(k)]), /jab|dtilt/.test(id) ? .7 : 1, END[id], /smash/.test(id) ? 1.4 : 1.15, snapOf('astral', id))}]));
 
 // 剣の通り道: [コマ, null, 刃の上下, 刃の左右, 腕ののび, 腕の上下, 腕の左右]。腕と刃を別々に決め、腕が先、刃があと
 // 上下: 0 前、90 真上、180 後ろ、-90 真下。左右: + は剣を持つ側

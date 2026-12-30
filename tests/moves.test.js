@@ -5,7 +5,7 @@ import {MOVES, PROJ} from '../js/sim/moves.js';
 import {CHARS} from '../js/sim/chars.js';
 import {spawn, run} from './helpers.js';
 import {createMatch, step} from '../js/sim/match.js';
-const IDS_OF = {astral: ['jab4'], elfin: []}, IDS = ['jab1', 'jab2', 'jab3', 'dash', 'ftilt', 'utilt', 'dtilt', 'fsmash', 'usmash', 'dsmash', 'nair', 'fair', 'bair', 'uair', 'dair'];
+const IDS_OF = {astral: ['jab4'], elfin: ['jab4']}, IDS = ['jab1', 'jab2', 'jab3', 'dash', 'ftilt', 'utilt', 'dtilt', 'fsmash', 'usmash', 'dsmash', 'nair', 'fair', 'bair', 'uair', 'dair'];
 const AIR = ['nair', 'fair', 'bair', 'uair', 'dair'];
 const airborne = (char = 'astral') => { const f = spawn(char); run(f, CHARS[char].jumpSquat + 1, JUMP); run(f, 6, JUMP); return f; };
 const SP = ['nspecial', 'sspecial', 'uspecial', 'dspecial'];
@@ -27,10 +27,10 @@ test('空中攻撃は着地硬直を持ち、スマッシュはため設定を�
     assert.equal(MOVES[c].jab1.cancel.to, 'jab2'); assert.equal(MOVES[c].jab2.cancel.to, 'jab3');
   }
 });
-test('アストラルの空中攻撃は着地の隙が短め（通常・上とも 4F）で、通常空中攻撃は出始めの方が強い', () => {
-  const m = MOVES.astral; assert.equal(m.nair.landLag, 4); assert.equal(m.uair.landLag, 4); assert.equal(m.fair.landLag, 4); assert.equal(m.bair.landLag, 7); assert.equal(m.dair.landLag, 9);
+test('アストラルの空中攻撃の着地の隙は、コンボ用の前がいちばん短く、撃墜用の後ろ・下が長い。、通常空中攻撃は出始めの方が強い', () => {
+  const m = MOVES.astral; assert.deepEqual(['nair', 'fair', 'bair', 'uair', 'dair'].map(id => m[id].landLag), [6, 4, 11, 7, 14]);
   assert.equal(m.nair.hits.length, 2); assert.ok(m.nair.hits[0].dmg > m.nair.hits[1].dmg); assert.equal(m.nair.hits[0].f0, 7); assert.equal(m.nair.hits[1].f1, 19);
-  assert.deepEqual([m.jab1.hits[0].f0, m.jab2.hits[0].f0, m.jab3.hits[0].f0, m.jab4.hits[0].f0], [5, 5, 6, 12]); assert.deepEqual([m.jab1, m.jab2, m.jab3, m.jab4].map(x => x.hits[0].dmg), [25, 25, 30, 70]);
+  assert.deepEqual([m.jab1.hits[0].f0, m.jab2.hits[0].f0, m.jab3.hits[0].f0, m.jab4.hits[0].f0], [5, 5, 6, 12]); assert.deepEqual([m.jab1, m.jab2, m.jab3, m.jab4].map(x => x.hits[0].dmg), [25, 25, 30, 60]);
 });
 test('アストラルの方が判定が長く、エルフィンの方が発生が速い', () => {
   for (const id of ['ftilt', 'fair', 'bair']) { assert.ok(Math.abs(MOVES.astral[id].hits[0].x) > Math.abs(MOVES.elfin[id].hits[0].x)); assert.ok(MOVES.astral[id].hits[0].f0 > MOVES.elfin[id].hits[0].f0); }
@@ -103,16 +103,16 @@ test('強攻撃の設定でも、空中では倒した方向の空中攻撃が�
 test('強攻撃の設定は、ボタンでのスマッシュには影響しない', () => { const f = spawn(); run(f, 1, LEFT | ATTACK | CTILT); assert.equal(f.move, 'fsmash'); });
 test('アストラルの技の発生とダメージは設計の表どおり（吹っ飛ばしと後隙は、コンボ用・撃墜用に分けて調整してある）', () => {
   const m = MOVES.astral, row = (id, i = 0) => { const h = m[id].hits[i]; return [h.f0, h.dmg]; };
-  assert.deepEqual(row('jab4'), [12, 70]); assert.deepEqual(row('ftilt'), [12, 135]); assert.deepEqual(row('utilt'), [11, 125]);
+  assert.deepEqual(row('jab4'), [12, 60]); assert.deepEqual(row('ftilt'), [12, 125]); assert.deepEqual(row('utilt'), [11, 120]);
   assert.deepEqual(row('dtilt'), [7, 80]); assert.deepEqual(row('dash'), [15, 140]); assert.deepEqual(row('fsmash'), [29, 220]);
-  assert.deepEqual(row('usmash'), [25, 175]); assert.deepEqual(row('dsmash'), [27, 190]);
+  assert.deepEqual(row('usmash'), [25, 170]); assert.deepEqual(row('dsmash'), [27, 190]);
   assert.deepEqual(row('nair', 0), [7, 80]); assert.equal(m.nair.hits[1].dmg, 65); assert.deepEqual(row('fair'), [8, 100]); assert.deepEqual(row('bair'), [8, 140]);
-  assert.deepEqual(row('uair'), [9, 120]); assert.deepEqual(row('dair', 0), [13, 150]); assert.deepEqual(row('dair', 1), [13, 120]);
+  assert.deepEqual(row('uair'), [9, 110]); assert.deepEqual(row('dair', 0), [13, 150]); assert.deepEqual(row('dair', 1), [13, 120]);
 });
-test('空中攻撃は発生が速く、全体も着地の隙も短い', () => {
+test('空中攻撃の発生・全体・着地の隙は表どおり（全体は原作に近づけ、着地すれば早く動ける）', () => {
   const row = (c, id) => { const m = MOVES[c][id]; return [m.hits[0].f0, m.total, m.landLag]; };
-  assert.deepEqual(['nair', 'fair', 'bair', 'uair', 'dair'].map(id => row('astral', id)), [[7, 30, 4], [8, 22, 4], [8, 28, 7], [9, 28, 4], [13, 36, 9]]);
-  assert.deepEqual(['nair', 'fair', 'bair', 'uair', 'dair'].map(id => row('elfin', id)), [[4, 25, 4], [4, 20, 4], [6, 22, 6], [4, 19, 4], [7, 26, 8]]);
+  assert.deepEqual(['nair', 'fair', 'bair', 'uair', 'dair'].map(id => row('astral', id)), [[7, 44, 6], [8, 28, 4], [8, 42, 11], [9, 42, 7], [13, 50, 14]]);
+  assert.deepEqual(['nair', 'fair', 'bair', 'uair', 'dair'].map(id => row('elfin', id)), [[4, 40, 6], [5, 34, 7], [7, 38, 9], [5, 36, 6], [7, 44, 11]]);
 });
 
 test('スマッシュは最大まで溜めたあとも、押している間は 2 秒まで構えていられる。威力は 1.4 倍のまま', () => {

@@ -88,7 +88,7 @@ export function land(state, a, v, h, mul, dir, hx, hy, proj = false, kbMul = mul
   v.st = kb >= TUMBLE_KB ? 'tumble' : 'hitstun';
   // 強い吹っ飛びほど、はじめが速く、すぐに勢いが抜ける（道すじと飛ぶ距離は同じで、時間だけ縮む）
   v.rush = v.st === 'tumble' ? div(v.hitstun * RUSH_ALL, 100) : 0; v.rk = v.st === 'tumble' && v.hitstun > RUSH_FROM ? div((v.hitstun - RUSH_FROM) * RUSH, 10) : 0;
-  v.t = 0; v.move = ''; v.hitIds = []; v.charge = 0; v.ff = false; v.lag = 0; v.dk = ''; v.airDodged = false; v.noUp = false; v.sj = false;
+  v.t = 0; v.move = ''; v.hitIds = []; v.charge = 0; v.ff = false; v.lag = 0; v.dk = ''; v.airDodged = false; v.noUp = false; v.help = 0; v.sj = false;
   if (!proj) { a.hitlag = lag; stopMove(a, 'stopHit'); } v.hitlag = lag;
   state.events.push({k: 'hit', slot: v.slot, x: hx, y: hy, v: dmg});
 }

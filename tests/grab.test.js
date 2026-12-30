@@ -11,10 +11,10 @@ const held = (b = 0) => { let s = play(duel(), 1, GRAB, b); return play(s, GRABS
 test('つかみボタンでつかみが出て、空振りすると隙がある', () => {
   const f = spawn(); run(f, 1, GRAB); assert.equal(f.st, 'grab'); run(f, GRABS.stand.total - 1, 0); assert.equal(f.st, 'grab'); run(f, 1, 0); assert.equal(f.st, 'idle');
 });
-test('つかみの発生と全体: その場 6F/33F、ダッシュ 9F/40F、振り向き 10F/40F', () => {
-  assert.deepEqual([GRABS.stand.f0, GRABS.stand.total, GRABS.dash.f0, GRABS.dash.total, GRABS.pivot.f0, GRABS.pivot.total], [6, 33, 9, 40, 10, 40]);
+test('つかみの発生と全体: その場 6F/36F、ダッシュ 9F/43F、振り向き 10F/39F', () => {
+  assert.deepEqual([GRABS.stand.f0, GRABS.stand.total, GRABS.dash.f0, GRABS.dash.total, GRABS.pivot.f0, GRABS.pivot.total], [6, 36, 9, 43, 10, 39]);
   const d = spawn('astral', -3000); run(d, 12, RIGHT | RUN); run(d, 1, RIGHT | RUN | GRAB); assert.equal(d.st, 'grab'); assert.equal(d.dk, 'dash'); assert.ok(d.vx > 0, '走った勢いで滑る');
-  run(d, 39, 0); assert.equal(d.st, 'grab'); run(d, 1, 0); assert.equal(d.st, 'idle');
+  run(d, 42, 0); assert.equal(d.st, 'grab'); run(d, 1, 0); assert.equal(d.st, 'idle');
   const p = spawn('astral', -3000); run(p, 12, RIGHT | RUN); run(p, 1, LEFT | RUN | GRAB); assert.equal(p.st, 'grab'); assert.equal(p.dk, 'pivot'); assert.equal(p.face, -1, '振り向いてつかむ');
   const t = spawn('astral', -3000); run(t, 12, RIGHT | RUN); run(t, 2, LEFT | RUN); assert.equal(t.st, 'turn'); run(t, 1, LEFT | RUN | GRAB); assert.equal(t.dk, 'pivot'); assert.equal(t.face, -1);
   let s = play(duel(), 1, GRAB); s = play(s, 5); assert.equal(s.fighters[1].st, 'idle', '5F 目はまだ'); s = play(s, 1); assert.equal(s.fighters[1].st, 'held', '6F 目につかむ');

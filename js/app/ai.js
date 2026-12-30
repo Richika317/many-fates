@@ -109,6 +109,7 @@ export class Cpu {
       }
       return inp;
     }
+    if (me.help && !me.ground) { this.queue.length = 0; this.tailN = 0; this.kept = undefined; return off || dist > 2600 ? home : away; }   // 尻もち落下: 台の外なら戻り、上なら相手から離れて降りる
     this.tkPick = undefined; this.learn(me);
     // ダウン中: すぐ起きる・間を置く・相手の空振りを見てから動く、を使い分ける
     if (me.st === 'down') return this.wakeup(me, foe, g, toward, away); this.wake = undefined;
@@ -293,7 +294,7 @@ export class Cpu {
       if (me.plat >= 0 && foe.y < me.y - 600) { add('床降り', [[DOWN, 5], [tw, 1, 1]], 14); add('床降り空N', [[DOWN, 5], [tw, 3], [ATTACK | tw, 1], [tw, 1, 1]]); add('床降り空前', [[DOWN, 5], [tw, 3], [ct | tw, 1], [tw, 1, 1]]); add('床降り空上', [[DOWN, 5], [tw, 12], [C_UP | tw, 1], [tw, 1, 1]]); }   // 台の下の相手へ
       for (const k of [3, 5, 8, 12]) add('ジャストガード' + k, [[SHIELD, k], [0, 1]]);
       add('その場回避', [[SHIELD | DOWN, 2], [0, 1]]); add('後ろ回避', [[SHIELD | aw, 2], [0, 1]]); add('前回避', [[SHIELD | tw, 2], [0, 1]]);
-      add('弱', [[ATTACK, 1], [0, 9], [ATTACK, 1], [0, 9], [ATTACK, 1], [0, 1]]);
+      add('弱', [[ATTACK, 1], [0, 10], [ATTACK, 1], [0, 10], [ATTACK, 1], [0, 11], [ATTACK, 1], [0, 1]]);
       add('横強', [[ct | CTILT, 1], [0, 1]]); add('上強', [[C_UP | CTILT, 1], [0, 1]]); add('下強', [[C_DOWN | CTILT, 1], [0, 1]]);
       add('横スマ', [[ct, 1], [0, 1]]); add('強横スマ', [[ct, 16], [0, 1]]); add('走り横スマ', [[tw | RUN, 7], [0, 5], [ct, 1], [0, 1]]); const upOK = foe.y > me.y + 900 ? this.rnd() < .25 : foe.dmg > 2000; if (upOK) add('上スマ', [[C_UP, 1], [0, 1]]); add('下スマ', [[C_DOWN, 1], [0, 1]]); add('後ろ横スマ', [[ca, 1], [0, 1]]);
       add('つかみ', [[GRAB | (dir !== me.face ? tw : 0), 1], [0, 1]]);

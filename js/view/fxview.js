@@ -5,7 +5,7 @@ import {FX} from '../../ra/fx.js';
 import * as au from '../../ra/audio.js';
 import {SLOT_COLOR, chargeBeat} from './fighterview.js';
 import {MOVES} from '../sim/moves.js';
-import {Vfx, makeShot, dropShot} from './vfx.js';
+import {Vfx, makeShot, dropShot, ENCHANT} from './vfx.js';
 
 const KEEP = 240;   // 何フレーム前まで「再生済み」を覚えておくか
 export class FxView {
@@ -27,6 +27,7 @@ export class FxView {
     // 消えた弾（当たった弾）か、当て続けている竜巻
     const now = new Set(state.projs.map(p => p.id)), gone = [...this.projs].find(([id]) => !now.has(id)), kind = gone ? gone[1].kind : state.projs.some(p => p.kind === 'tornado' && Math.abs(p.x - v.x) < 1500) ? 'tornado' : '';
     if (!a && kind) return {fire: 'fire', icebolt: 'ice', ember: 'fire', tornado: 'staff'}[kind];
+    if (a && a.char === 'elfin' && a.st === 'attack' && ENCHANT[a.move]) return ENCHANT[a.move];
     return (a ? a.char : v.char === 'astral' ? 'elfin' : 'astral') === 'elfin' ? 'staff' : 'sword';
   }
   // a: 投げた人、v: 投げられた人
@@ -191,6 +192,40 @@ export class FxView {
       const a = Math.min(1, o.t * 9) * (1 - Math.min(1, o.out || 0)); if (a <= 0 && o.t > .1 || !f) { dropShot(this.scene, o.m); T[k] = null; continue; }
       o.m.o.position.set(f.x / 1000, f.y / 1000 + .95, .1); o.m.step({y: f.y + 950, t: 20, life: 72, pw: 1000}, dt, this.v); const s = .55 + .45 * Math.min(1, o.t * 7); o.m.o.scale.set(o.r * s * 1.05, (o.top * .95) * s, o.r * s * 1.05); o.m.o.traverse(q => { if (q.isMesh && q.material.uniforms.a) q.material.uniforms.a.value = a; }); }
   }
+  // エルフィンの弱 4 段: 突き出した杖の先端の飾りの真ん中で 火 → 氷 → 雷 → 風 がはじける（大きさは判定の円と同じ）
+  burst4(f, pal, tip, a) {
+    const V = THREE.Vector3, v = this.v, h = MOVES.elfin[f.move].hits[0], F = f.face, c = tip.clone(), r = h.r / 1000, dir = F > 0 ? 0 : Math.PI, R = Math.random, k = f.t - a; if (k < 0 || k > 5) return;
+    if (k === 0) { v.quad('ring', pal, tip, .18, .5, dir, .18); v.quad('star', pal, c, r * 1.7, r * 1.5, dir, .18, null, 8); this.shake = Math.max(this.shake, f.move === 'jab4' ? .12 : .05); au.sfx(...{fire: ['mr0', {v: .5, rate: 1.3}], ice: ['ice', {v: .55, rate: 1.4}], volt: ['mr2', {v: .5, rate: 1.4}], staff: ['mr3', {v: .7, rate: 1.25}]}[pal]); }
+    if (pal === 'fire') { if (k === 0) v.quad('orb', 'fire', c, r * 1.5, r * 1.5, 0, .20, null, 7); if (k < 4) for (let i = 0; i < 4; i++) { const g = R() * 6.3; v.puff(c.clone().add(new V(Math.cos(g) * r * .45, Math.sin(g) * r * .45, 0)), {v: [Math.cos(g) * 2 + F * 2, Math.sin(g) * 1.5 + 1.4], size: .20 + R() * .16, life: .24 + R() * .14, pal: 'fire', grow: .6}); v.spark(c, g, 2 + R() * 5, 'fire'); } }
+    else if (pal === 'ice') { if (k === 0) for (let i = 0; i < 7; i++) { const g = dir + (i - 3) * .42 * F; v.streak(tip, c.clone().add(new V(Math.cos(g) * r * 1.15, Math.sin(g) * r * 1.15, 0)), 'ice', .05 + .05 * R(), .24); } if (k < 4) { v.puff(c.clone().add(new V((R() - .5) * r, (R() - .5) * r, 0)), {v: [F * 1.5, -.4], size: .24 + .1 * R(), life: .30, pal: 'ice', grow: 1.2}); v.glitter(c, 3, r * .8, 'ice', {v: 1.4, up: -.3}); } }
+    else if (pal === 'volt') { if (k % 2 === 0) for (let i = 0; i < 4; i++) { const g = R() * 6.3; v.bolt(c, c.clone().add(new V(Math.cos(g) * r * 1.1, Math.sin(g) * r * 1.1, 0)), .13, .11); } if (k === 0) { v.bolt(tip, c.clone().add(new V(F * r, 0, 0)), .30, .16); v.quad('orb', 'volt', c, r * 1.1, r * 1.1, 0, .14, null, 7); } v.spark(c, R() * 6.3, 4 + R() * 6, 'volt'); }
+    else { if (k === 0) { v.quad('ring', 'staff', c, r * .5, r * 1.5, dir, .28); for (const q of [-.5, .5]) v.slash(c.clone().add(new V(-F * r * .2, 0, 0)), r * 1.7, dir + q, F * Math.sign(q), 'staff', .26); } if (k < 5) { v.quad('lines', 'staff', c.clone().add(new V(F * r * .3, 0, 0)), r * 1.4, r * 1.3, dir, .16, null, 5); for (let i = 0; i < 3; i++) v.streak(new V(tip.x, c.y + (R() - .5) * r * 1.3, .5), new V(c.x + F * r * (1 + R() * .5), c.y + (R() - .5) * r * 1.6, .5), 'staff', .05, .18); v.glitter(c, 2, r, 'staff', {v: 3}); } }
+  }
+  // エルフィンの空中技: 杖の先に属性をまとわせる（空上 = 雷、空前 = 火、空下 = 氷）。構えで集まり、当たる間は大きく燃え、振り終わると消える
+  enchant(f, now) {
+    const T = this.trailT, key = 'en' + f.slot, at = f.move + f.t + ':' + f.hitlag; if (T[key] === at) return; T[key] = at;
+    const V = THREE.Vector3, v = this.v, w = this.views[f.slot]?.k.nodes.weaponR; if (!w) return; const m = MOVES.elfin[f.move], pal = ENCHANT[f.move], a = m.hits[0].f0, b = Math.max(...m.hits.map(h => h.f1)), R = Math.random, hot = f.t >= a - 1 && f.t <= b + 1;
+    const tip = w.localToWorld(new V(0, 0, .72)), root = w.localToWorld(new V(0, 0, .4)), d = tip.clone().sub(root).setZ(0).normalize(), out = Math.atan2(d.y, d.x), back = f.t > 1 && T['ep' + f.slot], vel = back ? tip.clone().sub(back).setZ(0) : new V(); T['ep' + f.slot] = tip.clone(); tip.z += .16;
+    const on = f.t < a ? .35 + .65 * f.t / a : f.t <= b + 1 ? 1 : Math.max(0, 1 - (f.t - b - 1) / 7); if (on <= 0) return;
+    // 先端の玉: 杖に付いて動く
+    let o = T['eo' + f.slot]; if (!o || o.t >= o.life || o.pal !== pal) { o = v.quad('orb', pal, tip, .1, .1, 0, .10, null, 7); o.pal = pal; T['eo' + f.slot] = o; } o.t = .02; o.o.position.copy(tip); o.o.scale.setScalar((hot ? .62 : .40) * on + .04 * Math.sin(now * 1.7));
+    if (/^jab/.test(f.move)) { this.burst4(f, pal, tip, a); return; }
+    if (f.t === a) { v.quad('star', pal, tip, 1.05, 1.05, out, .18, null, 8); v.quad('ring', pal, tip, .35, 1.15, out, .24); for (let i = 0; i < 16; i++) v.spark(tip, out + (R() - .5) * 2.2, 4 + R() * 9, pal); this.shake = Math.max(this.shake, .08); au.sfx(...{volt: ['mr2', {v: .55, rate: 1.25}], fire: ['mr0', {v: .65, rate: 1.1}], ice: ['ice', {v: .7, rate: 1.15}]}[pal]); }
+    if (pal === 'volt') {
+      // 雷: 先端から細い稲妻がはじけ、当たる瞬間は真上へ抜ける
+      if (f.t >= a && f.t <= a + 6 && (f.t - a) % 2 === 0) v.bolt(tip.clone().addScaledVector(d, -.15), tip.clone().addScaledVector(d, 1.15), .34, .20);
+      if (hot || f.t % 2 === 0) for (let i = 0; i < (hot ? 2 : 1); i++) { const g = out + (R() - .5) * 3.6, l = (hot ? .5 : .28) + R() * .45; v.bolt(tip, tip.clone().add(new V(Math.cos(g) * l, Math.sin(g) * l, 0)), .10 + .08 * on, .09); }
+      v.spark(tip, R() * 6.3, 2 + R() * 5, 'volt');
+    } else if (pal === 'fire') {
+      // 火: 炎が振った跡へ尾を引き、火の粉が上へ舞う
+      for (let i = 0; i < (hot ? 3 : 1); i++) { const q = tip.clone().addScaledVector(vel, -R()); q.x += (R() - .5) * .16; q.y += (R() - .5) * .16; v.puff(q, {v: [-vel.x * 2 + (R() - .5), 1.2 + R() * 1.4], size: (.15 + R() * .15) * (.6 + .6 * on), life: .22 + R() * .16, pal: 'fire', grow: .5}); }
+      for (let i = 0; i < 2; i++) v.spark(tip, 1.57 + (R() - .5) * 1.6, 1.5 + R() * 3.5, 'fire');
+    } else {
+      // 氷: 冷気が流れ、先端から氷の刺が突き出す
+      if (hot && (f.t - a) % 3 === 0) for (const g of [0, -.42, .42]) v.streak(tip.clone().addScaledVector(d, -.1), tip.clone().add(new V(Math.cos(out + g), Math.sin(out + g), 0).multiplyScalar(g ? .5 : .85)), 'ice', g ? .05 : .09, .18);
+      if (f.t % 2 === 0) v.puff(tip.clone().add(new V((R() - .5) * .3, (R() - .5) * .3, 0)), {v: [(R() - .5) * 1.5 - vel.x, -.5 - R() * .7], size: .14 + .10 * R(), life: .30, pal: 'ice', grow: 1.3}); v.glitter(tip, hot ? 2 : 1, .32, 'ice', {v: .8, up: -.5});
+    }
+  }
   // エルフィンの必殺技: ためている間は杖の先に力が集まり、雷は撃つコマに走る
   magic(f, now) {
     const T = this.trailT, key = 'mg' + f.slot, m = MOVES.elfin[f.move]; if (!m.charge || !m.charge.sp) return; const at = f.move + f.t + ':' + f.charge; if (T[key] === at) return; T[key] = at;
@@ -217,11 +252,11 @@ export class FxView {
       m.o.position.set(p.x / 1000, p.y / 1000, .1); m.step(p, dt, this.v);
     }
     this.dropHolds(state); if (state) for (const f of state.fighters) if (f.st === 'attack' && f.charge > 0 && f.hitlag <= 0) this.smash(f, state.frame);
-    if (state) for (const f of state.fighters) if (f.st === 'attack') (f.char === 'astral' ? this.special(f, state.frame) : /smash/.test(f.move) ? this.spell(f, state.frame) : this.magic(f, state.frame)); this.gales(state, dt);
+    if (state) for (const f of state.fighters) if (f.st === 'attack') (f.char === 'astral' ? this.special(f, state.frame) : /smash/.test(f.move) ? this.spell(f, state.frame) : ENCHANT[f.move] ? this.enchant(f, state.frame) : this.magic(f, state.frame)); this.gales(state, dt);
     // 振っている間、武器の先からきらめきと火の粉（エルフィンは若葉）がこぼれる
     if (state) for (const f of state.fighters) {
       if (f.st !== 'attack' || f.hitlag > 0) continue; const m = MOVES[f.char][f.move], key = 'tp' + f.slot, T = this.trailT; if (T[key] === state.frame || !m.hits.some(h => f.t >= h.f0 - 1 && f.t <= h.f1 + 1)) continue; T[key] = state.frame; const w = this.views[f.slot]?.k.nodes.weaponR; if (!w) continue;
-      const D = this.v.D, e = f.char === 'elfin', q = new THREE.Vector3(), R = Math.random; for (let i = 0; i < 3; i++) { w.localToWorld(q.set(0, 0, .45 + R() * .65)); const a = R() * 6.28; if (e && i === 0) D.emit(q.x, q.y, q.z + .1, a, 1 + R() * 2, .03 + R() * .03, .35 + R() * .4, 'staff', 3, 2, 2); else D.emit(q.x, q.y, q.z + .1, a, .3 + R() * 1.6, i === 2 ? .05 + R() * .07 : .013 + R() * .018, .2 + R() * .35, e ? 'staff' : 'sword', i === 2 ? 1 : 2, -.6, 2.5); }
+      const pl = f.char === 'elfin' && ENCHANT[f.move] || 'staff', D = this.v.D, e = f.char === 'elfin', q = new THREE.Vector3(), R = Math.random; for (let i = 0; i < 3; i++) { w.localToWorld(q.set(0, 0, .45 + R() * .65)); const a = R() * 6.28; if (e && i === 0) D.emit(q.x, q.y, q.z + .1, a, 1 + R() * 2, .03 + R() * .03, .35 + R() * .4, pl, pl === 'staff' ? 3 : 1, 2, 2); else D.emit(q.x, q.y, q.z + .1, a, .3 + R() * 1.6, i === 2 ? .05 + R() * .07 : .013 + R() * .018, .2 + R() * .35, e ? pl : 'sword', i === 2 ? 1 : 2, -.6, 2.5); }
     }
     // 大きく吹っ飛んでいる人は煙の尾を引き、走り出しは土をける
     if (state) for (const f of state.fighters) {

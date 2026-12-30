@@ -136,7 +136,7 @@ export class Vfx {
   slash(p, size, ang, dir, pal, life = .2, tilt = 0) { const m = this.quad('slash', pal, p, size, size * dir, ang, life, null, 7); m.o.rotation.x = tilt; return m; }
   streak(a, b, pal, w = .13, life = .3) { w *= 2.4; const c = a.clone().lerp(b, .5), d = b.clone().sub(a); return this.quad('streak', pal, c, Math.max(.4, d.length() * .62), w, Math.atan2(d.y, d.x), life, null, 7); }
   // 稲妻を a から b へ走らせる
-  bolt(a, b, w, life) { const L = b.x - a.x, m = this.quad('bolt', 'volt', a.clone().lerp(b, .5), Math.abs(L) / 2, w, L < 0 ? Math.PI : 0, life, null, 8); m.o.material.uniforms.len = {value: Math.abs(L)}; return m; }
+  bolt(a, b, w, life) { const L = Math.hypot(b.x - a.x, b.y - a.y), m = this.quad('bolt', 'volt', a.clone().lerp(b, .5), L / 2, w, Math.atan2(b.y - a.y, b.x - a.x), life, null, 8); m.o.material.uniforms.len = {value: L}; return m; }
   // 斬った線: 空中に光って残り、火の粉をこぼしながら消える
   cutline(a, b, pal, w, life) { const m = this.streak(a, b, pal, w, life); let e = 0; m.f = (k, dt, i) => { i.o.material.uniforms.k.value = k; if ((e += dt) > .02 && k > .1 && k < .85) { e = 0; const q = a.clone().lerp(b, Math.random()); this.D.emit(q.x, q.y, q.z, rnd(0, 6.28), rnd(.2, 1), rnd(.014, .03), rnd(.3, .7), pal, 2, -.8, 2); if (Math.random() < .4) this.D.emit(q.x, q.y, q.z, 0, 0, rnd(.06, .14), rnd(.2, .45), pal, 1, 0, 0); } }; return m; }
   update(dt) { this.D.update(dt); for (let i = this.L.length - 1; i >= 0; i--) { const q = this.L[i]; q.t += dt; if (q.t >= q.life) { this.drop(q); this.L.splice(i, 1); } else q.f && q.f(q.t / q.life, dt, q); } }
@@ -164,6 +164,10 @@ export function makeShot(kind) {
 export function dropShot(scene, s) { scene.remove(s.o); s.o.traverse(m => { if (m.isMesh) m.material.dispose(); }); }
 
 // 武器の跡: 刃先がするどい三日月。しっぽへ向かって細くなり、内側は筆のかすれ
+// 跡の色だけを入れかえる
+export function tintTrail(trail, pal) { if (trail.pal === pal) return; trail.pal = pal; const u = trail.m.material.uniforms; ['c0', 'c1', 'c2'].forEach((k, i) => { u[k].value = col(PAL[pal][i]); }); }
+// エルフィンの空中技がまとう属性と、弱 4 段（火・氷・雷・風）
+export const ENCHANT = {uair: 'volt', fair: 'fire', dair: 'ice', jab1: 'fire', jab2: 'ice', jab3: 'volt', jab4: 'staff'};
 export function slashMat(trail, pal) {
   const [a, b, c] = PAL[pal]; trail.m.renderOrder = 5; trail.m.material.uniforms = {N: {value: noiseTex()}, c0: {value: col(a)}, c1: {value: col(b)}, c2: {value: col(c)}};
   trail.m.layers.enable(GLOW); trail.m.material.fragmentShader = `uniform sampler2D N;varying float a;varying vec2 v;uniform vec3 c0,c1,c2;float sq(float x){return x*x;}
