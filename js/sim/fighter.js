@@ -58,7 +58,7 @@ export const warping = f => { if (f.st !== 'attack') return false; const mv = MO
 export const intangible = f => (f.st === 'dodge' && f.t >= f.di0 && f.t <= f.di1) || warping(f);   // ワープ中は姿が無い
 
 export function newFighter(slot, charId, spawn, stocks) {
-  return {slot, char: charId, x: spawn.x, y: spawn.y, vx: 0, vy: 0, face: spawn.x > 0 ? -1 : 1, ground: true, plat: -1,
+  return {slot, char: charId, x: spawn.x, y: spawn.y, vx: 0, vy: 0, rush: 0, face: spawn.x > 0 ? -1 : 1, ground: true, plat: -1,
     st: 'idle', t: 0, jumps: 1, dmg: 0, stocks, inv: 0, hitlag: 0, hitstun: 0, move: '', hitIds: [], gauge: 0,
     dropT: 0, lag: 0, ff: false, charge: 0, chold: 0, tapX: 99, tapY: 99,
     dk: '', di0: 0, di1: 0, ddx: 0, ddy: 0, airDodged: false, stale: 0, staleT: 0, dmx: 0, sh: GUARD.max, q: [], shot: false, noUp: false, partner: -1, pc: 0, sj: false, lc: 0, lgT: 0, tkT: 0, tkL: 0, bi: 0, bt: 0, bx: 99, by: 99, fr: 0, rs: 0, la: 0, ls: 0, sdT: 0, gi: 0, lt: 0, sjq: 0, lastInp: 0};

@@ -19,6 +19,7 @@ export class FootLock {
   reset() { for (const k of 'RL') this.s[k] = {}; }
   // floor: 床の高さ、face: 向き、step: このフレームで時間が進んだか（ヒットストップ中は false）
   update(floor, face, step) {
+    this.swing(floor, face, step);
     for (const k of 'RL') {
       const n = this.n, leg = n['leg' + k], shin = n['shin' + k], foot = n['foot' + k], s = this.s[k]; if (!leg || !shin || !foot) return;
       leg.getWorldPosition(H); shin.getWorldPosition(K); foot.getWorldPosition(A); const L = (H.distanceTo(K) + K.distanceTo(A)) * .985, y = A.y - floor;
@@ -41,6 +42,13 @@ export class FootLock {
       }
       foot.getWorldQuaternion(fq); const keep = fq.clone(); solveLeg(leg, shin, foot, T); s.ql = leg.quaternion.clone(); s.qs = shin.quaternion.clone(); this.pitch(foot, keep, s, lift, face, step);
     }
+  }
+  // 着いていない足: 蹴ったらすぐ引き上げ、前へ運ぶ間は床から離しておき、最後に真下へ下ろす（床すれすれを引きずらない）
+  swing(floor, face, step) {
+    for (const k of 'RL') { const n = this.n, leg = n['leg' + k], shin = n['shin' + k], foot = n['foot' + k], s = this.s[k]; if (!foot) return; if (s.x !== undefined) { s.air = 0; s.r0 = undefined; s.h = 0; continue; }
+      foot.getWorldPosition(A); leg.getWorldPosition(H); const r = (A.x - H.x) * face, dr = s.r0 === undefined ? 0 : r - s.r0; if (step) { s.r0 = r; s.air = (s.air || 0) + 1; }
+      const y = A.y - floor, back = r < -.15, need = back ? Math.min(.52, .17 + s.air * .085) : .37, to = !back && (r > .36 || r > .12 && dr < .055) ? 0 : Math.max(0, need - y); s.h = (s.h || 0) + THREE.MathUtils.clamp(to - (s.h || 0), -.10, .085); if (s.h < .004 || !s.up && !back && s.air < 2) continue;
+      foot.getWorldQuaternion(fq); const keep = fq.clone(); T.set(A.x, A.y + s.h, A.z); solveLeg(leg, shin, foot, T); foot.getWorldQuaternion(fq); turn(foot, keep.multiply(fq.invert())); }
   }
   // 足の向きは元のまま。かかとが上がったぶんだけつま先を下げる。足首が急に回らないよう、1 フレームに回す量を抑える
   pitch(foot, keep, s, lift, face, step) {

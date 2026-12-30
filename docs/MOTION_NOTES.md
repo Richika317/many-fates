@@ -238,3 +238,12 @@
 - つかまれている間は `settle`（床に合わせる処理）を止める。止めないと、持ち上げても床へ引き戻される。
 - 手を離すコマは前15・後16・上13・下16（マルスと同じ）。全体も同じだけ延ばし、離したあとの有利は変えていない。
 - 撮る: `node tools/act.mjs <出力> <キャラ> gMiss,gHold,gF,gB,gU,gD`
+
+## 吹っ飛び（2026-12-30。js/view/launch.js）
+- 参考: SmashWiki の実機 GIF（Captain_Falcon_Neutral_B_SSBU、SSBU_Up_Throw_ROB、Stall-then-fall_Ultimate_Meteor_Smash）と静止画（SSBU_Reeling_Incineroar など）、Flinching・Tumbling・Knockback のページ。YouTube はこの環境では再生できない。
+- 飛んだ直後は回らない。押された側（背中か胸）が先、手足は後ろ。体の傾きは進む向きに合わせる。勢いが抜けてから回る。
+- 種類は launchKind。高さ（頭・胴・足）、真上 70〜110°、背中から、100％以上のきりもみ（3 割）と叩き落とし。
+- 煙は vfx の ball を 0.25 m おきに置く（コマおきだと、速いときに途切れる）。
+- 計算側: ひるみが 32F をこえた分の 4 割だけ、はじめを倍速で進める（fighter.rush）。道すじは同じなので、撃墜される％は変わらない。
+- 走り: 着いている足のすべりは 0。引きずって見えたのは、着いていない足が低いため。footlock.js の swing で引き上げる。
+- 撮る: `node tools/act.mjs <出力> <キャラ> lN,lH,lL,lT,lB,lM,lR,lW`

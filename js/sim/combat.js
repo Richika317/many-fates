@@ -9,6 +9,7 @@ const STUN_MIN = 6;       // ひるみの最低フレーム
 const STUN = 4;           // ひるみ = kb × STUN / 10
 const CROUCH_KB = 85;     // しゃがんでいる相手への吹っ飛ばしは 0.85 倍
 const TUMBLE_KB = 80;
+const RUSH_FROM = 32, RUSH = 4;   // ひるみが 32F をこえた分の 4 割を、はじめの倍速ぶんに回す
 const REPEAT_MEMORY = 9;  // 直近何回ぶんの「当てた技」を覚えておくか
 const HEAT_FROM = 350, HEAT_TO = 1500, HEAT_MAX = 10;   // 自分の％が 35％ を超えると吹っ飛ばしが伸び、150％ で最大 +10％    // これ以上で「吹っ飛び」状態になる
 const MAX_DMG = 9990;     // ％の上限（999.0％）
@@ -80,6 +81,8 @@ export function land(state, a, v, h, mul, dir, hx, hy, proj = false, kbMul = mul
   const ha = ((h.angle % 360) + 360) % 360;
   v.ls = kb > TUMBLE_KB && !v.ground && ha >= DI.minAngle && ha <= 360 - DI.minAngle ? sp : 0; v.la = dir > 0 ? ha : (540 - ha) % 360; v.sdT = 0;
   v.st = kb >= TUMBLE_KB ? 'tumble' : 'hitstun';
+  // 強い吹っ飛びほど、はじめが速く、すぐに勢いが抜ける（道すじと飛ぶ距離は同じで、時間だけ縮む）
+  v.rush = v.st === 'tumble' && v.hitstun > RUSH_FROM ? div((v.hitstun - RUSH_FROM) * RUSH, 10) : 0;
   v.t = 0; v.move = ''; v.hitIds = []; v.charge = 0; v.ff = false; v.lag = 0; v.dk = ''; v.airDodged = false; v.noUp = false; v.sj = false;
   if (!proj) { a.hitlag = lag; stopMove(a, 'stopHit'); } v.hitlag = lag;
   state.events.push({k: 'hit', slot: v.slot, x: hx, y: hy, v: dmg});

@@ -22,7 +22,7 @@ export function clone(s) {
 }
 
 // 状態の指紋（32bit）。通信で全員の状態が同じか照合するのに使う
-const NUM = ['x', 'y', 'vx', 'vy', 'face', 'plat', 't', 'jumps', 'dmg', 'stocks', 'inv', 'hitlag', 'hitstun', 'gauge', 'dropT', 'lag', 'charge', 'tapX', 'tapY', 'lastInp', 'di0', 'di1', 'ddx', 'ddy', 'stale', 'staleT', 'sh', 'dmx', 'partner', 'pc', 'lc', 'lgT', 'tkT', 'tkL', 'bi', 'bt', 'bx', 'by', 'fr', 'rs', 'la', 'ls', 'sdT', 'gi', 'lt', 'sjq'];
+const NUM = ['x', 'y', 'vx', 'vy', 'face', 'plat', 't', 'jumps', 'dmg', 'stocks', 'inv', 'hitlag', 'hitstun', 'gauge', 'dropT', 'lag', 'charge', 'tapX', 'tapY', 'lastInp', 'di0', 'di1', 'ddx', 'ddy', 'stale', 'staleT', 'sh', 'dmx', 'partner', 'pc', 'lc', 'lgT', 'tkT', 'tkL', 'bi', 'bt', 'bx', 'by', 'fr', 'rs', 'la', 'ls', 'sdT', 'gi', 'lt', 'sjq', 'rush'];
 export function hash(s) {
   let h = 2166136261;
   const mix = n => { h = Math.imul(h ^ (n & 0xffff), 16777619); h = Math.imul(h ^ ((n >> 16) & 0xffff), 16777619); };
@@ -139,7 +139,10 @@ export function stepMut(s, inputs) {
       f.t++;
       if (f.stocks > 0 && f.t >= RESPAWN_WAIT) respawn(f, stage);
     } else if (f.hitlag > 0) { f.hitlag--; bufferInput(f, inp, f.lastInp); hitlagFrame(f, inp, f.lastInp, stage.ground); }
-    else stepMovement(f, inp, f.lastInp, stage, s.events);
+    else {
+      stepMovement(f, inp, f.lastInp, stage, s.events);
+      if (f.rush > 0) { if (f.st === 'tumble' && !f.ground) { f.rush--; stepMovement(f, inp, inp, stage, s.events); } else f.rush = 0; }   // 飛び出しの倍速
+    }
     if (f.rs === 1) { if (f.inv === 0) f.rs = 0; else if (f.st === 'attack' || f.st === 'shield' || f.st === 'dodge' || f.st === 'grab') { f.rs = 0; if (f.inv > RESPAWN_ACT_INV) f.inv = RESPAWN_ACT_INV; } }
     f.lastInp = inp;
   }

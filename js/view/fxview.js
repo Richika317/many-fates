@@ -31,6 +31,7 @@ export class FxView {
   // a: 投げた人、v: 投げられた人
   toss(a, v, e, ang, p) {
     const pal = a.char === 'elfin' ? 'staff' : 'sword', gp = this.views[a.slot]?.gripP, id = a.st === 'throw' ? a.dk.slice(1) : 'k', at = gp ? new THREE.Vector3(gp.x, gp.y, .5) : p;
+    if (id !== 'k' && this.views[e.slot]) this.views[e.slot].hitY = .9;   // 投げは、投げる人から離れるほうへのけぞって飛ぶ
     if (id === 'k') { at.y -= .42; this.v.impact(at, a.face > 0 ? .3 : 2.84, .05, pal); this.views[e.slot]?.flash(.6); this.shake = Math.max(this.shake, .06); au.sfx('hit', {v: .6}); return; }
     if (id === 'd') { const c = new THREE.Vector3(at.x, a.y / 1000, 0); this.v.slam(c, 1.7); this.v.dust(c, 12, {v: 6, size: .34}); this.v.quad('ring', pal, new THREE.Vector3(c.x, c.y + .12, .5), .6, 1.0, Math.PI / 2, .26); this.shake = Math.max(this.shake, .34); au.sfx('impact', {v: .55}); au.sfx('hit', {v: .6}); }
     else { const f = id === 'f'; if (f) this.v.impact(at, ang, .16, pal); else this.v.quad('lines', pal, at, 1.1, 1.1, ang, .2); for (let i = 0; i < 9; i++) this.v.spark(at, ang + (Math.random() - .5) * .9, 4 + Math.random() * 6, pal); this.v.dust(new THREE.Vector3(a.x / 1000, a.y / 1000, 0), 6, {v: 3.6}); this.shake = Math.max(this.shake, f ? .2 : .12); au.sfx('hit', {v: f ? .8 : .5}); au.sfx('dash', {v: .6}); }
@@ -39,6 +40,7 @@ export class FxView {
   play(e, state) {
     const p = new THREE.Vector3(e.x / 1000, e.y / 1000, .4), fx = this.fx;
     if (e.k === 'hit') {
+      { const f = state.fighters[e.slot], w = this.views[e.slot]; if (w) w.hitY = (e.y - f.y) / (w.h * 1000); }
       const f = state.fighters[e.slot], big = e.v >= 120, mid = e.v >= 60, pal = this.source(state, e), hs = Math.min(1, (f.hitstun || 0) / 55), pow = Math.min(1, .12 + e.v / 260 + hs * .45), c = THREE.MathUtils.clamp;
       // 判定の円の中心ではなく、相手の体に当たった所へ出す
       p.x = c(p.x, f.x / 1000 - .14, f.x / 1000 + .14); p.y = c(p.y, f.y / 1000 + .4, f.y / 1000 + 1.2);
@@ -178,7 +180,10 @@ export class FxView {
     // 大きく吹っ飛んでいる人は煙の尾を引き、走り出しは土をける
     if (state) for (const f of state.fighters) {
       if (f.hitlag > 0 || f.st === 'dead') continue; const sp = Math.hypot(f.vx, f.vy), T = this.trailT, now = state.frame;
-      if (f.st === 'tumble' && f.hitstun > 0 && sp > 190 && Math.abs(now - (T[f.slot] || 0)) >= 2) { T[f.slot] = now; this.v.puff(new THREE.Vector3(f.x / 1000 + (Math.random() - .5) * .3, f.y / 1000 + .8 + (Math.random() - .5) * .3, -.2), {v: [f.vx * .012, f.vy * .012], size: .2 + sp * .0005, life: .42}); }
+// 強く飛ばされた人は、通った道すじに、途切れない太い煙を残す。煙は体の後ろから、決まった間隔で置く
+      const S = this.smoke || (this.smoke = {}), k = f.slot; if (f.st !== 'tumble' || f.hitstun <= 0 || f.hitlag > 0) S[k] = null; else if (!S[k]) S[k] = {x: f.x / 1000, y: f.y / 1000 + .85, on: sp > 215, n: 0};
+      if (S[k] && S[k].on && sp > 95) { const o = S[k], x = f.x / 1000, y = f.y / 1000 + .85; let d = Math.hypot(x - o.x, y - o.y); const gap = .25; for (let q = 0; d > gap && q < 6; q++) { o.x += (x - o.x) / d * gap; o.y += (y - o.y) / d * gap; d -= gap; o.n++; const r = Math.random; this.v.ball(new THREE.Vector3(o.x + (r() - .5) * .14, o.y + (r() - .5) * .14, -.35 - (o.n % 5) * .07), .27 + .08 * r() + .08 * (o.n % 3 === 0), .60 + .22 * r(), f.vx * .0012, f.vy * .0012 + .3); } }
+      if (f.ground && f.hitlag <= 0 && Math.abs(f.vx) > 70 && (f.st === 'turn' || f.st === 'idle') && now % 2 === 0 && T['s' + k] !== now) { T['s' + k] = now; const w = Math.sign(f.vx); this.v.puff(new THREE.Vector3(f.x / 1000 + w * (.25 + Math.random() * .2), f.y / 1000 + .10, .25), {v: [w * 1.6, .7], size: .16 + .06 * Math.random(), life: .34}); }   // 止まる・切り返すとき、足もとで土が立つ
       if (f.st === 'dash' && f.ground && f.t === 1 && T['d' + f.slot] !== now) { T['d' + f.slot] = now; this.v.dust(new THREE.Vector3(f.x / 1000, f.y / 1000, 0), 4, {dir: -f.face, v: 3.5}); }
     }
     for (const [id, m] of this.projs) if (!live.has(id)) { dropShot(this.scene, m); this.projs.delete(id); }

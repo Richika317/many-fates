@@ -11,6 +11,7 @@ import {POSE_OF, EXTRA, segmentAt} from './poses.js';
 import {FootLock, FootPlant} from './footlock.js';
 import {ledgeAt, ledgeRoot, ledgeGrip} from './ledge.js';
 import {Blend, blendTime, Step, Heavy} from './human.js';
+import {Launch, launchKind, flinchKind} from './launch.js';
 import {point, aimWeapon, holdUp, stance, reachL, clearFloor, layWeapon, gripTwo, STANCE} from './aim.js';
 import {slashMat} from './vfx.js';
 import {makeShield} from './shield.js';
@@ -140,9 +141,10 @@ export class FighterView {
   hurt(f) {
     if (f.hitlag > 0 && f.hitlag > (this.lastLag || 0)) {
       this.hn = (this.hn || 0) + 1; this.snap = .05; const la = (f.ls > 0 ? f.la : Math.atan2(f.vy, f.vx) * 180 / Math.PI) * Math.PI / 180, up = Math.sin(la), push = Math.cos(la) * f.face;
-      this.hp = up < -.5 ? 'hurtD' : up > .8 ? 'hurtU' : push > .1 ? 'hurtB' : 'hurtF';
+      const hy = this.hitY === undefined ? .55 : this.hitY; this.hitY = undefined;
+      if (f.st === 'tumble') { this.hp = launchKind(f, hy); (this.launch || (this.launch = new Launch())).start(this.hp); } else { this.hp = flinchKind(f, hy); if (this.launch) this.launch.on = false; }
     }
-    this.lastLag = f.hitlag; if (f.st === 'tumble' && f.hitlag <= 0) return {key: 'tumble', seg: {pose: 'tumbleP', rate: 14}};
+    this.lastLag = f.hitlag; if (f.st === 'tumble' && !(this.launch && this.launch.on)) return {key: 'tumble', seg: {pose: 'tumbleP', rate: 14}};
     return {key: 'hurt:' + (this.hn || 0), seg: {pose: this.hp || 'hurtF', rate: 99}};
   }
   // state と views は、つかみ・投げの相手に体を合わせるために使う（なくても動く）
@@ -195,7 +197,10 @@ export class FighterView {
       this.roll = -p * D2R * f.face;
     } else {
     if (this.bkey) { this.bkey = ''; this.roll -= Math.round(this.roll / (2 * Math.PI)) * 2 * Math.PI; }
-    if (f.st === 'tumble' && !f.ground) this.roll += adt * 9 * (f.vx >= 0 ? -1 : 1); else { this.roll *= Math.exp(-adt * (f.move === 'getupatk' ? 11 : f.ground ? 26 : 18)); if (Math.abs(this.roll) < .01) this.roll = 0; }
+    const LN = this.launch; if (LN && LN.on && f.st !== 'tumble') { LN.on = false; this.roll -= Math.round(this.roll / (2 * Math.PI)) * 2 * Math.PI; this.roll0 = .3; }
+    if (this.roll0 > 0) this.roll0 -= adt;
+    if (LN && LN.on) { this.roll = LN.update(f, this.roll, adt, frozen); g.rotation.y += LN.tw; }
+    else if (f.st === 'tumble' && !f.ground) this.roll += adt * 4 * (f.vx >= 0 ? -1 : 1); else { this.roll *= Math.exp(-adt * (f.move === 'getupatk' ? 11 : f.ground ? 26 : this.roll0 > 0 && f.st === 'air' ? 8 : 18)); if (Math.abs(this.roll) < .01) this.roll = 0; }
     }
     // 横回転（空中回避のひねり）と、前方回避の終わりの振り向き
     if (this.body && this.body.W) g.rotation.y -= track(this.body.W, bodyT) * D2R * f.face;
@@ -244,6 +249,7 @@ export class FighterView {
     // もがく: つかまれている間は脚をばたつかせる
     if (a && a.st === 'hold') { const q = state.frame * .33, s = Math.sin(q) * .34, e = Math.sin(q - .9) * .4; for (const [k, d] of [['legR', s], ['legL', -s], ['shinR', Math.max(0, e)], ['shinL', Math.max(0, -e)]]) if (N[k]) N[k].rotateX(d); }
     if (this.halo) { haloUpdate(this.halo, !!vic, frozen ? 0 : dt, f.st === 'hold' && f.pc > 0 ? Math.max(0, 1 - (GRABS.pummelGap - f.pc) / 7) : 0); }
+    if (this.launch) this.launch.limbs(N, f, adt, (this.lt0 = (this.lt0 || 0) + adt), ramp('ln', this.launch.on && !frozen, 10));
     gripTwo(N, ramp('tw2', f.st === 'attack' && f.char === 'elfin' && f.move === 'dair' && f.t < 20 || f.char === 'astral' && f.st === 'attack' && (f.move === 'fsmash' && f.t < 47 || f.move === 'usmash' && f.t < 28 || f.move === 'ftilt' && f.t < 14 || f.move === 'dash' && f.t < 17 || f.move === 'uspecial' && (f.t < 13 || f.t > 27) && f.t < 58 || f.move === 'sspecial' && f.t < 13), 8));
     layWeapon(N, ramp('lw', f.st === 'down' && f.t > 3, 9)); if (LG) ledgeGrip(N, LG); else if (f.ground) clearFloor(N, f.char, f.y / 1000);
     if (this.shield) this.holdShield(f, ds, adt, N);
@@ -254,6 +260,8 @@ export class FighterView {
     if (!this.step) this.step = new Step(N); if (!frozen) this.step.update(f.y / 1000, PL && f.st === 'attack' && f.t > 1, adt); this.blend.keep(frozen || !adt || blendTime(f, this.key) === 0 ? 0 : .62 * Math.min(3, adt * 60), f.st === 'attack');
     this.lastFace = f.face; this.last = {x: f.x, y: f.y};
     this.freeze(f, dt);
+    // 表情: 攻撃を受けている間・つかまれている間は、痛そうな顔になる
+    if (this.k.mood) { const h = f.hitstun > 0 && f.st !== 'shield' || /^(held|down|stun|break)$/.test(f.st), b = this.faceT = ((this.faceT || 0) + dt) % 3.4; this.k.mood(h ? 'hurt' : b > 3.28 ? 'blink' : 'calm'); }
     if (warping(f)) g.visible = this.tag.visible = false;   // ワープ中は姿を消す
     // 無敵中は点滅、被弾時は白く光る
     this.flashT = Math.max(0, this.flashT - dt);

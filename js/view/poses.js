@@ -1,3 +1,4 @@
+import {LAUNCH_POSE} from './launch.js';
 import {GRAPPLE_POSE} from './grapple.js';
 import {bodyClips} from './body.js';
 import {MOVES} from '../sim/moves.js';
@@ -295,7 +296,7 @@ for (const c of ['astral', 'elfin']) {
   // 地上の剣技は重さを作りこんだもの（heavy.js）に差しかえ、残りの振りも 脚・腰 → 胸 → 腕 の順にずらす
   const M0 = MOVES[staff ? 'elfin' : 'astral']; for (const id of ['ftilt', 'utilt', 'dtilt', 'dash', 'jab1', 'jab2', 'jab3', 'fair', 'bair', 'uair', 'dair', 'fsmash', 'usmash', 'dsmash']) { const e = E[id + 'K']; if (e && e.sync) e.K = chain(e.K, M0[id].hits[0].f0 < 6 ? .6 : .9, Math.max(...M0[id].hits.map(h => h.f1)), staff ? .8 : 1); }
   if (!staff) Object.assign(E, HEAVY);
-  Object.assign(E, bodyClips(staff), LEDGE_POSE, GRAPPLE_POSE(c));
+  Object.assign(E, bodyClips(staff), LEDGE_POSE, GRAPPLE_POSE(c), LAUNCH_POSE);
   // 止めの間も体は流れ続ける: 同じ姿勢が続くコマは、振ってきた向きへ少し行き過ぎてから戻す（完全な静止をなくす）
   const LM = {fore: [-150, 5], shin: [-3, 140], leg: [-125, 35], hand: [-80, 110], head: [-50, 50], chest: [-35, 60]};
   for (const k in E) {

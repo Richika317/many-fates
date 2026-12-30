@@ -7,7 +7,7 @@ const rnd = (a, b) => a + Math.random() * (b - a), V3 = THREE.Vector3;
 // 芯・本体・濃い縁
 export const PAL = {
   volt: ['#fffff0', '#ffe25a', '#e09a18'], sword: ['#fffdf2', '#ffd27a', '#e07a3c'], staff: ['#fbfff0', '#b4ec9a', '#3fae86'], fire: ['#fff4c2', '#ff9a2e', '#c4281c'], ice: ['#ffffff', '#b6e8ff', '#6db4ec'],
-  grav: ['#f7e6ff', '#a566ff', '#34157c'], light: ['#fffef0', '#ffe07a', '#c98a1e'], guard: ['#ffffff', '#9fd4ff', '#3f68d8'], stone: ['#fff6ea', '#b9a7a2', '#8d7f86'], dust: ['#fffaf8', '#ece2ea', '#c3b6cc'],
+  grav: ['#f7e6ff', '#a566ff', '#34157c'], light: ['#fffef0', '#ffe07a', '#c98a1e'], guard: ['#ffffff', '#9fd4ff', '#3f68d8'], stone: ['#fff6ea', '#b9a7a2', '#8d7f86'], smoke: ['#ffffff', '#fbf3f6', '#cdb8c8'], dust: ['#fffaf8', '#ece2ea', '#c3b6cc'],
 };
 const col = c => new THREE.Color(c).convertLinearToSRGB();   // 指定した色がそのまま画面に出るように
 const QUAD = new THREE.PlaneGeometry(2, 2), FLOOR = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
@@ -41,6 +41,9 @@ const F = {
   // 煙: もこもこの輪郭に、上は明るく下は影の 2 段塗り。内側からちぎれて消える
   puff: `float dn(vec2 q){float r=length(q);vec2 s=q*.16+sd;float n=texture2D(N,s*.8+vec2(0.,-k*.05)).r*.72+texture2D(N,s*1.9+.3).r*.24+texture2D(N,s*3.2).r*.06;return .96-r*1.10+(n-.51)*(1.05+.9*k)-k*.58;}
     void main(){float d=dn(p);if(d<=0.)discard;float L=dn(p)-dn(p+vec2(-.20,.26));vec3 c=mix(c2,c1,smoothstep(-.10,.10,L));c=mix(c,c0,smoothstep(.04,.26,L));lit(c,smoothstep(0.,.42,d)*(1.-smoothstep(.40,1.,k))*.80,1.);}`,
+  // 吹っ飛びの煙: 丸いこぶが重なった、はっきりした塊。上は白く、下は影。最後は縮みながら内側から消える
+  ball: `void main(){float r=length(p),a=atan(p.y,p.x),m=nl(vec2(cos(a),sin(a))*.17+sd),d=.93-.16*(m-.4)-r,h=nl(p*.22+sd*1.7+vec2(0.,k*.12));d-=smoothstep(.45,1.,k)*(.35+1.1*h);if(d<=0.)discard;
+    float L=(-p.x*.45+p.y*.95)*.62+(h-.5)*.9;vec3 c=mix(c2,c1,smoothstep(-.42,-.10,L));c=mix(c,c0,smoothstep(.0,.30,L));lit(c,smoothstep(0.,.07,d)*(1.-smoothstep(.72,1.,k))*.97,1.);}`,
   spark: `void main(){float x=abs(p.x),w=(1.-x)*(p.x>0.?1.:.8),v=clamp((w-abs(p.y))/max(w,.01),0.,1.);lit(mix(c1,c0,smoothstep(.3,.8,v)),smoothstep(0.,.4,v),.5);}`,
   // 火の玉: 丸い頭と、後ろへちぎれる炎のしっぽ
   fire: `void main(){vec2 q=vec2(p.x*1.9,p.y);float x=.95-q.x;float s=nz(vec2(p.x*.42+t*1.15,p.y*.34+sd)),s2=nz(vec2(p.x*.8+t*1.9,p.y*.7-sd));q.y+=(s-.5)*.42*smoothstep(.4,2.2,x);
@@ -95,7 +98,7 @@ class Dots {
 }
 const CPC = {}; const CP = pal => CPC[pal] || (CPC[pal] = [col((PAL[pal] || PAL.sword)[0]), col((PAL[pal] || PAL.sword)[1])]);
 export const GLOW = 1;   // にじむ光を付けるものを入れておく層
-const PLAIN = {dust: 1};
+const PLAIN = {dust: 1, smoke: 1};
 
 export class Vfx {
   constructor(scene) { this.scene = scene; this.L = []; this.ices = []; this.D = new Dots(scene); this.D.m.layers.enable(GLOW); }
@@ -111,6 +114,8 @@ export class Vfx {
   puff(p, {v = [0, 0], size = .4, life = .5, pal = 'dust', grow = 1.7} = {}) {
     const vel = new V3(v[0], v[1], 0); return this.quad('puff', pal, p, size, size, rnd(0, 6), life, (k, dt, m) => { m.position.addScaledVector(vel, dt); vel.multiplyScalar(Math.exp(-dt * 5)); m.scale.setScalar(size * (.55 + (grow - .55) * (1 - (1 - k) ** 2.4))); }, 4);
   }
+  // 吹っ飛びの煙をひとつ置く。ぱっとふくらんで、ゆっくり大きくなる
+  ball(p, size, life, vx, vy) { return this.quad('ball', 'smoke', p, size, size, rnd(-.5, .5), life, (k, dt, m) => { m.position.x += vx * dt * (1 - k); m.position.y += vy * dt * (1 - k); m.scale.setScalar(size * (.55 + .45 * Math.min(1, k * 9) + .30 * k) * (1 - .35 * Math.max(0, k - .6) / .4)); }, 3); }
   // 打撃: pow 0〜1、ang 飛ばす向き。針の束・細い線・輪・火花・きらめきを重ねる
   impact(p, ang, pow, pal) {
     const s = .46 + .66 * pow, q = p.clone(); q.z = .55;
