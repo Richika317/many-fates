@@ -40,6 +40,8 @@ export const kbDamageMul = rep => 100000 + div(3 * (rep - 100000), 10);
 const FREEZE = 90;   // 凍っている長さ
 // 0〜99 の数。試合の状態だけから決まる
 function roll(state, v) { let x = (state.frame * 7919 + v.dmg * 104729 + (v.x + 20000) * 31 + state.pid * 1299709) >>> 0; x = Math.imul(x ^ (x >>> 15), 2246822519) >>> 0; x = Math.imul(x ^ (x >>> 13), 3266489917) >>> 0; return ((x ^ (x >>> 16)) >>> 0) % 100; }
+// ダメージを受ける。2 人だけの試合では 1.2 倍（原作の 1on1）
+function hurt(state, v, dmg) { const d = v.dmg + (state.duel ? div(dmg * 12, 10) : dmg); v.dmg = d > MAX_DMG ? MAX_DMG : d; }
 export function land(state, a, v, h, mul, dir, hx, hy, proj = false, kbMul = mul) {
   // ヒットストップ = INT(ダメージ × 0.65 + 6)。ガード硬直 = INT(ダメージ × 0.8 + 2)、最大 59F。どちらも補正は今はどの技も 1
   const dmg = div(h.dmg * mul, 1000), lag = div((dmg * 65 + 6000) * (h.hl || 100) * (h.elec ? 15 : 10), 1000000);   // 補正 = 技ごとの倍率 hl（％）× 電撃なら 1.5
@@ -51,14 +53,16 @@ export function land(state, a, v, h, mul, dir, hx, hy, proj = false, kbMul = mul
   }
   if (v.st === 'shield') {
     // ガードで受けた: ％は増えず、耐久が減って少し押される。尽きたら割れる
-    v.sh -= div(dmg * GUARD.dmgMul, 10); v.hitstun = div(dmg * 8, 100) + 2 > 59 ? 59 : div(dmg * 8, 100) + 2; v.vx = dir * (40 + div(dmg * 6, 10));
+    // ガード硬直は攻撃の種類で変わる（原作）: 空中攻撃 0.33 倍、スマッシュ 0.725 倍、飛び道具 0.29 倍。空中攻撃や飛び道具はガードされると反撃されやすい
+    const kind = proj ? 290 : /air$/.test(a.move) ? 330 : /smash$/.test(a.move) ? 725 : 1000, st = div(dmg * 8 * kind, 100000) + 2;
+    v.sh -= div(dmg * GUARD.dmgMul, 10); v.hitstun = st > 59 ? 59 : st; v.vx = dir * (40 + div(dmg * 6, 10));
     const gl = div(lag * 67, 100);   // ガードさせたときは 0.67 倍
     if (!proj) { a.hitlag = gl; stopMove(a, 'stopAt'); } v.hitlag = gl;
     state.events.push({k: 'guard', slot: v.slot, x: hx, y: hy, v: dmg});
     if (v.sh <= 0) { v.hitlag = 0; breakGuard(v, state.events); }
     return;
   }
-  v.dmg = v.dmg + dmg > MAX_DMG ? MAX_DMG : v.dmg + dmg; v.lc = 0; v.lt = 0;
+  const real = v.dmg + dmg; hurt(state, v, dmg); v.lc = 0; v.lt = 0;   // 1on1 の 1.2 倍は吹っ飛びの計算に入れない
   // ひるまない時間中: ダメージだけ受けて、技は続く
   const am = v.st === 'attack' ? MOVES[v.char][v.move] : null;
   if (am && am.armor && v.t >= am.armor.f0 && v.t <= am.armor.f1) {
@@ -76,7 +80,7 @@ export function land(state, a, v, h, mul, dir, hx, hy, proj = false, kbMul = mul
   if (h.drag) { v.vx = a.vx; v.vy = h.lift || a.vy; v.ground = false; v.plat = -2; v.hitstun = h.drag; v.st = 'hitstun'; v.t = 0; v.move = ''; v.hitIds = []; v.dk = ''; v.lag = 0; if (!proj) a.hitlag = 2; v.hitlag = 2; state.events.push({k: 'hit', slot: v.slot, x: hx, y: hy, v: dmg}); return; }
   // hook: 弱の先のほうで当てたとき。弱い力で手前へ引き寄せて、次の段が届くようにする（原作の弱の 180° の先端と同じ）
   if (h.hook && (v.x - a.x) * dir > h.hook[0]) h = {...h, angle: 180, kb: h.hook[1]};
-  let kb = knockback(v.dmg, CHARS[v.char].weight, h, kbMul); if (v.st === 'crouch') kb = div(kb * CROUCH_KB, 100);
+  let kb = knockback(real, CHARS[v.char].weight, h, kbMul); if (v.st === 'crouch') kb = div(kb * CROUCH_KB, 100);
   const heat = a.dmg <= HEAT_FROM ? 0 : a.dmg >= HEAT_TO ? HEAT_TO - HEAT_FROM : a.dmg - HEAT_FROM; kb = div(kb * (1000 + div(HEAT_MAX * 10 * heat, HEAT_TO - HEAT_FROM)), 1000);
   // 361: 原作の共通の角度。弱い攻撃は地面に立ったまま真横へ押され、強くなるほど浮く（空中の相手は 45°）
   const ang = h.angle !== 361 ? h.angle : !v.ground ? 45 : kb < 60 ? 0 : kb >= 88 ? 38 : div((kb - 60) * 38, 28);
@@ -157,7 +161,7 @@ export function resolveGrabs(state, inputs, prev) {
   }
   for (const [a, v] of want) {
     if (a.st !== 'grab' || v.partner >= 0 || v.st === 'held' || v.st === 'hold') continue;
-    a.st = 'hold'; a.t = 0; a.vx = 0; a.dk = ''; a.partner = v.slot; a.pc = 0; a.lag = GRABS.hold + div(v.dmg, 10);
+    a.st = 'hold'; a.t = 0; a.vx = 0; a.dk = ''; a.partner = v.slot; a.pc = 0; a.lag = GRABS.hold + div(v.dmg * 17, 100);
     v.st = 'held'; v.t = 0; v.partner = a.slot; v.move = ''; v.hitIds = []; v.charge = 0; v.hitstun = 0; v.dk = ''; v.lag = 0; v.ff = false; v.vx = 0; v.vy = 0; v.pull = 0;
     state.events.push({k: 'grab', slot: a.slot, x: v.x, y: v.y + 1000, v: 0});
   }
@@ -176,7 +180,7 @@ export function resolveGrabs(state, inputs, prev) {
       // 投げの動きに入る。相手が手を離れるのは THROWS[id].at フレーム目（後ろ投げはその瞬間に振り向く）
       a.st = 'throw'; a.t = 0; a.dk = 't' + id; a.lag = THROWS[id].total;
     } else if ((inp & 16) && !(old & 16) && a.pc === 0) {
-      v.dmg = v.dmg + GRABS.pummel > MAX_DMG ? MAX_DMG : v.dmg + GRABS.pummel; a.pc = GRABS.pummelGap;
+      hurt(state, v, GRABS.pummel); a.pc = GRABS.pummelGap;
       state.events.push({k: 'hit', slot: v.slot, x: v.x, y: v.y + 1000, v: GRABS.pummel});
     } else if (a.t >= a.lag) release(a, v);
   }
@@ -262,7 +266,8 @@ export function resolveHits(state) {
   for (const {a, v, h, m, hx, hy, key} of found) {
     // 同じ技を続けて当てるほど弱くなる。1 回の振りにつき記録は 1 つ
     if (a.rep === undefined || a.repT !== a.move + ':' + state.frame) { a.rep = staleMul(a.q, a.move); a.repT = a.move + ':' + state.frame; if (a.hitIds.length === 0) { a.q.push(a.move); if (a.q.length > REPEAT_MEMORY) a.q.shift(); } }
-    const cm0 = m.charge ? 1000 + div((m.charge.bonus || CHARGE_BONUS) * a.charge, m.charge.max) : 1000;
+    // 小ジャンプから出した空中攻撃は 0.85 倍（原作）
+    const cm0 = m.charge ? 1000 + div((m.charge.bonus || CHARGE_BONUS) * a.charge, m.charge.max) : a.sj && /air$/.test(a.move) ? 850 : 1000;
     const mul = div(cm0 * a.rep, 100000), kbMul = div(cm0 * kbDamageMul(a.rep), 100000);
     a.hitIds.push(key);
     // 反撃の構え中に攻撃された: 構えた側は無傷で、攻撃した側が受ける

@@ -29,11 +29,12 @@ test('つかまってから 19F は何もできない', () => {
   const f = hang(); run(f, 1, JUMP); run(f, 1, 0); run(f, 1, ATTACK); run(f, 1, 0); run(f, 1, RIGHT); run(f, LEDGE.lock - 6, 0); assert.equal(f.st, 'ledge'); assert.equal(LEDGE.lock, 19);
   run(f, 1, 0); run(f, 1, JUMP); assert.equal(f.st, 'air'); assert.ok(f.vy > 0);
 });
-test('崖をつかむたびに無敵が短くなり、着地も被弾もせずに 6 回目はつかめない', () => {
+test('崖の無敵は原作の式。着地せずにつかみ直すと無敵なし。7 回目はつかめない', () => {
   const f = spawn(), invs = [];
-  for (let i = 0; i < 5; i++) { hang(f); run(f, LEDGE.noInv, 0); invs.push(f.inv); }
-  for (let i = 1; i < 5; i++) assert.ok(invs[i] < invs[i - 1], invs.join());
-  near(f); run(f, 1, 0); assert.equal(f.st, 'air', '6 回目');
+  for (let i = 0; i < 6; i++) { hang(f); run(f, LEDGE.noInv, 0); invs.push(f.inv); }
+  assert.ok(invs[0] >= 58 && invs[0] <= 64, invs.join()); assert.deepEqual(invs.slice(1), [0, 0, 0, 0, 0]);
+  const h = spawn(); h.dmg = 1200; hang(h); run(h, LEDGE.noInv, 0); assert.ok(h.inv < 22, '％が高いほど短い ' + h.inv);
+  near(f); run(f, 1, 0); assert.equal(f.st, 'air', '7 回目');
 });
 test('着地するか攻撃を受けると、回数は元に戻る', () => {
   const f = hang(hang(hang())); assert.equal(f.lc, 3);

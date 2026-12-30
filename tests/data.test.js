@@ -8,7 +8,7 @@ test('2 キャラが基本性能を整数ですべて持つ', () => {
 });
 test('キャラの性能は設計の値どおり', () => {
   assert.equal(CHARS.astral.walk, 92); assert.equal(CHARS.astral.weight, 106); assert.equal(CHARS.astral.jumpSquat, 3); assert.equal(CHARS.astral.fallMax, 165); assert.equal(CHARS.astral.fastFall, 264);
-  assert.equal(CHARS.elfin.walk, 94); assert.equal(CHARS.elfin.weight, 86); assert.equal(CHARS.elfin.gravity, 9); assert.equal(CHARS.astral.gravity, 10); assert.equal(CHARS.elfin.fallMax, 148);
+  assert.equal(CHARS.elfin.walk, 94); assert.equal(CHARS.elfin.weight, 90); assert.equal(CHARS.elfin.gravity, 7); assert.equal(CHARS.astral.gravity, 8); assert.equal(CHARS.elfin.fallMax, 148);
 });
 test('天空の祭壇は地面と床3枚を持ち、すべて撃墜ラインの内側にある', () => {
   const s = STAGES.altar, b = s.blast;

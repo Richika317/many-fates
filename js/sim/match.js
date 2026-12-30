@@ -14,19 +14,20 @@ const RESPAWN_WAIT = 60;             // 撃墜から復帰までのフレーム
 // drop: 上から降りてくる間（操作できない）、gap: 何人も同時に復活したときの足場の間隔
 export const REVIVE = {drop: 30, max: 300, inv: 120, least: 60, gap: 1700, from: 2600};
 
-export function createMatch({stage, stocks, players}) {
+// duel: 2 人だけの試合。受けるダメージが 1.2 倍（原作の 1on1 と同じ。吹っ飛びやガードには影響しない）
+export function createMatch({stage, stocks, players, duel = false}) {
   const st = STAGES[stage];
-  return {frame: 0, timer: MATCH_FRAMES, stageId: stage, over: false, res: null, events: [], projs: [], pid: 0,
+  return {frame: 0, timer: MATCH_FRAMES, stageId: stage, duel, over: false, res: null, events: [], projs: [], pid: 0,
     fighters: players.map((p, i) => newFighter(i, p.char, st.spawns[i], stocks))};
 }
 
 export function clone(s) {
-  return {frame: s.frame, timer: s.timer, stageId: s.stageId, over: s.over, res: s.res ? {...s.res} : null,
+  return {frame: s.frame, timer: s.timer, stageId: s.stageId, duel: s.duel, over: s.over, res: s.res ? {...s.res} : null,
     events: s.events.map(e => ({...e})), projs: s.projs.map(p => ({...p, hit: [...p.hit]})), pid: s.pid, fighters: s.fighters.map(f => ({...f, hitIds: [...f.hitIds], q: [...f.q]}))};
 }
 
 // 状態の指紋（32bit）。通信で全員の状態が同じか照合するのに使う
-const NUM = ['x', 'y', 'vx', 'vy', 'face', 'plat', 't', 'jumps', 'dmg', 'stocks', 'inv', 'hitlag', 'hitstun', 'gauge', 'dropT', 'lag', 'charge', 'tapX', 'tapY', 'tapD', 'help', 'lastInp', 'di0', 'di1', 'ddx', 'ddy', 'stale', 'staleT', 'sh', 'dmx', 'partner', 'pc', 'lc', 'lgT', 'tkT', 'tkL', 'bi', 'bt', 'bx', 'by', 'fr', 'rs', 'la', 'ls', 'sdT', 'ae', 'gi', 'lt', 'sjq', 'rush', 'rk', 'fi', 'tip', 'rise'];
+const NUM = ['x', 'y', 'vx', 'vy', 'face', 'plat', 't', 'jumps', 'dmg', 'stocks', 'inv', 'hitlag', 'hitstun', 'gauge', 'dropT', 'lag', 'charge', 'tapX', 'tapY', 'tapD', 'help', 'lastInp', 'di0', 'di1', 'ddx', 'ddy', 'stale', 'staleT', 'sh', 'dmx', 'partner', 'pc', 'lc', 'lgT', 'tkT', 'tkL', 'bi', 'bt', 'bx', 'by', 'fr', 'rs', 'la', 'ls', 'sdT', 'ae', 'airT', 'gi', 'lt', 'sjq', 'rush', 'rk', 'fi', 'tip', 'rise'];
 export function hash(s) {
   let h = 2166136261;
   const mix = n => { h = Math.imul(h ^ (n & 0xffff), 16777619); h = Math.imul(h ^ ((n >> 16) & 0xffff), 16777619); };
@@ -48,7 +49,7 @@ export const result = s => s.res;
 function knockOut(f, s) {
   s.events.push({k: 'ko', slot: f.slot, x: f.x, y: f.y, v: 0});
   f.stocks--; f.dmg = 0; f.gauge = 0;
-  f.st = 'dead'; f.t = 0; f.vx = 0; f.vy = 0; f.move = ''; f.hitIds = []; f.hitstun = 0; f.hitlag = 0; f.charge = 0; f.lag = 0; f.ff = false; f.dk = ''; f.airDodged = false; f.help = 0; f.stale = 0; f.staleT = 0; f.sh = GUARD.max; f.q = []; f.noUp = false; f.shot = false; f.pc = 0; f.sj = false; f.lc = 0; f.lgT = 0; f.tkT = 0; f.tkL = 0; f.bt = 0; f.fr = 0; f.rs = 0; f.ls = 0; f.sdT = 0; f.ae = 0; f.gi = 0; f.lt = 0; f.sjq = 0;
+  f.st = 'dead'; f.t = 0; f.vx = 0; f.vy = 0; f.move = ''; f.hitIds = []; f.hitstun = 0; f.hitlag = 0; f.charge = 0; f.lag = 0; f.ff = false; f.dk = ''; f.airDodged = false; f.help = 0; f.stale = 0; f.staleT = 0; f.sh = GUARD.max; f.q = []; f.noUp = false; f.shot = false; f.pc = 0; f.sj = false; f.lc = 0; f.lgT = 0; f.tkT = 0; f.tkL = 0; f.bt = 0; f.fr = 0; f.rs = 0; f.ls = 0; f.sdT = 0; f.ae = 0; f.airT = 0; f.gi = 0; f.lt = 0; f.sjq = 0;
   f.ground = false; f.plat = -2;
 }
 

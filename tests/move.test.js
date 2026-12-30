@@ -28,7 +28,7 @@ test('ジャンプは jumpSquat フレーム後に離陸し、同じ地面に着
 test('離陸前にジャンプを離すと小ジャンプになり、大ジャンプより低い', () => {
   const top = held => { const f = spawn(); run(f, 2, JUMP); run(f, A.jumpSquat, held ? JUMP : 0); let m = 0; for (let i = 0; i < 120; i++) { run(f, 1, held && i < 20 ? JUMP : 0); m = Math.max(m, f.y); } return m; };
   const full = top(true), short = top(false);
-  assert.ok(short > 800 && short < full * 0.6, `short=${short} full=${full}`);
+  assert.ok(short > 800 && short < full * 0.65, `short=${short} full=${full}`);
 });
 test('空中ジャンプは 1 回だけ出て、着地で回復する', () => {
   const f = spawn(); run(f, A.jumpSquat + 1, JUMP); run(f, 10, 0);

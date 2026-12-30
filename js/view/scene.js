@@ -1,8 +1,9 @@
 // レンダラー、光、空、カメラ。カメラは全員が収まるように自動で寄り引きする
 import {gamen} from '../../ra/cel2.js';
 import * as THREE from 'three';
+import {FOV, follow} from './camera.js';
 
-const FOV = 30, CAM_X = 9.5, CAM_Y0 = -3, CAM_Y1 = 8, MIN_W = 8.5, MIN_H = 5;
+
 
 // 光のにじみ: エフェクトだけを小さな画面に描き、何段階もぼかして元の絵に重ねる（空やキャラは白くならない）
 const FS = 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}';
@@ -50,13 +51,7 @@ export function createScene(canvas) {
   }
   // 生きている全員が入る枠を求め、そこへなめらかに寄せる
   function frameCamera(fighters, dt) {
-    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, n = 0;
-    for (const f of fighters) { if (f.st === 'dead') continue; n++; const x = THREE.MathUtils.clamp(f.x / 1000, -CAM_X, CAM_X), y = THREE.MathUtils.clamp(f.y / 1000 + (f.st === 'revive' ? 2.4 : 0), CAM_Y0, CAM_Y1); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
-    if (!n) { x0 = -4; x1 = 4; y0 = 0; y1 = 3; }
-    const w = Math.max(MIN_W, x1 - x0 + 5), h = Math.max(MIN_H, y1 - y0 + 4.2);
-    const tv = Math.tan(FOV * Math.PI / 360), d = Math.max(h / (2 * tv), w / (2 * tv * camera.aspect));
-    const tx = (x0 + x1) / 2, ty = (y0 + y1) / 2 + 1.25, k = cam.ready ? 1 - Math.exp(-dt * 4.5) : 1; cam.ready = true;
-    cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k; cam.d += (d - cam.d) * k;
+    follow(cam, fighters, dt, camera.aspect);
     camera.position.set(cam.x, cam.y + cam.d * .035, cam.d); camera.lookAt(cam.x, cam.y, 0);
   }
   const out = {q: 1, renderer, scene, camera, sun, hemi, resize, frameCamera, render: lit => { renderer.setRenderTarget(null); renderer.render(scene, camera); if (lit) glow.draw(scene, camera, 1); }, snap: () => { cam.ready = false; }};

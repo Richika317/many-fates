@@ -88,7 +88,8 @@ export class Cpu {
     // ねらう相手: 生きている中でいちばん近い人
     let foe = null, best = 1e12;
     for (const f of state.fighters) { if (f === me || f.st === 'dead' || f.stocks <= 0) continue; const d = Math.abs(f.x - me.x) + Math.abs(f.y - me.y) * .5 + (f.st === 'revive' ? 1e6 : 0); if (d < best) { best = d; foe = f; } }
-    if (!foe) return 0;
+    // 相手が全員、復活を待っている間: 足場に出てくるものとして動く（何もしないと、場外にいるときに落ちてしまう）
+    if (!foe) { const w = state.fighters.find(f => f !== me && f.stocks > 0); if (!w) { if (me.ground) return 0; } foe = {...(w || me), x: st.respawn.x, y: st.respawn.y, vx: 0, vy: 0, st: 'revive', move: '', ground: false, hitstun: 0, hitlag: 0}; }
     const dx = foe.x - me.x, dy = foe.y - me.y, dist = Math.abs(dx), dir = dx >= 0 ? 1 : -1, toward = dir > 0 ? RIGHT : LEFT, away = dir > 0 ? LEFT : RIGHT;
     const mid = (g.x0 + g.x1) / 2, under = me.y < g.y && me.x > g.x0 && me.x < g.x1;   // under: 台の真下にいる。このときは外へ出てから上がる
     const home = (me.x < mid) !== under ? RIGHT : LEFT, off = me.x < g.x0 || me.x > g.x1;

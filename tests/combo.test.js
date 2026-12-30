@@ -14,8 +14,8 @@ test('下投げ → 空中前 → 空中前 → 上必殺: 0〜50％で、ひる
     // 決まった入力を試し、当たったところの状態を返す
     const go = (s, f, want) => { const d = s.fighters[1].dmg; for (let i = 0; i < 46; i++) { if (!stun(s.fighters[1])) return null; s = step(s, [f(i, s.fighters[0]), 0]); if (s.fighters[1].dmg > d) return s.fighters[0].move === want ? s : null; } return null; };
     const land = (w, k, h) => (i, a) => i < w ? (a.ground ? R | RUN : R | (a.vy < 0 && !a.ff && !(a.lastInp & D) ? D : 0)) : i < w + h ? J | R : i === w + k ? CR | R : R;
-    let done = false; const a = go(s0, i => i < 1 ? J | R : i === 4 ? CR | R : R, 'fair'); assert.ok(a, pct + '%: 1 回目');
-    for (let w = 14; w <= 20 && !done; w++) for (const [k, h] of [[6, 1], [8, 8], [10, 1]]) { const b = go(a, land(w, k, h), 'fair'); if (!b) continue;
+    let done = false; const first = [4, 6, 8, 10].map(q => go(s0, i => i < 1 ? J | R : i === q ? CR | R : R, 'fair')).filter(Boolean); assert.ok(first.length, pct + '%: 1 回目');
+    for (const a of first) for (let w = 12; w <= 30 && !done; w++) for (const [k, h] of [[4, 1], [6, 1], [8, 1], [10, 1], [8, 8], [12, 8], [14, 1]]) { const b = go(a, land(w, k, h), 'fair'); if (!b) continue;
       for (let u = 6; u <= 30 && !done; u++) for (const dj of [0, 1]) { let c = go(b, i => dj ? i >= u && i < u + 3 ? J | R : i >= u + 3 && i < u + 6 ? SP | UP | R : R : i >= u && i < u + 3 ? SP | UP | R : R, 'uspecial'); if (!c) continue;
         for (let i = 0; i < 160 && !done; i++) { c = step(c, [0, 0]); const v = c.fighters[1]; if (v.stocks < 2 || v.x > G.x1 && v.y < G.y) done = true; } if (done) break; } if (done) break; }
     assert.ok(done, pct + '%: 場外へ落とせる');

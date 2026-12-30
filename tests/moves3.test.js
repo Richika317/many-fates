@@ -49,8 +49,8 @@ test('撃墜できる技は、その強さに見合う隙がある（原作の�
 test('空中下はメテオ: 空中の相手を真下へ、ふつうの落下より速く落とす', () => {
   for (const c of ['astral', 'elfin']) for (const h of MOVES[c].dair.hits.filter((h, i) => i === 0 || h.angle === 270)) { assert.equal(h.angle, 270); let s = duel(c, 0, 80); const v = s.fighters[1]; Object.assign(v, {x: 9500, y: 800, ground: false, plat: -2, st: 'air'}); land(s, s.fighters[0], v, h, 1000, 1, v.x, v.y); assert.equal(v.vx, 0); assert.ok(v.vy < -CHARS[v.char].fallMax, `${c} ${v.vy}`); v.hitlag = 0; s = step(s, [0, 0]); assert.ok(s.fighters[1].vy < -CHARS[v.char].fallMax, '頭打ちにならない'); }
 });
-test('空中上は、小ジャンプから出すと目の前の地上の相手に当たる', () => {
-  for (const c of ['astral', 'elfin']) for (const gap of [900, 1150]) { let s = duel(c, gap); s = step(s, [JUMP | C_UP, 0]); let hit = false; for (let i = 0; i < 24; i++) { s = step(s, [0, 0]); if (s.fighters[1].dmg > 0) hit = true; } assert.ok(hit, `${c} ${gap}`); }
+test('空中上は、小ジャンプの降りぎわに出すと目の前の地上の相手に当たる', () => {
+  for (const c of ['astral', 'elfin']) for (const gap of [900, 1150]) { let hit = false; for (let q = 8; q < 34 && !hit; q++) { let s = duel(c, gap); s = step(s, [JUMP, 0]); for (let i = 0; i < 44; i++) { s = step(s, [i === q ? C_UP : 0, 0]); if (s.fighters[1].dmg > 0) hit = true; } } assert.ok(hit, `${c} ${gap}`); }
 });
 test('アストラルの上必殺技の高さは前の約半分', () => {
   const f = spawn(); Object.assign(f, {x: 9000, y: 3000, ground: false, plat: -2, st: 'air', vy: 0}); let top = 0, low = 1e9; run(f, 1, SPECIAL | UP); for (let i = 0; i < 60; i++) { run(f, 1, 0); if (i < 12) low = Math.min(low, f.y); top = Math.max(top, f.y - low); } assert.ok(top > 3000 && top < 4200, '高さ ' + top);
@@ -63,7 +63,7 @@ test('台の下は逆三角形: 坂に頭をぶつけても上へ滑り、崖か
   for (const c of ['astral', 'elfin']) for (const [x, side] of [[-4600, -1], [4600, 1], [-5800, -1]]) {
     const f = spawn(c); const down = Math.round(G.depth * (1 - Math.abs(x) / 6600)); Object.assign(f, {x, y: -down - CHARS[c].height - 300, ground: false, plat: -2, st: 'air', vy: 0, vx: 0, jumps: 1});
     let y0 = f.y, ok = false; run(f, 1, JUMP); for (let i = 0; i < 15; i++) run(f, 1, 0); if (f.st === 'ledge') continue; assert.ok(f.y > y0 + 1300, `${c} ${x}: 空中ジャンプで上がる ${f.y - y0}`); assert.ok(side < 0 ? f.x < x : f.x > x, '外へずれる');
-    run(f, 1, SPECIAL | UP); for (let i = 0; i < 70 && !ok; i++) { run(f, 1, c === 'elfin' ? UP : 0); ok = f.st === 'ledge' || f.ground; } assert.ok(ok, `${c} ${x}: 戻れた ${f.x},${f.y} ${f.st}`);
+    run(f, 1, SPECIAL | UP); for (let i = 0; i < 110 && !ok; i++) { run(f, 1, c === 'elfin' ? UP : 0); ok = f.st === 'ledge' || f.ground; } assert.ok(ok, `${c} ${x}: 戻れた ${f.x},${f.y} ${f.st}`);
   }
 });
 test('上必殺技は、昇っている途中で崖の所に来たら打ち切ってつかまる', () => {

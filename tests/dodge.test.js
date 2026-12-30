@@ -24,10 +24,10 @@ test('ガードと前で前方回避: 前へ移動し、終わると振り向く
   assert.equal(f.dk, 'rollF'); run(f, DODGE.rollF.total, 0);
   assert.equal(f.st, 'idle'); assert.ok(f.x > 1400 && f.x < 1900, 'x=' + f.x); assert.equal(f.face, -1);
 });
-test('ガードと後ろで後方回避: 後ろへ移動し、向きはそのまま。隙は前方回避と同じ', () => {
+test('ガードと後ろで後方回避: 後ろへ移動し、向きはそのまま。原作と同じく前方回避より 5F 遅い', () => {
   const f = spawn('astral', 0); f.face = 1; run(f, 1, SHIELD | LEFT);
   assert.equal(f.dk, 'rollB'); run(f, DODGE.rollB.total, 0);
-  assert.equal(f.st, 'idle'); assert.ok(f.x < -1400 && f.x > -1900, 'x=' + f.x); assert.equal(f.face, 1); assert.equal(DODGE.rollB.total, DODGE.rollF.total);
+  assert.equal(f.st, 'idle'); assert.ok(f.x < -1400 && f.x > -1900, 'x=' + f.x); assert.equal(f.face, 1); assert.equal(DODGE.rollB.total, DODGE.rollF.total + 5);
 });
 test('前後回避は台の端で止まり、落ちない', () => { const f = spawn('astral', altar.ground.x1 - 300); f.face = 1; run(f, 1, SHIELD | RIGHT); run(f, 40, 0); assert.equal(f.ground, true); assert.equal(f.x, altar.ground.x1); });
 test('床の上でガードと下を入れると、床を降りずにその場回避になる', () => {
@@ -36,7 +36,7 @@ test('床の上でガードと下を入れると、床を降りずにその場�
 });
 test('空中でガードを押すと空中回避。着地するまで 1 回だけ', () => {
   const f = air(); run(f, 1, SHIELD); assert.equal(f.st, 'dodge'); assert.equal(f.dk, 'air'); assert.equal(f.airDodged, true);
-  run(f, DODGE.air.total, 0); if (!f.ground) { assert.equal(f.st, 'air'); run(f, 1, SHIELD); assert.equal(f.st, 'air', '2 回目は出ない'); }
+  run(f, A.air.n, 0); if (!f.ground) { assert.equal(f.st, 'air'); run(f, 1, SHIELD); assert.equal(f.st, 'air', '2 回目は出ない'); }
   run(f, 300, 0); assert.equal(f.ground, true); assert.equal(f.airDodged, false);
 });
 test('方向を入れた空中回避はその方向へ進む。斜めは速さが変わらないよう縦横を縮める', () => {
@@ -44,7 +44,7 @@ test('方向を入れた空中回避はその方向へ進む。斜めは速さ�
   run(f, 1, 0); const dvx = f.vx, dvy = f.vy; assert.ok(dvx > 0 && dvy > 0); assert.equal(dvx, dvy);
   run(f, 10, 0); assert.ok(f.x > x0 + 1000 && f.y > y0 + 1000);
   const g = air(); run(g, 1, SHIELD | RIGHT); run(g, 1, 0); assert.ok(g.vx > dvx, '真横の方が横の速さは大きい'); assert.equal(g.vy, 0, '進んでいる間は落ちない');
-  assert.ok(DODGE.airDir.total > DODGE.air.total, '方向つきは隙が大きい');
+  assert.ok(A.air.s > A.air.n && A.air.u > A.air.s && A.air.d < A.air.s, '方向つきは隙が大きく、上へ行くほど長い');
 });
 test('空中回避中に着地すると、長めの着地硬直になる', () => {
   const f = air(); while (f.vy > -60) run(f, 1, 0); while (f.y > 900) run(f, 1, 0);
@@ -79,11 +79,12 @@ test('攻撃を受けると、空中回避がもう一度使えるようにな�
   s = step(s, [ATTACK, 0]); for (let i = 0; i < MOVES.astral.jab1.hits[0].f1 + 2; i++) s = step(s, [0, 0]);
   assert.ok(s.fighters[1].dmg > 0); assert.equal(s.fighters[1].airDodged, false);
 });
-test('回避の隙: その場回避は 25F、前後回避は 30F、空中回避は 1 秒以内に終わる', () => {
-  assert.equal(DODGE.spot.total, 25); assert.ok(DODGE.rollF.total === 30 && DODGE.rollB.total === 30); assert.ok(DODGE.air.total === 45 && DODGE.airDir.total <= 58);
+test('回避の隙は原作（アイク・ルフレ）の値: その場 25F、前 30F、後ろ 35F、空中 49 / 51F、横への空中 82 / 86F', () => {
+  assert.deepEqual([DODGE.spot.total, DODGE.rollF.total, DODGE.rollB.total, CHARS.astral.air.n, CHARS.elfin.air.n, CHARS.astral.air.s, CHARS.elfin.air.s], [25, 30, 35, 49, 51, 82, 86]);
+  const f = air(); run(f, 1, SHIELD | RIGHT); assert.equal(f.lag, A.air.s); const g = air(); run(g, 1, SHIELD | UP); assert.equal(g.lag, A.air.u);
 });
 test('その場の空中回避は、それまでの勢いを保ったまま動く', () => {
-  const f = spawn(); run(f, A.jumpSquat + 1, JUMP | RIGHT); run(f, 10, JUMP | RIGHT); const vx = f.vx, vy = f.vy; assert.ok(vx > 80);
+  const f = spawn(); run(f, A.jumpSquat + 1, JUMP | RIGHT); run(f, 10, JUMP | RIGHT); const vx = f.vx, vy = f.vy; assert.ok(vx > 60);
   run(f, 1, SHIELD); assert.equal(f.dk, 'air'); assert.equal(f.vx, vx); assert.equal(f.vy, vy - A.gravity);
   run(f, 5, 0); assert.ok(f.vx >= vx - 15, '横の勢いが残る vx=' + f.vx);
 });
@@ -97,7 +98,7 @@ test('その場回避は終わり際を攻撃で打ち切れる', () => {
   const g = spawn(); run(g, 1, SHIELD | DOWN); run(g, DODGE.spot.cancel, 0); run(g, 1, ATTACK); assert.equal(g.st, 'attack');
 });
 test('空中回避は続けて使っても隙は増えず、当たらない時間だけが減る', () => {
-  const f = spawn(); f.stale = 3; run(f, A.jumpSquat + 1, JUMP); run(f, 6, JUMP); run(f, 1, SHIELD); assert.equal(f.lag, DODGE.air.total); assert.ok(f.di1 < DODGE.air.i1);
+  const f = spawn(); f.stale = 3; run(f, A.jumpSquat + 1, JUMP); run(f, 6, JUMP); run(f, 1, SHIELD); assert.equal(f.lag, A.air.n); assert.ok(f.di1 < A.air.i1);
 });
 test('方向つきの空中回避は、進み終わったあとも勢いが残って流れる', () => {
   const f = spawn(); run(f, A.jumpSquat + 1, JUMP); run(f, 8, JUMP); run(f, 1, SHIELD | RIGHT); run(f, 19, 0);

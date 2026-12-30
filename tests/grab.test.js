@@ -11,13 +11,13 @@ const held = (b = 0) => { let s = play(duel(), 1, GRAB, b); return play(s, GRABS
 test('つかみボタンでつかみが出て、空振りすると隙がある', () => {
   const f = spawn(); run(f, 1, GRAB); assert.equal(f.st, 'grab'); run(f, GRABS.stand.total - 1, 0); assert.equal(f.st, 'grab'); run(f, 1, 0); assert.equal(f.st, 'idle');
 });
-test('つかみの発生と全体: その場 6F/36F、ダッシュ 9F/43F、振り向き 10F/39F', () => {
-  assert.deepEqual([GRABS.stand.f0, GRABS.stand.total, GRABS.dash.f0, GRABS.dash.total, GRABS.pivot.f0, GRABS.pivot.total], [6, 36, 9, 43, 10, 39]);
+test('つかみの発生と全体: その場 7F/37F、ダッシュ 10F/45F、振り向き 11F/40F（原作のアイク・ルフレ）', () => {
+  assert.deepEqual([GRABS.stand.f0, GRABS.stand.total, GRABS.dash.f0, GRABS.dash.total, GRABS.pivot.f0, GRABS.pivot.total], [7, 37, 10, 45, 11, 40]);
   const d = spawn('astral', -3000); run(d, 12, RIGHT | RUN); run(d, 1, RIGHT | RUN | GRAB); assert.equal(d.st, 'grab'); assert.equal(d.dk, 'dash'); assert.ok(d.vx > 0, '走った勢いで滑る');
-  run(d, 42, 0); assert.equal(d.st, 'grab'); run(d, 1, 0); assert.equal(d.st, 'idle');
+  run(d, 44, 0); assert.equal(d.st, 'grab'); run(d, 1, 0); assert.equal(d.st, 'idle');
   const p = spawn('astral', -3000); run(p, 12, RIGHT | RUN); run(p, 1, LEFT | RUN | GRAB); assert.equal(p.st, 'grab'); assert.equal(p.dk, 'pivot'); assert.equal(p.face, -1, '振り向いてつかむ');
   const t = spawn('astral', -3000); run(t, 12, RIGHT | RUN); run(t, 2, LEFT | RUN); assert.equal(t.st, 'turn'); run(t, 1, LEFT | RUN | GRAB); assert.equal(t.dk, 'pivot'); assert.equal(t.face, -1);
-  let s = play(duel(), 1, GRAB); s = play(s, 5); assert.equal(s.fighters[1].st, 'idle', '5F 目はまだ'); s = play(s, 1); assert.equal(s.fighters[1].st, 'held', '6F 目につかむ');
+  let s = play(duel(), 1, GRAB); s = play(s, 6); assert.equal(s.fighters[1].st, 'idle', '6F 目はまだ'); s = play(s, 1); assert.equal(s.fighters[1].st, 'held', '7F 目につかむ');
 });
 test('ガードを押しながら攻撃でも、つかみが出る。ガードからのつかみは発生が 4F 遅い', () => {
   const f = spawn(); run(f, 4, SHIELD); run(f, 1, SHIELD | ATTACK); assert.equal(f.st, 'grab'); assert.equal(f.dk, 'shield');
