@@ -44,3 +44,11 @@ test('ダウン連: 倒れている相手に弱い攻撃を当てると倒れた
   for (let i = 1; i <= 3; i++) { hit(weak); assert.equal(v.st, 'down'); assert.equal(v.lk, i); assert.equal(v.t, 0); assert.ok(v.ground); } hit(weak); assert.equal(v.st, 'hitstun');
   Object.assign(v, {st: 'down', lk: 0, ground: true, plat: -1, dmg: 800}); hit({dmg: 150, angle: 45, kb: 60, kbg: 80}); assert.equal(v.st, 'tumble');
 });
+test('つかんでいる人が横から攻撃されたら、つかまれた人は必ず解放される（どちらの番号がつかんでいても）', () => {
+  for (const [A, V] of [[0, 1], [1, 0]]) for (const mode of ['hold', 'throw']) for (const how of ['hit', 'frozen']) {
+    let s = createMatch({stage: 'summit', stocks: 3, players: [{char: 'astral'}, {char: 'elfin'}, {char: 'astral'}]}); const a = s.fighters[A], v = s.fighters[V];
+    Object.assign(a, {x: 0, face: 1, st: mode, dk: mode === 'throw' ? 'tb' : '', lag: mode === 'throw' ? 40 : 200, t: 1, partner: V}); Object.assign(v, {x: 500, face: -1, st: 'held', partner: A}); s.fighters[2].x = -900; s = step(s, [0, 0, 0]);
+    if (how === 'hit') land(s, s.fighters[2], s.fighters[A], {dmg: 100, angle: 45, kb: 40, kbg: 60}, 1000, 1, 0, 900); else Object.assign(s.fighters[A], {st: 'frozen', lag: 60, t: 0});
+    for (let i = 0; i < 30; i++) s = step(s, [0, 0, 0]); assert.notEqual(s.fighters[V].st, 'held', `${A} ${mode} ${how}`); assert.equal(s.fighters[V].partner, -1); assert.equal(s.fighters[A].partner, -1);
+  }
+});

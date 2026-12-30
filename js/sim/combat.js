@@ -182,7 +182,8 @@ export function resolveGrabs(state, inputs, prev) {
     if (f.partner < 0) continue;
     const holding = s => s === 'hold' || s === 'throw';
     const p = fs[f.partner], ok = p.partner === f.slot && ((holding(f.st) && p.st === 'held') || (f.st === 'held' && holding(p.st)));
-    if (!ok) { if (holding(f.st)) release(f, p); else if (holding(p.st)) release(p, f); else { if (p.partner === f.slot) release(p, f); else release(f, f); } }
+    // つかまれている側を先に見て、その人を必ず放す（つかんでいる側はもう別の状態になっていることがある）
+    if (!ok) { const both = p.partner === f.slot; if (f.st === 'held') release(both ? p : f, f); else if (both && p.st === 'held') release(f, p); else if (holding(f.st)) release(f, p); else if (both) release(p, f); else release(f, f); }
   }
   const want = new Map();
   for (const a of fs) {

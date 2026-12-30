@@ -239,7 +239,7 @@ export class FighterView {
       this.jp = null; if (this.rel) { this.off.x = this.rel.x - f.x / 1000; this.off.y = this.rel.y - f.y / 1000; this.off.z = this.rel.z; this.rel = null; }
       const k = Math.exp(-adt * 11); this.off.x *= k; this.off.y *= k; this.off.z *= k; if (Math.hypot(this.off.x, this.off.y, this.off.z) < .01) this.off = null;
     }
-    g.rotation.z = this.roll;
+    g.rotation.z = this.roll + (f.st === 'stun' ? Math.sin(f.t * .085) * .09 * Math.min(1, f.t / 20) : 0);   // 目を回している間は、ゆっくり左右に揺れる
     // 体の中心で回るように、回したぶん位置をずらす。ヒットストップ中は細かく震える
     const hc = this.h / 2, shake = frozen && f.st !== 'attack' ? Math.sin(f.hitlag * 2.6) * Math.min(.1, .02 + f.hitlag * .006) : 0;
     g.position.set(f.x / 1000 + Math.sin(this.roll) * hc + shake + (this.shiver || 0), f.y / 1000 + hc - Math.cos(this.roll) * hc, 0);
@@ -303,7 +303,7 @@ export class FighterView {
     this.flashT = Math.max(0, this.flashT - dt);
     // 回避で攻撃が当たらない間は、青白く光る
     const ghost = intangible(f), dizzy = f.st === 'stun', am = mv && mv.armor && f.t >= mv.armor.f0 && f.t <= mv.armor.f1, sh = this.k.shared; sh.flashC.value.set(this.glow > 0 ? '#ffe98a' : am ? '#fff6d0' : f.st === 'frozen' ? '#a8dcff' : dizzy ? '#ffe27a' : f.inv > 0 || ghost ? '#bfe4ff' : '#ffffff');
-    sh.flash.value = this.flashT > 0 ? .25 + .17 * this.flashK : this.glow > 0 ? this.glow : am ? (f.t % 6 < 3 ? .3 : .08) : f.st === 'frozen' ? .3 : ghost ? .26 : dizzy ? (Math.floor(f.t / 8) % 2 ? .35 : .1) : f.inv > 0 ? (Math.floor(f.inv / 5) % 2 ? .45 : 0) : 0;
+    sh.flash.value = this.flashT > 0 ? .25 + .17 * this.flashK : this.glow > 0 ? this.glow : am ? (f.t % 6 < 3 ? .3 : .08) : f.st === 'frozen' ? .3 : ghost ? .26 : dizzy ? 0 : f.inv > 0 ? (Math.floor(f.inv / 5) % 2 ? .45 : 0) : 0;
   }
   // 札の文字を変える（CPU のときなど）
   // スミア: 振りの途中、当たる直前の 2 コマだけ腕と武器を長くのばす。当たり判定は、のばさない長さで測る（tools/blades.mjs は __still を立てる）
