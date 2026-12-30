@@ -192,7 +192,9 @@ export class Cpu {
     // 考える間隔。強いほど短い
     if (this.wait > 0) { this.wait--; return this.move; }
     this.wait = T.react + (this.rnd() * T.react * .5 | 0);
-    if (this.chance(T.idle)) { this.move = 0; return 0; }
+    // 弱い CPU は手を出さないことが多いが、続けて見送るのは決まった回数まで（すぐ隣で何秒も棒立ちにならないように）
+    const bored = (this.bore || 0) >= (this.lv === 1 ? 4 : this.lv === 2 ? 3 : 2);
+    if (this.chance(T.idle) && !bored) { this.bore = (this.bore || 0) + 1; this.move = 0; return 0; }
 
     const c = CHARS[me.char], reach = me.char === 'astral' ? 1700 : 1400, hi = foe.dmg >= 900;
     // 空中にいるとき: 相手との位置で空中攻撃を選ぶ
@@ -224,8 +226,8 @@ export class Cpu {
     // 間合いの中: 攻める
     if (dist < reach && Math.abs(dy) < 1100) {
       this.move = 0;
-      if (!this.chance(T.attack)) { if (this.chance(T.guard * .3)) this.press(SHIELD | away, 2, 2); return 0; }
-      const face = dir !== me.face ? toward : 0, r = this.rnd();
+      if (!this.chance(T.attack) && !bored) { this.bore = (this.bore || 0) + 1; if (this.chance(T.guard * .3)) this.press(SHIELD | away, 2, 2); return 0; }
+      this.bore = 0; const face = dir !== me.face ? toward : 0, r = this.rnd();
       if (foe.st === 'shield' && this.chance(T.smart)) { this.press(GRAB | face, 1, 4); return face; }
       if (hi && this.chance(T.smart * .7) && this.bursts(state, slot, foe, 'fsmash')) { this.press(dir > 0 ? C_RIGHT : C_LEFT, 1 + (this.rnd() * 14 | 0), 6); return 0; }   // ％がたまっていれば横スマッシュ
       if (r < .16) this.press(GRAB | face, 1, 4);
