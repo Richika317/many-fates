@@ -47,15 +47,15 @@ test('通常必殺: 小さい火球を飛ばす。後隙は短い', () => {
   const m = MOVES.astral.nspecial; assert.equal(m.shoot.kind, 'ember'); assert.ok(m.total - m.shoot.f <= 16); assert.ok(PROJ.ember.r < PROJ.fire.r && PROJ.ember.dmg < PROJ.fire.dmg);
   let s = mk('astral', 'elfin', 3000); s = play(s, 1, SPECIAL); s = play(s, 45); assert.equal(s.fighters[1].dmg, PROJ.ember.dmg); assert.ok(s.fighters[1].x > 3000);
 });
-test('横必殺: 突っこんで 5 回斬り、6 回目で大きく飛ばす。0〜100％で途中で抜けられない', () => {
+test('横必殺: ちょうど 3 回斬り、3 回目で大きく飛ばす。0〜100％で途中で抜けられない', () => {
   for (const pct of [0, 50, 100]) for (const gap of [900, 1800, 2600]) {
     let s = mk('astral', 'elfin', gap); s.fighters[1].dmg = pct * 10; s = play(s, 1, SPECIAL | RIGHT); let n = 0, free = false, launched = false;
-    s = until(s, 150, 0, 0, t => { const v = t.fighters[1]; n += t.events.filter(e => e.k === 'hit' && e.slot === 1).length; if (n > 0 && n < 6 && v.hitstun <= 0) free = true; if (n === 6 && v.vx > 60) launched = true; });
-    assert.equal(n, 6, `${pct}% ${gap}`); assert.equal(free, false, '途中で抜けられない'); assert.ok(launched);
+    s = until(s, 150, 0, 0, t => { const v = t.fighters[1]; n += t.events.filter(e => e.k === 'hit' && e.slot === 1).length; if (n > 0 && n < 3 && v.hitstun <= 0) free = true; if (n === 3 && v.vx > 60) launched = true; });
+    assert.equal(n, 3, `${pct}% ${gap}`); assert.equal(free, false, '途中で抜けられない'); assert.ok(launched);
   }
 });
 test('横必殺: 当たらなければ、最後まで振って大きな隙が出る。後ろの相手には当たらない', () => {
-  let s = mk('astral', 'elfin', 6400); s = play(s, 1, SPECIAL | RIGHT); let n = 0; s = until(s, 100, 0, 0, t => { if (t.fighters[0].st === 'attack') n++; }); const c = MOVES.astral.sspecial; assert.ok(n >= c.hits[5].f1 + 20, '全体 ' + n); assert.equal(s.fighters[1].dmg, 0);
+  let s = mk('astral', 'elfin', 6400); s = play(s, 1, SPECIAL | RIGHT); let n = 0; s = until(s, 100, 0, 0, t => { if (t.fighters[0].st === 'attack') n++; }); const c = MOVES.astral.sspecial; assert.ok(n >= c.hits[2].f1 + 20, '全体 ' + n); assert.equal(s.fighters[1].dmg, 0);
   let b = mk('astral', 'elfin', -900); b.fighters[0].x = 0; b.fighters[1].x = -900; b.fighters[0].face = 1; b = play(b, 1, SPECIAL | RIGHT); b = play(b, 90); assert.equal(b.fighters[1].dmg, 0, '後ろには当たらない');
 });
 test('上必殺: 当て続けながら上がり、最後に斜め下へたたき落とす', () => {
