@@ -14,11 +14,11 @@ for (const c of ['astral', 'elfin']) {
     const hs = MOVES[c][id].hits.filter(h => !h.free), f0 = Math.min(...hs.map(h => h.f0)) - 1, f1 = Math.max(...hs.map(h => h.f1));
     const s = await p.evaluate(({id, air, f0, f1}) => {
       const g = window.__game, z = {vx: 0, vy: 0, st: 'idle', t: 0, ground: true, plat: -1, move: '', hitlag: 0, charge: 0, hitIds: [], dk: '', lag: 0, noUp: false, jumps: 1, ff: false};
-      let s = structuredClone(g.state); Object.assign(s.fighters[1], z, {x: 6900, y: 0}); Object.assign(s.fighters[0], z, {x: 0, y: air ? 8000 : 0, face: 1}, air ? {st: 'air', ground: false, plat: -2} : {}); g.state = s; g.advance(air ? 4 : 30, true);
+      let s = structuredClone(g.state); Object.assign(s.fighters[1], z, {x: 5500, y: 0, stocks: 3, dmg: 0}); Object.assign(s.fighters[0], z, {x: 0, y: air ? 8000 : 0, face: 1}, air ? {st: 'air', ground: false, plat: -2} : {}); g.state = s; g.advance(air ? 4 : 30, true);
       s = structuredClone(g.state); Object.assign(s.fighters[0], {st: 'attack', move: id, t: 0, hitIds: [], charge: 0, shot: false, vx: 0, vy: 0, x: 0}); g.state = s; const O = []; let why = '';
       for (let q = 0; q < 90; q++) { g.advance(1, true); const f = g.state.fighters[0]; if (f.st !== 'attack' || f.t > f1) break; if (f.t < f0) continue; const w = g.view().views[0].k.nodes.weaponR, V = w.position.constructor, a = w.localToWorld(new V(0, 0, 0)), e = w.localToWorld(new V(0, -.03, 1.12)); O.push([f.t, Math.round((a.x * 1000 - f.x) * f.face), Math.round(a.y * 1000 - f.y), Math.round((e.x * 1000 - f.x) * f.face), Math.round(e.y * 1000 - f.y)]); }
       return O; }, {id, air: AIR.has(id), f0, f1});
-    const S = []; for (let t = f0; t <= f1; t++) { const r = s.find(x => x[0] === t) || s.filter(x => x[0] < t).pop() || s[0]; if (!r) { console.log('測れない', c, id, f0, f1, JSON.stringify(s).slice(0, 200)); break; } S.push(r.slice(1)); } out[c][id] = {f0, s: S};
+    const S = []; for (let t = f0; t <= f1; t++) { const r = s.find(x => x[0] === t) || s.filter(x => x[0] < t).pop() || s[0]; if (!r) { throw new Error('測れない ' + c + '.' + id); } S.push(r.slice(1)); } out[c][id] = {f0, s: S};
   }
   await p.close();
 }

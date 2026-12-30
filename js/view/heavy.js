@@ -53,7 +53,10 @@ export function chain(K, scale = 1, hit = 0, sway = 1) {
   return [...out, ...rest];
 }
 const END = {ftilt: 15, dash: 20, utilt: 17, dtilt: 9, fsmash: 25, usmash: 25, dsmash: 28};
-export const HEAVY = Object.fromEntries(Object.entries(BODY).map(([id, L]) => [id + 'K', {sync: 1, K: chain(L.map(k => [F(k[0]), k.length === 1 ? {B: 1} : pose(k)]), /jab|dtilt/.test(id) ? .7 : 1, END[id], /smash/.test(id) ? 1.25 : 1)}]));
+// スマッシュは、上のキーを書いたあとで発生を遅くした。もとのコマ → いまのコマ。振りかぶりだけを伸ばし、振り抜く瞬間の速さは変えない
+const WARP = {fsmash: [[0, 0], [9, 14], [16, 24], [21, 29]], usmash: [[0, 0], [7, 11], [13, 20], [18, 25]], dsmash: [[0, 0], [6, 9], [9, 14], [13, 18], [16, 21], [20, 27], [24, 31]]};
+const warp = (id, t) => { const W = WARP[id]; if (!W) return t; for (let i = 1; i < W.length; i++) if (t <= W[i][0]) { const [a, x] = W[i - 1], [b, y] = W[i]; return x + (t - a) / (b - a) * (y - x); } const [a, x] = W[W.length - 1]; return t - a + x; };
+export const HEAVY = Object.fromEntries(Object.entries(BODY).map(([id, L]) => [id + 'K', {sync: 1, K: chain(L.map(k => [F(k[0]), k.length === 1 ? {B: 1} : pose(k)]), /jab|dtilt/.test(id) ? .7 : 1, END[id], /smash/.test(id) ? 1.25 : 1).map(([t, p]) => [F(warp(id, t * 60)), p])}]));
 
 // 剣の通り道: [コマ, null, 刃の上下, 刃の左右, 腕ののび, 腕の上下, 腕の左右]。腕と刃を別々に決め、腕が先、刃があと
 // 上下: 0 前、90 真上、180 後ろ、-90 真下。左右: + は剣を持つ側
@@ -67,3 +70,4 @@ export const BLADE = {
   usmash: [[2, null, -80, 50, .82, -66, 44], [7, null, -168, 26, .88, -112, 26], [10, null, -172, 24, .88, -114, 24], [14, null, -160, 12, .93, -72, 10], [16.4, null, -96, 4, .97, -18, 4], [18, null, -18, 0, .98, 34, 0], [20.4, null, 72, 0, .98, 88, 0], [25, null, 168, 0, .95, 118, 0], [33, null, 192, 0, .8, 124, 0]],
   dsmash: [[2, null, -4, 120, .76, -24, 84], [6, null, -2, 172, .82, -26, 112], [9, null, -4, 178, .82, -28, 112], [11.4, null, -10, 122, .94, -30, 44], [13, null, -14, 44, .97, -28, 4], [16, null, -14, -40, .98, -28, -42], [19, null, -8, -34, .86, -24, 10], [22, null, -10, 58, .92, -26, 98], [24, null, -14, 138, .97, -28, 160], [27, null, -14, 206, .98, -28, 206], [34, null, -10, 232, .86, -28, 216]],
 };
+for (const id in WARP) BLADE[id] = BLADE[id].map(k => [warp(id, k[0]), ...k.slice(1)]);

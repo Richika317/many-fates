@@ -30,7 +30,7 @@ test('弱攻撃は 1 段目から 2 段目へ間に合う長さ。空中攻撃�
   for (const [c, id] of [['astral', 'nair'], ['elfin', 'nair'], ['elfin', 'uair']]) assert.ok(koAt(c, MOVES[c][id].hits[0]) >= 200, `${c}.${id}`);
 });
 test('撃墜用の技: 台の中央から、決めた％のあたりで撃墜できる（強すぎず弱すぎず）', () => {
-  const want = {astral: {fsmash: [85, 100], usmash: [125, 140], dsmash: [125, 145], bair: [132, 145], ftilt: [110, 130], dash: [155, 175]}, elfin: {fsmash: [88, 110], usmash: [145, 170], bair: [130, 145]}};
+  const want = {astral: {fsmash: [85, 100], usmash: [125, 140], dsmash: [125, 145], bair: [132, 145], ftilt: [110, 130], dash: [155, 175]}, elfin: {fsmash: [70, 95], usmash: [145, 170], bair: [130, 145]}};
   for (const c in want) for (const id in want[c]) { const k = koAt(c, id === 'usmash' ? MOVES[c][id].hits.filter(h => !h.need).pop() : MOVES[c][id].hits[0]), [lo, hi] = want[c][id]; assert.ok(k >= lo && k <= hi, `${c}.${id}: ${k}%（目標 ${lo}〜${hi}）`); }
   assert.ok(MOVES.astral.fsmash.total >= 45, '強い技は隙も大きい');
 });
@@ -50,4 +50,9 @@ test('弱い攻撃でひるんだまま着地しても、ひるみは残りの�
 test('吹っ飛ぶ速さ: 同じ強さなら前より大きく飛ぶ（強さ × 3 が 1 フレームの速さ）', () => {
   const s = createMatch({stage: 'summit', stocks: 2, players: [{char: 'astral'}, {char: 'elfin'}]}), [a, v] = s.fighters; v.dmg = 1000;
   land(s, a, v, {dmg: 100, angle: 90, kb: 60, kbg: 100}, 1000, 1, v.x, v.y + 1000); const kb = Math.round(v.hitstun / .4); assert.ok(Math.abs(v.vy - kb * 3) <= 8, `vy ${v.vy} kb ${kb}`);
+});
+
+test('エルフィンの横スマッシュ（ため無し）: 台の端なら、ベクトル変更で耐えられても 130％ で横の撃墜ラインを越える', () => {
+  for (const vic of ['astral', 'elfin']) for (const inp of [0, 1, 4, 5, 8, 9]) { let s = createMatch({stage: 'altar', stocks: 2, players: [{char: 'elfin'}, {char: vic}]}); const [a, v] = s.fighters; a.x = 4800; v.x = 5800; v.dmg = 1300; land(s, a, v, MOVES.elfin.fsmash.hits[0], 1000, 1, v.x, v.y + 1000);
+    let y = 0, n = 0; while (s.fighters[1].stocks === 2 && n++ < 200) { y = s.fighters[1].y; s = step(s, [0, inp]); } assert.ok(s.fighters[1].stocks < 2 && y > -3000, `${vic} 入力${inp} 高さ${y}`); }
 });

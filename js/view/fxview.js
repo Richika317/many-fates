@@ -176,7 +176,7 @@ export class FxView {
   }
   // 上スマッシュの竜巻: 判定が消えるまで体のまわりで回り続け、上へほどけて消える
   gales(state, dt) {
-    const T = this.trailT; for (const k in T) if (k.startsWith('tw') && T[k]) { const o = T[k], f = state && state.fighters[o.slot], on = f && f.st === 'attack' && f.move === 'usmash' && f.t <= 35; if (f && f.hitlag <= 0) o.t += dt; if (!on) o.out = (o.out || 0) + dt * 6;
+    const T = this.trailT; for (const k in T) if (k.startsWith('tw') && T[k]) { const o = T[k], f = state && state.fighters[o.slot], on = f && f.st === 'attack' && f.move === 'usmash' && f.t <= 44; if (f && f.hitlag <= 0) o.t += dt; if (!on) o.out = (o.out || 0) + dt * 6;
       const a = Math.min(1, o.t * 9) * (1 - Math.min(1, o.out || 0)); if (a <= 0 && o.t > .1 || !f) { dropShot(this.scene, o.m); T[k] = null; continue; }
       o.m.o.position.set(f.x / 1000, f.y / 1000 + .95, .1); o.m.step({y: f.y + 950, t: 20, life: 72, pw: 1000}, dt, this.v); const s = .55 + .45 * Math.min(1, o.t * 7); o.m.o.scale.set(o.r * s * 1.05, (2.3 + (o.r - 1.15) * 1.6) * s, o.r * s * 1.05); o.m.o.traverse(q => { if (q.isMesh && q.material.uniforms.a) q.material.uniforms.a.value = a; }); }
   }
