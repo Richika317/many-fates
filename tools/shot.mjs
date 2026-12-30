@@ -7,7 +7,7 @@ const out = process.argv[2] || '/tmp/shots';
 const browser = await chromium.launch({executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox']});
 const page = await browser.newPage({viewport: {width: 1280, height: 720}});
 const errors = []; page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); }); page.on('pageerror', e => errors.push('PAGEERROR ' + e.message));
-await page.goto('http://localhost:8765/?manual', {waitUntil: 'load'});
+await page.goto('http://localhost:8765/?manual' + (process.env.Q || ''), {waitUntil: 'load'});
 export const quick = async () => { await page.evaluate(() => window.__game.quick()); await page.waitForFunction(() => window.__game.state !== null, null, {timeout: 120000}); };
 await page.waitForFunction(() => window.__game && window.__game.tick, null, {timeout: 20000}).catch(async () => { console.log('起動に失敗:', errors); await browser.close(); process.exit(1); });
 await page.evaluate(() => window.__game.tick());

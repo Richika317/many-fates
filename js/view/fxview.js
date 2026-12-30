@@ -199,6 +199,7 @@ export class FxView {
   }
   // エルフィンの弱 4 段: 突き出した杖の先端の飾りの真ん中で 火 → 氷 → 雷 → 風 がはじける（大きさは判定の円と同じ）
   burst4(f, pal, tip, a) {
+    if (globalThis.__jab) { const h = MOVES.elfin[f.move].hits[0]; tip = new THREE.Vector3((f.x + f.face * h.x) / 1000, (f.y + h.y) / 1000, tip.z); }   // 試作の速い振りでは、1 コマ前の杖ではなく当たる所ではじけさせる
     const V = THREE.Vector3, v = this.v, h = MOVES.elfin[f.move].hits[0], F = f.face, c = tip.clone(), r = h.r / 1000, dir = F > 0 ? 0 : Math.PI, R = Math.random, k = f.t - a; if (k < 0 || k > 5) return;
     if (k === 0) { v.quad('ring', pal, tip, .18, .5, dir, .18); v.quad('star', pal, c, r * 1.7, r * 1.5, dir, .18, null, 8); this.shake = Math.max(this.shake, f.move === 'jab4' ? .12 : .05); au.sfx(...{fire: ['mr0', {v: .5, rate: 1.3}], ice: ['ice', {v: .55, rate: 1.4}], volt: ['mr2', {v: .5, rate: 1.4}], staff: ['mr3', {v: .7, rate: 1.25}]}[pal]); }
     if (pal === 'fire') { if (k === 0) v.quad('orb', 'fire', c, r * 1.5, r * 1.5, 0, .20, null, 7); if (k < 4) for (let i = 0; i < 4; i++) { const g = R() * 6.3; v.puff(c.clone().add(new V(Math.cos(g) * r * .45, Math.sin(g) * r * .45, 0)), {v: [Math.cos(g) * 2 + F * 2, Math.sin(g) * 1.5 + 1.4], size: .20 + R() * .16, life: .24 + R() * .14, pal: 'fire', grow: .6}); v.spark(c, g, 2 + R() * 5, 'fire'); } }

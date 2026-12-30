@@ -2,7 +2,7 @@
 // 裏で動かせない環境や、動作確認用にコマを手で進めるときは、今までどおりその場で考える
 import {Cpu} from './ai.js';
 const pool = []; let ids = 0;   // 作った Worker は次の試合でも使う
-const get = i => { if (pool[i] !== undefined) return pool[i]; try { const w = new Worker(new URL('./cpuworker.js', import.meta.url), {type: 'module'}), q = {w, ok: false, on: null}; w.onmessage = e => { if (e.data.ready) q.ok = true; else if (q.on) q.on(e.data); }; w.onerror = e => { console.warn('cpu worker', e.message); q.ok = false; q.dead = true; }; return pool[i] = q; } catch (e) { return pool[i] = null; } };
+const get = i => { if (pool[i] !== undefined) return pool[i]; try { const w = new Worker(new URL('./cpuworker.js' + location.search, import.meta.url), {type: 'module'}), q = {w, ok: false, on: null}; w.onmessage = e => { if (e.data.ready) q.ok = true; else if (q.on) q.on(e.data); }; w.onerror = e => { console.warn('cpu worker', e.message); q.ok = false; q.dead = true; }; return pool[i] = q; } catch (e) { return pool[i] = null; } };
 export const wake = n => { for (let i = 0; i < n; i++) get(i); };
 export class CpuLine {
   constructor(lv, seed, slot, live) { this.lv = lv; this.slot = slot; this.here = new Cpu(lv, seed); this.m = new Map(); this.last = 0; this.miss = 0; this.q = live ? get(slot) : null;

@@ -77,6 +77,7 @@ const TIP = new THREE.Vector3(0, -.03, 1.12), GRIP = new THREE.Vector3(0, 0, 0);
 export function point(n, d, w) { n.weaponR.localToWorld(B.copy(TIP)); n.weaponR.localToWorld(C.copy(GRIP)); B.sub(C).normalize(); q.setFromUnitVectors(B, d); const r = Q().slerp(q, w); turn(n.handR, r); }
 // t: 技の何フレーム目か（小数可）
 export function aimWeapon(n, f, t) {
+  if (globalThis.__jab && f.char === 'elfin' && f.move.startsWith('jab')) return;   // 試作の振りは、元の動きのまま
   const K = planOf(f.char, f.move); if (f.skipAim || !K || !n.armR || !n.foreR || !n.handR || !n.weaponR) return;
   const t0 = K[0][0], t1 = K[K.length - 1][0], out = Math.max(9, MOVES[f.char][f.move].total - t1), ts = Math.max(0, t0 - 5), w0 = THREE.MathUtils.clamp(Math.min((t - ts) / Math.min(5, Math.max(2, t0 + 1.5 - ts)), (t1 + out - t) / out), 0, 1), w = w0 * w0 * (3 - 2 * w0); if (w <= 0) return;
   const hits = MOVES[f.char][f.move].hits; n.armR.getWorldPosition(S); n.handR.getWorldPosition(P);
