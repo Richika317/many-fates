@@ -78,6 +78,8 @@ export class Cpu {
     const inp = this.decide(state, slot), me = state.fighters[slot], d = inp & (LEFT | RIGHT | UP | DOWN);
     // 方向を入れた直後の攻撃は「はじきスマッシュ」に化けるので、出さない（スマッシュは撃墜できそうな時に右スティックでだけ振る）
     if (me && me.ground && (inp & ATTACK) && d && (d !== (me.lastInp & (LEFT | RIGHT | UP | DOWN)) || me.tapX <= 4 || me.tapY <= 4) && me.st !== 'hold' && me.st !== 'shield') return inp & ~ATTACK;
+    // 弱が空振りしたら、続きの段を出さない（本家の強い CPU と同じ）
+    if (me && this.lv >= 4 && me.st === 'attack' && /^jab/.test(me.move) && !me.hitIds.length && (inp & ATTACK)) { const m = MOVES[me.char][me.move]; if (m.cancel && me.t >= m.hits[m.hits.length - 1].f1) return inp & ~ATTACK; }
     // 着地と重なって空中攻撃がスマッシュに化けるのを防ぐ（低い％では、右スティックは強攻撃として出す）
     if (me && me.ground && me.st !== 'jumpsquat' && (inp & (C_LEFT | C_RIGHT | C_UP | C_DOWN)) && !(inp & CTILT) && state.fighters.every(f => f === me || f.st === 'dead' || f.dmg < 550)) return inp | CTILT;
     return inp;
