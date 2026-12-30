@@ -12,8 +12,8 @@ test('投げはつかんだ位置から始まり、投げる向きの側で手�
 test('襟元をつかむ手は 1 コマで大きく飛ばず、いつも腕の届くあたりにある', () => {
   each((c, id, g, at) => { for (let t = 1; t <= at; t++) { const a = g(t - 1), b = g(t); assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < .45, c + id + t); assert.ok(Math.hypot(b[0], b[2]) < .85 && b[1] > .3 && b[1] < 1.8, c + id + t); } });
 });
-test('つかんでいる間、相手は持ち上げられている。つかみ攻撃では引き寄せる', () => {
-  for (const c of ['astral', 'elfin']) for (let t = 6; t < 90; t++) assert.ok(gripAt(c, 'hold', '', t, 0, t)[1] > 1.3); assert.ok(gripAt('astral', 'hold', '', 20, 11, 0)[0] < gripAt('astral', 'hold', '', 20, 0, 0)[0] - .08);
+test('つかんでいる間、相手は襟元をつかまれ、床に立ったまま引かれている。つかみ攻撃では引き寄せる', () => {
+  for (const c of ['astral', 'elfin']) for (let t = 6; t < 90; t++) assert.ok(gripAt(c, 'hold', '', t, 0, t)[1] > 1.1); assert.ok(gripAt('astral', 'hold', '', 20, 11, 0)[0] < gripAt('astral', 'hold', '', 20, 0, 0)[0] - .08);
 });
 test('後ろ投げは、手を離す瞬間にちょうど真後ろを向いている', () => { assert.equal(turnAt('b', 0), 0); assert.equal(turnAt('b', THROWS.b.at), 1); assert.equal(turnAt('f', 9), 0); });
 test('必殺技は、ほかの技と使い回さない専用の動きを持つ', () => {

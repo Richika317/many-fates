@@ -17,8 +17,8 @@ const chop = (h, e0 = 34, e1 = -30) => [[st(h.f0 - 6), null, 118, 40, .7], [st(h
 const lift = (h, e0 = -20, e1 = 44) => [[st(h.f0 - 6), null, -58, -36, .8], [st(h.f0 - 1.6), null, e0 - 30, -26, .88], [h.f0, null, e0, -8, .95], [h.f1, null, e1, 10, .97], [h.f1 + 5, null, e1 + 34, 34, .86]];
 const stab = (h, e = -8) => [[st(h.f0 - 7), null, e + 10, 34, .5], [st(h.f0 - 2), null, e + 4, 16, .36], [h.f0, null, e, 0, .96], [h.f1, null, e, 0, .99], [h.f1 + 6, null, e - 4, 0, .8]];
 const PLAN = {
-  jab1: (m, c) => c === 'elfin' ? stab(m.hits[0]) : chop(m.hits[0]), jab3: (m, c) => c === 'elfin' ? chop(m.hits[0], 40, -34) : stab(m.hits[0]), dash: (m, c) => c === 'elfin' ? stab(m.hits[0], -12) : lift(m.hits[0], -34, 30),
-  jab2: m => lift(m.hits[0]), ftilt: m => [[st(m.hits[0].f0 - 8), null, 14, 130, .75], [st(m.hits[0].f0 - 3), null, 20, 120, .85], [m.hits[0].f0, null, -2, 46, .96], [m.hits[0].f1, null, -14, -40, .98], [m.hits[0].f1 + 6, null, -18, -66, .92]], dtilt: m => flat(m.hits[0], 0, 26, -24), getupatk: m => flat(m.hits[0], 0, 50, -40),
+  jab1: (m, c) => c === 'elfin' ? stab(m.hits[0]) : null, jab3: (m, c) => c === 'elfin' ? chop(m.hits[0], 40, -34) : null, dash: (m, c) => c === 'elfin' ? stab(m.hits[0], -12) : lift(m.hits[0], -34, 30),
+  jab2: (m, c) => c === 'elfin' ? lift(m.hits[0]) : null, ftilt: m => [[st(m.hits[0].f0 - 8), null, 14, 130, .75], [st(m.hits[0].f0 - 3), null, 20, 120, .85], [m.hits[0].f0, null, -2, 46, .96], [m.hits[0].f1, null, -14, -40, .98], [m.hits[0].f1 + 6, null, -18, -66, .92]], dtilt: m => flat(m.hits[0], 0, 26, -24), getupatk: m => flat(m.hits[0], 0, 50, -40),
   // 溜めの間は、武器が体の後ろの低い所にある。そこから大きく回して当たる所へ
   fsmash: m => { const c = m.charge.from, a = m.hits[0].f0, b = m.hits[0].f1, u = (a - c) / 12; return [[2, null, 160, 40, .7], [c, null, 204, 26, .85], [c + 2 * u, null, 208, 24, .85], [a - 5 * u, null, 158, 10, .92], [a - 2 * u, null, 92, 4, .96], [a, null, 34, 0, .98], [(a + b) / 2, null, -8, 0, .98], [b, null, -32, 0, .97], [b + 12, null, -34, 0, .95]]; }, fair: m => over(m.hits[0], 0, 20, -44), utilt: m => rise(m.hits[0], 30, 125), usmash: m => { const c = m.charge.from, a = m.hits[0].f0, b = m.hits[0].f1, u = (a - c) / 11; return [[2, null, -90, 50, .8], [c, null, -166, 26, .85], [c + 2 * u, null, -170, 24, .85], [a - 5 * u, null, -110, 8, .92], [a - 2.4 * u, null, -44, 4, .96], [a, null, 26, 0, .98], [(a + b) / 2, null, 92, 0, .98], [b, null, 160, 0, .97], [b + 10, null, 176, 0, .9]]; },
   uair: m => rise(m.hits[0], -38, 135), bair: m => back(m.hits[0], 0, 145, 205), dair: m => down(m.hits[0], 0),
@@ -31,7 +31,7 @@ const ONLY = {
   dspecial: {elfin: () => [[2, null, -10, 110, .8], [6, null, -14, 150, .88], [10, null, -14, 158, .88], [13, null, -4, 70, .95], [15, null, 4, 4, .97], [18, null, 14, -50, .95], [25, null, 18, -66, .9]]},
   nspecial: {elfin: m => { const s = m.shoot.f; return [[s - 8, null, 14, 30, .4], [s - 4, null, 8, 24, .35], [s, null, -4, 0, .97], [s + 9, null, -2, 0, .94]]; }},
   // 切り抜け: 右から左への薙ぎ → 返す刃 → 下から斜め上への斬り上げ
-sspecial: {astral: () => [[4, null, -14, -60, .6], [11.5, null, -16, -122, .66], [13.4, null, -6, -70, .9], [14.8, null, 0, 4, .97], [16.6, null, 4, 84, .98], [18.4, null, 8, 134, .96], [23, null, 14, 152, .92], [26.4, null, 76, 120, .8], [28, null, 64, 44, .93], [29.6, null, 20, 6, .98], [31, null, -20, -26, .98], [32.6, null, -38, -62, .96], [36.5, null, -36, -100, .9], [40, null, -36, -206, .86], [41.8, null, -30, -286, .94], [43.4, null, 8, -350, .98], [45, null, 62, -360, .98], [46.8, null, 100, -372, .96], [56, null, 106, -374, .92], [62, null, 50, -330, .9], [67, null, -18, -300, .85]], elfin: () => [[2, null, 70, 10, .8], [6, null, 96, 0, .92], [10, null, 98, 0, .94], [14, null, 2, 0, .97], [20, null, -3, 0, .95], [26, null, -4, 0, .92]]},
+sspecial: {astral: () => [[4, null, -14, -60, .6], [11.5, null, -16, -122, .66], [14, null, -4, -80, .9], [16, null, 0, 0, .98], [18.4, null, 6, 96, .96], [21, null, 124, 30, .85], [23, null, 34, 4, .98], [25, null, -52, -8, .96], [28, null, -96, 20, .88], [30, null, -6, 4, .98], [32, null, 84, 0, .96], [35, null, 128, 20, .85], [37, null, 32, 4, .98], [39, null, -56, -8, .96], [42, null, 0, 118, .88], [44, null, 0, 4, .98], [46, null, 4, -96, .95], [49, null, -120, 26, .86], [51, null, -78, 8, .94], [52.5, null, -4, 0, .98], [54.5, null, 88, 0, .98], [57, null, 142, 0, .95], [65, null, 146, 4, .9], [72, null, 60, 20, .8], [77, null, -10, 30, .75]], elfin: () => [[2, null, 70, 10, .8], [6, null, 96, 0, .92], [10, null, 98, 0, .94], [14, null, 2, 0, .97], [20, null, -3, 0, .95], [26, null, -4, 0, .92]]},
 };
 // アストラルだけの振り。e は 90 が真上、180 が後ろ、-90 が真下、-180 が後ろ
 const SWORD = {
@@ -44,6 +44,10 @@ const SWORD = {
 };
 // エルフィンの杖
 const ROD = {
+  // スマッシュ。横: 杖を頭の後ろへ引き、前へまっすぐ突き出して雷を放つ。上: 杖を真上へ掲げて風を呼ぶ。下: 高く掲げた杖を床へ突き立てる（6・7 番目は手の高さ）
+  fsmash: m => { const c = m.charge.from, a = m.hits[0].f0; return [[3, null, 60, 30, .6], [c, null, 138, 26, .72], [a - 6, null, 146, 20, .74], [a - 2.5, null, 70, 6, .9], [a, null, 0, 0, .99], [a + 12, null, 0, 0, .98], [a + 18, null, -10, 6, .85]]; },
+  usmash: m => { const c = m.charge.from, a = m.hits[0].f0; return [[3, null, -30, 40, .7], [c, null, -66, 24, .82], [a - 5, null, -60, 18, .86], [a - 2, null, 20, 6, .95], [a, null, 84, 0, .98], [a + 16, null, 92, 0, .98], [a + 22, null, 80, 6, .85]]; },
+  dsmash: m => { const c = m.charge.from, a = m.hits[0].f0; return [[3, null, 84, 6, .6, 10, 10], [c, null, 88, 0, .8, 62, 0], [a - 5, null, 88, 0, .84, 70, 0], [a - 2, null, 88, 0, .84, 20, 0], [a, null, 90, 0, .84, -34, 0], [a + 18, null, 90, 0, .84, -34, 0], [a + 25, null, 84, 6, .7, -20, 6]]; },
   utilt: () => [[1.6, null, -40, 40, .7], [3.6, null, -44, 20, .85], [5, null, 14, 4, .95], [7.5, null, 92, 0, .98], [10, null, 164, 0, .97], [14, null, 196, 0, .9]],
   dtilt: () => [[1.4, null, -10, 100, .7], [3, null, -14, 88, .85], [5, null, -21, 22, .97], [6, null, -21, -16, .98], [9.5, null, -16, -60, .92]],
   nair: () => [[2.4, null, 128, 16, .7], [4, null, 74, 6, .85], [19, null, -430, 6, .85], [22, null, -482, 14, .75]],

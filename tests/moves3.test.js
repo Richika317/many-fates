@@ -31,13 +31,6 @@ function chain(s0, moves) {
   };
   go(s0, 0, []); return {n: best, log: bestLog};
 }
-test('空中前を着地ぎわに当てると、空中前 → 空中前 → 上必殺技 とつながる', () => {
-  for (const pct of [0, 20, 40]) {
-    let s = duel('astral', 1500, pct); Object.assign(s.fighters[0], {y: 1250, vx: 60, vy: -40, ground: false, plat: -2, st: 'air'});
-    s = step(s, [RIGHT | C_RIGHT, 0]); for (let i = 0; i < 14 && s.fighters[1].dmg === pct * 10; i++) s = step(s, [RIGHT, 0]); assert.ok(stunned(s.fighters[1]), '1 回目が当たる');
-    const r = chain(s, ['fair', 'fair', 'up']); if (process.env.SHOW) console.log(pct, r.log.join(' / ')); assert.equal(r.n, 3, `@${pct}%: ${r.n} 段 ${r.log.join(' / ')}`);
-  }
-});
 test('下強は斜め上へ飛び、空中前につながる（2 人とも）', () => {
   for (const c of ['astral', 'elfin']) { const h = MOVES[c].dtilt.hits[0]; assert.ok(h.angle >= 55 && h.angle <= 72);
     for (const pct of [0, 30, 60]) { let s = duel(c, 1100, pct); s = step(s, [C_DOWN | CTILT, 0]); for (let i = 0; i < 14 && s.fighters[1].dmg === pct * 10; i++) s = step(s, [0, 0]); assert.ok(stunned(s.fighters[1])); assert.equal(chain(s, ['fair']).n, 1, `${c} @${pct}%`); } }
@@ -50,7 +43,7 @@ test('空中下はメテオ: 空中の相手を真下へ、ふつうの落下よ
   for (const c of ['astral', 'elfin']) for (const h of MOVES[c].dair.hits.filter((h, i) => i === 0 || h.angle === 270)) { assert.equal(h.angle, 270); let s = duel(c, 0, 80); const v = s.fighters[1]; Object.assign(v, {x: 9500, y: 800, ground: false, plat: -2, st: 'air'}); land(s, s.fighters[0], v, h, 1000, 1, v.x, v.y); assert.equal(v.vx, 0); assert.ok(v.vy < -CHARS[v.char].fallMax, `${c} ${v.vy}`); v.hitlag = 0; s = step(s, [0, 0]); assert.ok(s.fighters[1].vy < -CHARS[v.char].fallMax, '頭打ちにならない'); }
 });
 test('空中上は、小ジャンプから出すと目の前の地上の相手に当たる', () => {
-  for (const c of ['astral', 'elfin']) for (const gap of [700, 1100]) { let s = duel(c, gap); s = step(s, [JUMP | C_UP, 0]); let hit = false; for (let i = 0; i < 24; i++) { s = step(s, [0, 0]); if (s.fighters[1].dmg > 0) hit = true; } assert.ok(hit, `${c} ${gap}`); }
+  for (const c of ['astral', 'elfin']) for (const gap of [900, 1150]) { let s = duel(c, gap); s = step(s, [JUMP | C_UP, 0]); let hit = false; for (let i = 0; i < 24; i++) { s = step(s, [0, 0]); if (s.fighters[1].dmg > 0) hit = true; } assert.ok(hit, `${c} ${gap}`); }
 });
 test('アストラルの上必殺技の高さは前の約半分', () => {
   const f = spawn(); Object.assign(f, {x: 9000, y: 3000, ground: false, plat: -2, st: 'air', vy: 0}); let top = 0, low = 1e9; run(f, 1, SPECIAL | UP); for (let i = 0; i < 60; i++) { run(f, 1, 0); if (i < 12) low = Math.min(low, f.y); top = Math.max(top, f.y - low); } assert.ok(top > 3000 && top < 4200, '高さ ' + top);

@@ -1,4 +1,5 @@
 // 当たり判定、ダメージ、吹っ飛び、ヒットストップ
+import {BLADES} from './blades.js';
 import {div, clamp, cosd, sind} from './fix.js';
 import {CHARS} from './chars.js';
 import {MOVES, GRABS, THROWS} from './moves.js';
@@ -9,7 +10,8 @@ const STUN_MIN = 6;       // ひるみの最低フレーム
 const STUN = 4;           // ひるみ = kb × STUN / 10
 const CROUCH_KB = 85;     // しゃがんでいる相手への吹っ飛ばしは 0.85 倍
 const TUMBLE_KB = 80;
-const RUSH_FROM = 32, RUSH = 4;   // ひるみが 32F をこえた分の 4 割を、はじめの倍速ぶんに回す
+// 原作の実機映像を 1 コマずつ測ると、飛ぶ距離の半分以上を最初の 3 コマほどで進む。ひるみの 35％ ぶんの動きを、はじめの数コマにまとめる
+const RUSH_ALL = 35, RUSH_FROM = 32, RUSH = 4;   // ひるみが 32F をこえた分の 4 割を、はじめの倍速ぶんに回す
 const REPEAT_MEMORY = 9;  // 直近何回ぶんの「当てた技」を覚えておくか
 const HEAT_FROM = 350, HEAT_TO = 1500, HEAT_MAX = 10;   // 自分の％が 35％ を超えると吹っ飛ばしが伸び、150％ で最大 +10％    // これ以上で「吹っ飛び」状態になる
 const MAX_DMG = 9990;     // ％の上限（999.0％）
@@ -62,12 +64,15 @@ export function land(state, a, v, h, mul, dir, hx, hy, proj = false, kbMul = mul
   if (am && am.armor && v.t >= am.armor.f0 && v.t <= am.armor.f1) {
     if (!proj) a.hitlag = lag; v.hitlag = lag; state.events.push({k: 'hit', slot: v.slot, x: hx, y: hy, v: dmg}); return;
   }
-  v.ls = 0;
+  v.ls = 0; v.tip = 0;
   // pin: その場に縫い止める（切り抜けの途中）。空中なら、落ちて外れないよう少しだけ浮かせる
-  if (h.pin) { v.vx = 0; v.vy = v.ground ? 0 : h.pin * 3; v.hitstun = h.pin; v.st = 'hitstun'; v.t = 0; v.move = ''; v.hitIds = []; v.charge = 0; v.ff = false; v.dk = ''; v.lag = 0; const pl = div(lag * 80, 100); a.hitlag = pl; v.hitlag = pl; state.events.push({k: 'hit', slot: v.slot, x: hx, y: hy, v: dmg}); return; }
+  if (h.pin) { if (h.skip && a.t < h.skip) a.t = h.skip;   // 突進の途中で当たったら、そこで最初の斬りへ移る
+    v.vx = h.pull ? clamp(div(a.x + (h.pull === true ? 0 : h.pull * a.face) - v.x, 5), -260, 260) : 0; v.vy = v.ground ? 0 : h.pin * 3; v.hitstun = h.pin; v.st = 'hitstun'; v.t = 0; v.move = ''; v.hitIds = []; v.charge = 0; v.ff = false; v.dk = ''; v.lag = 0; const pl = div(lag * 80, 100); a.hitlag = pl; v.hitlag = pl; state.events.push({k: 'hit', slot: v.slot, x: hx, y: hy, v: dmg}); return; }
   // 氷塊: 決まった確率で凍る。乱数は試合の状態から作る（同じ状態なら必ず同じ結果）
-  if (h.freeze && roll(state, v) < h.freeze) { v.vx = dir * 30; v.vy = v.ground ? 0 : 40; v.hitstun = 0; v.st = 'frozen'; v.t = 0; v.lag = FREEZE; v.move = ''; v.hitIds = []; v.charge = 0; v.ff = false; v.dk = ''; v.hitlag = lag; state.events.push({k: 'hit', slot: v.slot, x: hx, y: hy, v: dmg}, {k: 'freeze', slot: v.slot, x: v.x, y: v.y, v: 0}); return; }
+  if (h.freeze && v.fi === 0 && (h.freeze >= 100 || roll(state, v) < h.freeze)) { v.vx = dir * 30; v.vy = v.ground ? 0 : 40; v.hitstun = 0; v.st = 'frozen'; v.t = 0; v.lag = h.fz ? div(h.fz * mul, 1000) : FREEZE; v.fi = v.lag + 60; v.move = ''; v.hitIds = []; v.charge = 0; v.ff = false; v.dk = ''; v.hitlag = lag; state.events.push({k: 'hit', slot: v.slot, x: hx, y: hy, v: dmg}, {k: 'freeze', slot: v.slot, x: v.x, y: v.y, v: 0}); return; }
   if (h.carry) { v.vx = h.carry.x; v.vy = h.carry.y; v.ground = false; v.plat = -2; v.hitstun = h.carry.n; v.st = 'hitstun'; v.t = 0; v.move = ''; v.hitIds = []; v.charge = 0; v.dk = ''; v.lag = 0; v.hitlag = 0; state.events.push({k: 'hit', slot: v.slot, x: hx, y: hy, v: dmg}); return; }
+  // tip: 当たった相手を剣の先に刺したまま運ぶ（場所は match.js の tipHold が毎コマ合わせる）
+  if (h.tip) { v.tip = a.slot + 1; v.vx = 0; v.vy = 0; v.ground = false; v.plat = -2; v.hitstun = 20; v.st = 'hitstun'; v.t = 0; v.move = ''; v.hitIds = []; v.charge = 0; v.dk = ''; v.lag = 0; if (!proj) a.hitlag = 2; v.hitlag = 2; state.events.push({k: 'hit', slot: v.slot, x: hx, y: hy, v: dmg}); return; }
   if (h.drag) { v.vx = a.vx; v.vy = h.lift || a.vy; v.ground = false; v.plat = -2; v.hitstun = h.drag; v.st = 'hitstun'; v.t = 0; v.move = ''; v.hitIds = []; v.dk = ''; v.lag = 0; if (!proj) a.hitlag = 2; v.hitlag = 2; state.events.push({k: 'hit', slot: v.slot, x: hx, y: hy, v: dmg}); return; }
   let kb = knockback(v.dmg, CHARS[v.char].weight, h, kbMul); if (v.st === 'crouch') kb = div(kb * CROUCH_KB, 100);
   const heat = a.dmg <= HEAT_FROM ? 0 : a.dmg >= HEAT_TO ? HEAT_TO - HEAT_FROM : a.dmg - HEAT_FROM; kb = div(kb * (1000 + div(HEAT_MAX * 10 * heat, HEAT_TO - HEAT_FROM)), 1000);
@@ -82,7 +87,7 @@ export function land(state, a, v, h, mul, dir, hx, hy, proj = false, kbMul = mul
   v.ls = kb > TUMBLE_KB && !v.ground && ha >= DI.minAngle && ha <= 360 - DI.minAngle ? sp : 0; v.la = dir > 0 ? ha : (540 - ha) % 360; v.sdT = 0;
   v.st = kb >= TUMBLE_KB ? 'tumble' : 'hitstun';
   // 強い吹っ飛びほど、はじめが速く、すぐに勢いが抜ける（道すじと飛ぶ距離は同じで、時間だけ縮む）
-  v.rush = v.st === 'tumble' && v.hitstun > RUSH_FROM ? div((v.hitstun - RUSH_FROM) * RUSH, 10) : 0;
+  v.rush = v.st === 'tumble' ? div(v.hitstun * RUSH_ALL, 100) : 0; v.rk = v.st === 'tumble' && v.hitstun > RUSH_FROM ? div((v.hitstun - RUSH_FROM) * RUSH, 10) : 0;
   v.t = 0; v.move = ''; v.hitIds = []; v.charge = 0; v.ff = false; v.lag = 0; v.dk = ''; v.airDodged = false; v.noUp = false; v.sj = false;
   if (!proj) { a.hitlag = lag; stopMove(a, 'stopHit'); } v.hitlag = lag;
   state.events.push({k: 'hit', slot: v.slot, x: hx, y: hy, v: dmg});
@@ -93,8 +98,20 @@ function stopMove(a, key) { const m = a.st === 'attack' ? MOVES[a.char][a.move] 
 // 相手の体（縦長のカプセル。しゃがむと低くなる）に、中心 (hx, hy)・半径 r の円が触れているか
 export function touches(v, hx, hy, r0) {
   const c = CHARS[v.char], top = v.st === 'crouch' ? div(c.height * 6, 10) : c.height;
-  const dx = hx - v.x, dy = hy - clamp(hy, v.y + c.width, v.y + top - c.width), r = r0 + c.width;
+  const dx = hx - v.x, dy = hy - clamp(hy, v.y + c.hurt, v.y + top - c.hurt), r = r0 + c.hurt;
   return dx * dx + dy * dy <= r * r;
+}
+// 武器で殴る技: 画面で武器が通った所だけに当たる。BLADES は見た目の武器の [手もと, 先] を 1 コマずつ測ったもの（tools/blades.mjs）。
+// 1 コマのあいだの動きは 4 つに割って調べ、触れた点を返す
+const THICK = 130;
+export function bladeHit(a, B, v, first = false) {
+  const i = a.t - B.f0; if (i < 1 || i >= B.s.length) return null; const p = B.s[i - 1], q = B.s[i];
+  for (let k = 1; k <= 4; k++) {
+    const g = n => p[n] + div((q[n] - p[n]) * k, 4); if (first && g(2) < 0) continue;   // 出始めのコマで、まだ後ろへ振りかぶっている間は数えない
+    const x0 = a.x + a.face * g(0), y0 = a.y + g(1), x1 = a.x + a.face * g(2), y1 = a.y + g(3);
+    for (let j = 0; j <= 8; j++) { const x = x0 + div((x1 - x0) * j, 8), y = y0 + div((y1 - y0) * j, 8); if (touches(v, x, y, THICK)) return [x, y]; }
+  }
+  return null;
 }
 export const hittable = v => v.st !== 'dead' && v.inv === 0 && !intangible(v);
 
@@ -123,7 +140,7 @@ export function resolveGrabs(state, inputs, prev) {
     for (const v of fs) {
       if (v === a || !hittable(v) || v.partner >= 0 || v.gi > 0 || v.st === 'break' || v.st === 'ledge' || v.st === 'getup') continue;
       const dx = (v.x - a.x) * a.face, dy = v.y - a.y;
-      if (dx < -150 || dx > GRABS.reach + CHARS[v.char].width || dy < -900 || dy > 1100) continue;
+      if (dx < -150 || dx > GRABS.reach + CHARS[v.char].hurt || dy < -900 || dy > 1100) continue;
       if (!best || dx < bd) { best = v; bd = dx; }
     }
     if (best) want.set(a, best);
@@ -184,13 +201,13 @@ function nudge(f, x, y, dist, ground) {
   if (!f.ground) { const ny = f.y + y * d; f.y = ny < ground.y && f.y >= ground.y && f.x >= ground.x0 && f.x <= ground.x1 ? ground.y : ny; }
 }
 // ヒットストップ中の 1 フレーム（match から呼ぶ）: ずらしと、終わる瞬間のベクトル変更
-export function hitlagFrame(f, inp, prev, ground) {
+export function hitlagFrame(f, inp, prev, ground, ev = null) {
   if (f.sdT > 0) f.sdT--;
   if (f.st !== 'hitstun' && f.st !== 'tumble') return;
   const [x, y] = stick(inp), [px, py] = stick(prev);
-  if (f.hitlag > 0) { if ((x !== 0 || y !== 0) && (x !== px || y !== py) && f.sdT === 0) { nudge(f, x, y, SDI.shift, ground); f.sdT = SDI.gap; } return; }
+  if (f.hitlag > 0) { if ((x !== 0 || y !== 0) && (x !== px || y !== py) && f.sdT === 0) { nudge(f, x, y, SDI.shift, ground); f.sdT = SDI.gap; if (ev) ev.push({k: 'sdi', slot: f.slot, x: f.x, y: f.y + 850, v: (x + 1) * 3 + y + 1}); } return; }
   if (x !== 0 || y !== 0) nudge(f, x, y, SDI.auto, ground);
-  applyDI(f, inp);
+  const vx = f.vx, vy = f.vy; applyDI(f, inp); if (ev && (f.vx !== vx || f.vy !== vy)) ev.push({k: 'di', slot: f.slot, x: f.x, y: f.y + 850, v: 0});
 }
 
 // 投げの進行: 離す瞬間まで相手を手元に保ち、その瞬間に飛ばす（resolveGrabs の最後に呼ぶ）
@@ -213,8 +230,20 @@ export function resolveHits(state) {
   const fs = state.fighters, found = [];
   for (const a of fs) {
     if (a.st !== 'attack') continue;
-    const m = MOVES[a.char][a.move];
+    const m = MOVES[a.char][a.move], B = BLADES[a.char] && BLADES[a.char][a.move];
+    if (B) {
+      const on = m.hits.filter(h => !h.free && a.t >= h.f0 && a.t <= h.f1);
+      if (on.length) for (const v of fs) {
+        if (v === a || !hittable(v) || found.some(e => e.a === a && e.v === v)) continue;
+        const c = bladeHit(a, B, v, on.every(h => a.t === h.f0 && h.x >= 0) && !m.hits.some(h => h.f1 === a.t - 1)); if (!c) continue;
+        // いくつかの判定が同時に出ている技（前と後ろなど）は、触れた点にいちばん近いものを使う
+        let h = null, bd = 0; for (const q of on) { const dx = a.x + q.x * a.face - c[0], dy = a.y + q.y - c[1], d = dx * dx + dy * dy; if (!h || d < bd) { h = q; bd = d; } }
+        const key = m.multi ? v.slot + 10 * ((h.as === undefined ? m.hits.indexOf(h) : h.as) + 1) : v.slot;
+        if (!a.hitIds.includes(key)) found.push({a, v, h, m, hx: c[0], hy: c[1], key});
+      }
+    }
     for (const h of m.hits) {
+      if (B && !h.free) continue;
       if (a.t < h.f0 || a.t > h.f1 || (h.need && a.charge < h.need)) continue;
       const hx = a.x + h.x * a.face, hy = a.y + h.y;
       for (const v of fs) {

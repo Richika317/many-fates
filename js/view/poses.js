@@ -1,3 +1,4 @@
+import {SETS} from '../../ra/motion.js';
 import {LAUNCH_POSE} from './launch.js';
 import {GRAPPLE_POSE} from './grapple.js';
 import {bodyClips} from './body.js';
@@ -148,12 +149,11 @@ for (const c of ['astral', 'elfin']) {
       Object.assign(t0, P(30, 32, 28, 34, -38, -60, [2, 74], [-92, 92], front)); Object.assign(t1, P(22, -4, 12, -6, -28, 10, [-104, 84], [24, 14], back)); Object.assign(t1f, P(16, -40, 4, -42, -16, 72, [-108, 90], [30, 6], wide));
       Object.assign(t2w, P(14, -36, -4, -36, -8, 62, [10, 62], [-60, 72], front)); Object.assign(t2, P(24, 4, 18, 6, -36, -8, [22, 24], [-86, 74], back)); Object.assign(t2f, P(34, 30, 36, 30, -48, -46, [26, 12], [-110, 90], back));
       Object.assign(t3w, P(36, -46, 26, -42, -44, 68, [-26, 104], [-94, 94], front)); Object.assign(t3, P(8, -4, -6, -4, -18, 6, [-60, 56], [22, 16], back)); Object.assign(t3f, P(-8, 22, -26, 24, -14, -40, [-30, 30], [18, 12], back)); }
-    E.tripleK = {sync: 1, K: [[f(6), t0], [f(12), {...t0, hips: [34, 36, 0], chest: [32, 38, 0], head: [-46, -68, 0]}], [f(15), t1], [f(18), t1f], [f(23), t1f], [f(26), t2w], [f(29), t2], [f(32), t2f], [f(37), t2f], [f(40), {...t3w, armR: [-20, 0, -40]}], [f(43), t3], [f(46), t3f], [f(56), t3f], [f(66), {...t3f, armR: [-90, 0, -10], chest: [6, 14, 0], hips: [10, 14, 0], head: [-10, -20, 0]}], [f(80), rest]]};
-    // 外れた: 1 回目の切り抜けの姿勢のまま、滑って止まってから立つ（コマ 52 から）
-    E.tripleMiss = {sync: 1, from: 52, K: [[f(3), t1f], [f(11), {...t1f, hips: [36, 30, 0], chest: [30, 30, 0]}], [f(19), {...t0, hips: [16, 10, 0], chest: [14, 8, 0], head: [-18, -10, 0]}], [f(28), rest]]};
-    // ガードされた: 刃がはじかれて、のけぞって踏みとどまる（コマ 47 から）
-    const tb = {hips: [-14, -20, 0], chest: [-20, -24, 0], head: [10, 34, 0], legR: [-30, 0, -8], shinR: [30, 0, 0], legL: [22, 0, 10], shinL: [50, 0, 0], armR: [-120, 0, -60], foreR: [-40, 0, 0], handR: [40, 0, 0], armL: [-20, 0, 50], foreL: [-50, 0, 0]};
-    E.tripleStop = {sync: 1, from: 47, K: [[f(3), tb], [f(12), {...tb, hips: [-8, -14, 0], chest: [-12, -16, 0], armR: [-60, 0, -56]}], [f(21), {...t0, hips: [18, -8, 0], chest: [18, -8, 0], head: [-20, 14, 0]}], [f(32), rest]]};
+    // 横必殺: 身を沈めて溜め → 走り抜けて薙ぐ → 上から → 下から → 上から → 返す薙ぎ → 低く構えて、伸び上がる大きな斬り上げ
+    { const P = (hx, hy, cx, cy, nx, ny, R, L, fr) => ({armR: [-60, 0, -10], foreR: [-30, 0, 0], handR: [40, 0, 0], ...fr, hips: [hx, hy, 0], chest: [cx, cy, 0], head: [nx, ny, 0], legR: [R[0], 0, -8], shinR: [R[1], 0, 0], legL: [L[0], 0, 8], shinL: [L[1], 0, 0]});
+      const back = {armL: [30, 0, 36], foreL: [-40, 0, 0]}, front = {armL: [-58, 0, 6], foreL: [-70, 0, 0]}, wide = {armL: [-30, 0, 44], foreL: [-30, 0, 0]};
+      const up = P(-4, -28, -18, -30, 6, 46, [4, 56], [-54, 64], front), dn = P(30, 26, 32, 28, -46, -42, [26, 18], [-106, 88], back), lo = P(34, -36, 26, -36, -44, 58, [-88, 92], [-22, 84], front), hi = P(-6, 22, -24, 24, -18, -38, [-34, 34], [20, 14], wide), sw = P(24, 34, 20, 34, -34, -56, [26, 16], [-96, 82], back), sf = P(18, -38, 10, -40, -20, 66, [-100, 86], [26, 14], wide), low = P(42, -44, 34, -42, -48, 70, [-34, 118], [-112, 112], front);
+      E.tripleK = {sync: 1, K: [[f(5), t0], [f(11), {...t0, hips: [36, 36, 0], chest: [34, 38, 0], head: [-46, -68, 0]}], [f(15), t1], [f(18), t1f], [f(21), up], [f(23), {...dn, hips: [20, 6, 0], chest: [16, 6, 0], head: [-30, -10, 0], armL: [-14, 0, 20], foreL: [-54, 0, 0]}], [f(25), dn], [f(28), lo], [f(30), {...hi, hips: [12, 2, 0], chest: [2, 2, 0], head: [-26, -4, 0]}], [f(32), hi], [f(35), up], [f(37), {...dn, hips: [20, 6, 0], chest: [16, 6, 0], head: [-30, -10, 0], armL: [-14, 0, 20], foreL: [-54, 0, 0]}], [f(39), dn], [f(42), sw], [f(44), {...sw, hips: [20, 0, 0], chest: [14, 0, 0], head: [-28, 0, 0], legR: [-36, 0, -8], shinR: [54, 0, 0], legL: [-36, 0, 8], shinL: [50, 0, 0], armL: [0, 0, 40]}], [f(46), sf], [f(50), low], [f(53), {...hi, hips: [10, 4, 0], chest: [0, 4, 0], head: [-22, -8, 0], legR: [-70, 0, -10], shinR: [62, 0, 0], legL: [-12, 0, 10], shinL: [52, 0, 0]}], [f(57), {...hi, hips: [-12, 30, 0], chest: [-30, 30, 0], head: [-8, -48, 0], legR: [-52, 0, -10], shinR: [44, 0, 0], legL: [28, 0, 12], shinL: [10, 0, 0]}], [f(66), {...hi, hips: [-12, 32, 0], chest: [-30, 31, 0], head: [-8, -50, 0], legR: [-54, 0, -10], shinR: [48, 0, 0], legL: [28, 0, 12], shinL: [12, 0, 0]}], [f(72), P(14, 14, 10, 14, -18, -22, [-40, 54], [16, 34], back)], [f(81), rest]]}; }
     // 上必殺（10の試練 のアストインパクトの形）: 両手で低く構えて沈む → 1 回大きく切り上げ、その姿勢のまま昇る（足はそろえてばたつかせない）
     // → 頂点で両手を頭上に掲げて反る → 全身を折って叩き切りながら降りる → 片ひざで着地
     const two = {foreR: [-24, 0, 0], handR: [40, 0, 0]}, vW = {...two, hips: [26, -26, 0], chest: [30, -26, 0], head: [-34, 44, 0], legR: [-60, 0, -10], shinR: [112, 0, 0], legL: [-76, 0, 10], shinL: [104, 0, 0], armR: [4, 0, -20], armL: [-10, 0, -30], foreL: [-40, 0, 0]};
@@ -162,13 +162,13 @@ for (const c of ['astral', 'elfin']) {
     const vT = {...two, hips: [-12, 0, 0], chest: [-30, 0, 0], head: [-6, 0, 0], legR: [-46, 0, -5], shinR: [96, 0, 0], legL: [-20, 0, 5], shinL: [88, 0, 0], armR: [-172, 0, -4], foreR: [-50, 0, 0], armL: [-120, 0, 10], foreL: [-60, 0, 0]};
     const vS = {...two, hips: [26, 0, 0], chest: [44, 0, 0], head: [-34, 0, 0], legR: [-66, 0, -6], shinR: [80, 0, 0], legL: [-30, 0, 6], shinL: [86, 0, 0], armR: [-70, 0, 6], foreR: [-8, 0, 0], armL: [-80, 0, -6], foreL: [-10, 0, 0]};
     const vL = {...two, hips: [22, 0, 0], chest: [32, 0, 0], head: [-34, 0, 0], legR: [-112, 0, -10], shinR: [90, 0, 0], legL: [-20, 0, 10], shinL: [100, 0, 0], armR: [-60, 0, 6], foreR: [-10, 0, 0], armL: [-70, 0, -6], foreL: [-12, 0, 0]};
-    E.raveK = {sync: 1, K: [[f(5), vW], [f(9), {...vW, hips: [30, -30, 0], chest: [34, -30, 0]}], [f(13), vU], [f(20), vH], [f(28), vH], [f(33), vT], [f(35), {...vT, chest: [-33, 0, 0]}], [f(39), vS], [f(41), vS], [f(43.5), vL], [f(52), vL], [f(60), {...vL, hips: [16, 0, 0], chest: [20, 0, 0], head: [-20, 0, 0], legR: [-76, 0, -8], shinR: [76, 0, 0], legL: [-4, 0, 8], shinL: [70, 0, 0]}], [f(68), rest]]};
+    E.raveK = {sync: 1, K: [[f(5), vW], [f(9), {...vW, hips: [30, -30, 0], chest: [34, -30, 0]}], [f(13), vU], [f(20), vH], [f(28), vH], [f(33), vT], [f(35), {...vT, chest: [-33, 0, 0]}], [f(39), vS], [f(41), vS], [f(43.5), vL], [f(50), vL], [f(55), {...vL, hips: [16, 0, 0], chest: [20, 0, 0], head: [-20, 0, 0], legR: [-76, 0, -8], shinR: [76, 0, 0], legL: [-4, 0, 8], shinL: [70, 0, 0]}], [f(61), rest]]};
     // 下必殺: 盾を体の前に構えて沈み、肩から押し込むように突進する → 当たったら足を開いて踏みとどまる
     const hW = {hips: [10, 30, 0], chest: [16, 24, 0], head: [-18, -44, 0], legR: [-20, 0, -9], shinR: [66, 0, 0], legL: [-56, 0, 9], shinL: [80, 0, 0], armL: [-60, 0, -10], foreL: [-90, 0, 0], armR: [30, 0, -34], foreR: [-50, 0, 0], handR: [50, 0, 0]};
     const hG = {hips: [34, -20, 0], chest: [28, -18, 0], head: [-46, 32, 0], legR: [28, 0, -8], shinR: [40, 0, 0], legL: [-86, 0, 8], shinL: [84, 0, 0], armL: [-82, 0, -4], foreL: [-60, 0, 0], armR: [52, 0, -28], foreR: [-30, 0, 0], handR: [50, 0, 0]};
     const hR = {...hG, legR: [-80, 0, -8], shinR: [84, 0, 0], legL: [24, 0, 8], shinL: [44, 0, 0]};
     const hE = {hips: [8, -12, 0], chest: [6, -10, 0], head: [-14, 18, 0], legR: [22, 0, -11], shinR: [30, 0, 0], legL: [-52, 0, 11], shinL: [50, 0, 0], armL: [-76, 0, 0], foreL: [-50, 0, 0], armR: [34, 0, -40], foreR: [-40, 0, 0], handR: [40, 0, 0]};
-    E.bashK = {sync: 1, K: [[f(5), hW], [f(9), hG], [f(13), hR], [f(17), hG], [f(21), hR], [f(25), hG], [f(29), hE], [f(35), hE], [f(48), rest]]};
+    E.bashK = {sync: 1, K: [[f(5), hW], [f(9), hG], [f(13), hR], [f(17), hG], [f(21), hR], [f(25), hG], [f(29), hE], [f(33), hE], [f(41), rest]]};
     // ガード: 腰を落とし、剣を体の前に立てて、空いた手で刃の腹を支える
     E.guardP = {hips: [10, -16, 0], chest: [12, -6, 0], head: [-16, 18, 0], legR: [22, 0, -10], shinR: [48, 0, 0], legL: [-46, 0, 10], shinL: [62, 0, 0], armR: [-60, 0, 6], foreR: [-70, 0, 0], handR: [0, 0, 0], armL: [-70, 0, -6], foreL: [-60, 0, 0]};
   } else {
@@ -296,6 +296,15 @@ for (const c of ['astral', 'elfin']) {
   // 地上の剣技は重さを作りこんだもの（heavy.js）に差しかえ、残りの振りも 脚・腰 → 胸 → 腕 の順にずらす
   const M0 = MOVES[staff ? 'elfin' : 'astral']; for (const id of ['ftilt', 'utilt', 'dtilt', 'dash', 'jab1', 'jab2', 'jab3', 'fair', 'bair', 'uair', 'dair', 'fsmash', 'usmash', 'dsmash']) { const e = E[id + 'K']; if (e && e.sync) e.K = chain(e.K, M0[id].hits[0].f0 < 6 ? .6 : .9, Math.max(...M0[id].hits.map(h => h.f1)), staff ? .8 : 1); }
   if (!staff) Object.assign(E, HEAVY);
+  // アストラルの弱 4 段は、10の試練 の通常攻撃の振りをそのまま使う。当たる瞬間を技の発生に合わせて、時間だけ詰める
+  if (!staff) for (const [id, src, hit] of [['jab1', 'k1h', .092], ['jab2', 'k2', .130], ['jab3', 'k3', .162], ['jab4', 'k4', .312]]) {
+    const m = MOVES.astral[id], a = (m.hits[0].f0 + .5) / 60, T = (m.total + 1) / 60, K = SETS.astral[src].K, end = K[K.length - 1][0], out = Math.min(.12, T * .3);
+    const L = K.map(([t, q]) => [t <= hit ? t / hit * a : a + (t - hit) / (end - hit) * (T - out - a), q]).filter(([t], i, all) => i === 0 || t - all[i - 1][0] > 1.01 / 60 || Math.abs(t - a) < 1e-6); for (let i = L.length - 2; i > 0; i--) if (L[i + 1][0] - L[i][0] < 1.01 / 60) L.splice(i, 1); L.push([T, {B: 1}]); E[id + 'K'] = {sync: 1, K: L}; }
+  // エルフィンの下スマッシュ: つま先立ちで杖を高く掲げ（ここで溜める）、ひざを落としながら両手で石突きを床へ突き立てる
+  if (staff) { const F = n => n / 60, m = M0.dsmash, a = m.hits[0].f0, c = m.charge.from, T = m.total, L = (r, sr, l, sl) => ({legR: [r, 0, -10], shinR: [sr, 0, 0], legL: [l, 0, 10], shinL: [sl, 0, 0]}), two = {armR: [-60, 0, -10], foreR: [-30, 0, 0], handR: [40, 0, 0], armL: [-60, 0, 0], foreL: [-40, 0, 0]}, p = (hx, cx, nx, legs) => ({...two, hips: [hx, -8, 0], chest: [cx, -8, 0], head: [nx, 14, 0], ...legs});
+    const hold = p(-10, -20, -14, L(8, 12, -18, 26)), hit = p(38, 34, -42, L(-34, 112, -98, 104)); E.dsmashK = {sync: 1, K: [[F(c * .5), p(10, 8, -16, L(-10, 40, -36, 52))], [F(c), hold], [F(a - 5), p(-12, -24, -18, L(12, 8, -22, 30))], [F(a), hit], [F(a + 4), {...hit, hips: [42, -8, 0], chest: [36, -8, 0]}], [F(a + 18), hit], [F(T - 5), p(14, 12, -20, L(-14, 54, -44, 58))], [F(T + 1), rest]]}; }
+  // 剣の先に刺さって運ばれる体: 腹で「く」の字に折れ、手足は下へ垂れる
+  E.tipP = {hips: [26, 0, 0], chest: [40, 6, 4], head: [24, 6, 8], armR: [-36, 0, -22], foreR: [-20, 0, 0], armL: [-46, 0, 18], foreL: [-16, 0, 0], legR: [-16, 0, -7], shinR: [34, 0, 0], legL: [4, 0, 9], shinL: [44, 0, 0]};
   Object.assign(E, bodyClips(staff), LEDGE_POSE, GRAPPLE_POSE(c), LAUNCH_POSE);
   // 止めの間も体は流れ続ける: 同じ姿勢が続くコマは、振ってきた向きへ少し行き過ぎてから戻す（完全な静止をなくす）
   const LM = {fore: [-150, 5], shin: [-3, 140], leg: [-125, 35], hand: [-80, 110], head: [-50, 50], chest: [-35, 60]};
@@ -315,7 +324,7 @@ const three = (w, s, total, [pw, ps, pf], rates = [26, 44, 12]) => [{until: w, p
 
 export const POSE_OF = {
   astral: {
-    jab1: [{until: 60, pose: 'jab1K', rate: 99}], jab2: [{until: 60, pose: 'jab2K', rate: 99}], jab3: [{until: 60, pose: 'jab3K', rate: 99}],
+    jab1: [{until: 60, pose: 'jab1K', rate: 99}], jab2: [{until: 60, pose: 'jab2K', rate: 99}], jab3: [{until: 60, pose: 'jab3K', rate: 99}], jab4: [{until: 60, pose: 'jab4K', rate: 99}],
     dash: [{until: 60, pose: 'dashK', rate: 99}],
     ftilt: [{until: 60, pose: 'ftiltK', rate: 99}],
     utilt: [{until: 60, pose: 'utiltK', rate: 99}],
@@ -330,7 +339,7 @@ export const POSE_OF = {
     uair: [{until: 60, pose: 'uairK', rate: 99}],
     dair: [{until: 60, pose: 'dairK', rate: 99}],
     nspecial: clip(24, 'emberK', .15),
-    sspecial: [{until: 78, pose: 'tripleK', rate: 99}],
+    sspecial: [{until: 90, pose: 'tripleK', rate: 99}],
     uspecial: [{until: 70, pose: 'raveK', rate: 99}],
     dspecial: [{until: 46, pose: 'bashK', rate: 99}],
   },

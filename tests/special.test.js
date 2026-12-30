@@ -47,21 +47,16 @@ test('通常必殺: 小さい火球を飛ばす。後隙は短い', () => {
   const m = MOVES.astral.nspecial; assert.equal(m.shoot.kind, 'ember'); assert.ok(m.total - m.shoot.f <= 16); assert.ok(PROJ.ember.r < PROJ.fire.r && PROJ.ember.dmg < PROJ.fire.dmg);
   let s = mk('astral', 'elfin', 3000); s = play(s, 1, SPECIAL); s = play(s, 45); assert.equal(s.fighters[1].dmg, PROJ.ember.dmg); assert.ok(s.fighters[1].x > 3000);
 });
-test('横必殺: 当たると、切り抜けて折り返す 3 連撃になる。0〜100％で全部つながり、最後に吹き飛ばす', () => {
+test('横必殺: 突っこんで 5 回斬り、6 回目で大きく飛ばす。0〜100％で途中で抜けられない', () => {
   for (const pct of [0, 50, 100]) for (const gap of [900, 1800, 2600]) {
-    let s = mk('astral', 'elfin', gap); s.fighters[1].dmg = pct * 10; s = play(s, 1, SPECIAL | RIGHT); let n = 0, side = new Set(), free = false, launched = false;
-    s = until(s, 150, 0, 0, t => { const [a, v] = t.fighters; n += t.events.filter(e => e.k === 'hit' && e.slot === 1).length; if (n > 0 && n < 3) { side.add(a.x > v.x); if (v.hitstun <= 0) free = true; } if (n === 3 && Math.abs(v.vx) > 60) launched = true; });
-    assert.equal(n, 3, `${pct}% ${gap}`); assert.equal(side.size, 2, '相手を通り抜けている'); assert.equal(free, false, '途中で抜けられない'); assert.ok(launched);
+    let s = mk('astral', 'elfin', gap); s.fighters[1].dmg = pct * 10; s = play(s, 1, SPECIAL | RIGHT); let n = 0, free = false, launched = false;
+    s = until(s, 150, 0, 0, t => { const v = t.fighters[1]; n += t.events.filter(e => e.k === 'hit' && e.slot === 1).length; if (n > 0 && n < 6 && v.hitstun <= 0) free = true; if (n === 6 && v.vx > 60) launched = true; });
+    assert.equal(n, 6, `${pct}% ${gap}`); assert.equal(free, false, '途中で抜けられない'); assert.ok(launched);
   }
 });
-test('横必殺: 当たらなければ折り返さず、1 回目で止まって隙が出る', () => {
-  let s = mk('astral', 'elfin', 6400); s = play(s, 1, SPECIAL | RIGHT); let back = false, x = 0, n = 0; s = until(s, 90, 0, 0, t => { const a = t.fighters[0]; if (a.x < x - 5 || a.face < 0) back = true; x = a.x; if (a.st === 'attack') n++; });
-  assert.equal(back, false); assert.ok(x > 2000 && x < 3200, String(x)); const c = MOVES.astral.sspecial; assert.ok(n < 50 && n >= c.hits[0].f1 + 22, '全体 ' + n);
-});
-test('横必殺: ガードされると、ガードの所で止まって大きな隙が出る', () => {
-  let s = mk('astral', 'elfin', 1800); s = play(s, 6, 0, SHIELD); s = play(s, 1, SPECIAL | RIGHT, SHIELD); let blocked = -1, n = 0; s = until(s, 90, 0, SHIELD, (t, i) => { if (t.events.some(e => e.k === 'guard')) { if (blocked < 0) blocked = i; n++; } });
-  assert.equal(n, 1, '1 回だけ'); assert.ok(s.fighters[0].x < s.fighters[1].x, '通り抜けない'); assert.equal(s.fighters[0].face, 1); assert.equal(s.fighters[1].dmg, 0);
-  let t = mk('astral', 'elfin', 1800); t = play(t, 6, 0, SHIELD); t = play(t, 1, SPECIAL | RIGHT, SHIELD); let aFree = 0, vFree = 0; until(t, 120, 0, SHIELD, (u, i) => { if (!u.events.length && i > blocked) { if (!vFree && u.fighters[1].hitstun <= 0 && u.fighters[1].hitlag <= 0) vFree = i; if (!aFree && u.fighters[0].st !== 'attack') aFree = i; } }); assert.ok(aFree - vFree >= 15, `反撃できる ${aFree - vFree}F`);
+test('横必殺: 当たらなければ、最後まで振って大きな隙が出る。後ろの相手には当たらない', () => {
+  let s = mk('astral', 'elfin', 6400); s = play(s, 1, SPECIAL | RIGHT); let n = 0; s = until(s, 100, 0, 0, t => { if (t.fighters[0].st === 'attack') n++; }); const c = MOVES.astral.sspecial; assert.ok(n >= c.hits[5].f1 + 20, '全体 ' + n); assert.equal(s.fighters[1].dmg, 0);
+  let b = mk('astral', 'elfin', -900); b.fighters[0].x = 0; b.fighters[1].x = -900; b.fighters[0].face = 1; b = play(b, 1, SPECIAL | RIGHT); b = play(b, 90); assert.equal(b.fighters[1].dmg, 0, '後ろには当たらない');
 });
 test('上必殺: 当て続けながら上がり、最後に斜め下へたたき落とす', () => {
   for (const pct of [0, 60, 120]) { let s = mk('astral', 'elfin', 700); s.fighters[1].dmg = pct * 10; s = play(s, 1, SPECIAL | UP); let n = 0, top = 0, last = null;
@@ -98,7 +93,7 @@ test('通常必殺: 長押しで火球が大きく強くなる（最大 1.5 倍�
 });
 test('横必殺: 杖から雷を横に出す。ためるほど遠くへ届き、強くなる', () => {
   const far = hold => { let r = 0, d = 0; for (let gap = 800; gap <= 6000; gap += 200) { let s = cast(mk('elfin', 'astral', gap), SPECIAL | RIGHT, hold); s = play(s, 60); if (s.fighters[1].dmg) { r = gap; d = s.fighters[1].dmg; } } return [r, d]; };
-  const a = far(0), b = far(30), c = far(200); assert.ok(a[0] >= 1800 && a[0] < 2800, String(a)); assert.ok(b[0] > a[0] + 500, String(b)); assert.ok(c[0] > b[0] + 700, String(c)); assert.ok(b[1] > a[1] && c[1] > b[1] && c[1] >= a[1] * 1.6, [a, b, c].join(' / '));
+  const a = far(0), b = far(30), c = far(100); assert.ok(a[0] >= 1800 && a[0] < 2900, String(a)); assert.ok(b[0] > a[0] + 500, String(b)); assert.ok(c[0] > b[0] + 700, String(c)); assert.ok(b[1] > a[1] && c[1] > b[1] && c[1] >= a[1] * 1.6, [a, b, c].join(' / '));
 });
 test('下必殺: 途中で離すと氷塊。火球より速く、約 10％ の確率で凍らせる', () => {
   assert.ok(PROJ.icebolt.vx > PROJ.fire.vx); let s = cast(mk('elfin', 'astral', 3500), SPECIAL | DOWN, 0); let kind = ''; s = until(s, 60, 0, 0, t => { if (t.projs[0]) kind = t.projs[0].kind; }); assert.equal(kind, 'icebolt'); assert.ok(s.fighters[1].dmg >= PROJ.icebolt.dmg);

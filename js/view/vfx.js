@@ -7,7 +7,7 @@ const rnd = (a, b) => a + Math.random() * (b - a), V3 = THREE.Vector3;
 // 芯・本体・濃い縁
 export const PAL = {
   volt: ['#fffff0', '#ffe25a', '#e09a18'], sword: ['#fffdf2', '#ffd27a', '#e07a3c'], staff: ['#fbfff0', '#b4ec9a', '#3fae86'], fire: ['#fff4c2', '#ff9a2e', '#c4281c'], ice: ['#ffffff', '#b6e8ff', '#6db4ec'],
-  grav: ['#f7e6ff', '#a566ff', '#34157c'], light: ['#fffef0', '#ffe07a', '#c98a1e'], guard: ['#ffffff', '#9fd4ff', '#3f68d8'], stone: ['#fff6ea', '#b9a7a2', '#8d7f86'], smoke: ['#ffffff', '#fbf3f6', '#cdb8c8'], dust: ['#fffaf8', '#ece2ea', '#c3b6cc'],
+  grav: ['#f7e6ff', '#a566ff', '#34157c'], light: ['#fffef0', '#ffe07a', '#c98a1e'], guard: ['#ffffff', '#9fd4ff', '#3f68d8'], stone: ['#fff6ea', '#b9a7a2', '#8d7f86'], smoke: ['#ffffff', '#fff6f6', '#f0ccd2'], dust: ['#fffaf8', '#ece2ea', '#c3b6cc'],
 };
 const col = c => new THREE.Color(c).convertLinearToSRGB();   // 指定した色がそのまま画面に出るように
 const QUAD = new THREE.PlaneGeometry(2, 2), FLOOR = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);

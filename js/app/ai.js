@@ -119,7 +119,7 @@ export class Cpu {
       if (me.t < 6) return 0;
       if (me.t < 40 && this.chance(.5) && this.lv >= 3) { this.press(ATTACK, 1, 14); return 0; }
       const edge = me.x - mid > 0 ? 1 : -1, r = this.rnd();
-      const d = this.chance(T.smart) ? (foe.dmg > 1100 ? UP : edge > 0 ? RIGHT : LEFT) : [LEFT, RIGHT, UP, DOWN][r * 4 | 0];
+      const d = this.chance(T.smart) ? (foe.dmg > 1700 ? UP : edge > 0 ? RIGHT : LEFT) : [LEFT, RIGHT, UP, DOWN][r * 4 | 0];
       this.press(d, 2, 4); return 0;
     }
     if (me.st !== 'idle' && me.st !== 'walk' && me.st !== 'dash' && me.st !== 'crouch' && me.st !== 'air' && me.st !== 'shield' && me.st !== 'turn') return this.move & (LEFT | RIGHT | RUN);
@@ -168,7 +168,7 @@ export class Cpu {
     }
     // 相手が上にいる: 真下なら上への攻撃、離れていればジャンプで追う
     if (dy > 1300) {
-      if (dist < 900 && dy < 2600 && this.chance(T.attack)) { this.press(hi && this.chance(T.smart) && this.bursts(state, slot, foe, 'usmash') ? C_UP : C_UP | CTILT, 1, 4); this.move = 0; return 0; }
+      if (dist < 900 && dy < 2600 && this.chance(T.attack)) { this.press(hi && this.chance(T.smart * .5) && this.bursts(state, slot, foe, 'usmash') ? C_UP : C_UP | CTILT, 1, 4); this.move = 0; return 0; }
       if (dist < 2600 && this.chance(T.attack * .7)) { this.press(JUMP | toward, dy > 2400 ? 8 : 2, 0); this.move = toward; return toward; }
     }
     // 相手が下の床にいる: 床を降りる
@@ -230,6 +230,7 @@ export class Cpu {
       if (f.slot === slot) continue; const f0 = a.fighters[f.slot]; if (f0.stocks <= 0) continue;
       if (f.stocks < f0.stocks) sc += 6000; else sc += (f.dmg - f0.dmg) * (1 + f0.dmg / 1500);          // ％がたまっている相手への一撃は重く見る
       if (f.st === 'hitstun' || f.st === 'tumble') sc += Math.min(40, f.hitstun) * 3;                   // まだひるんでいる = 続けて当てられる
+      if (f.st === 'tumble') { const c = (g.x0 + g.x1) / 2, out = Math.abs(f.x - c) - Math.abs(f0.x - c); sc += Math.max(-120, Math.min(420, out / 9)); if (f.y > f0.y + 2500 && out < 1500) sc -= 160; }   // 台の外へ向けて横に飛ばすのを好み、真上に飛ばすだけなら点を下げる
       if (f.st === 'held' && f.partner === slot) sc += 160;
       if (f.st === 'down' || f.st === 'stun' || f.st === 'frozen') sc += 120;
       const d = Math.abs(f.x - me.x) + Math.abs(f.y - me.y); if (f.st !== 'dead' && d < near) near = d;
@@ -260,11 +261,11 @@ export class Cpu {
       add('その場回避', [[SHIELD | DOWN, 2], [0, 1]]); add('後ろ回避', [[SHIELD | aw, 2], [0, 1]]); add('前回避', [[SHIELD | tw, 2], [0, 1]]);
       add('弱', [[ATTACK, 1], [0, 9], [ATTACK, 1], [0, 9], [ATTACK, 1], [0, 1]]);
       add('横強', [[ct | CTILT, 1], [0, 1]]); add('上強', [[C_UP | CTILT, 1], [0, 1]]); add('下強', [[C_DOWN | CTILT, 1], [0, 1]]);
-      add('横スマ', [[ct, 1], [0, 1]]); add('上スマ', [[C_UP, 1], [0, 1]]); add('下スマ', [[C_DOWN, 1], [0, 1]]); add('後ろ横スマ', [[ca, 1], [0, 1]]);
+      add('横スマ', [[ct, 1], [0, 1]]); add('強横スマ', [[ct, 16], [0, 1]]); add('走り横スマ', [[tw | RUN, 7], [0, 5], [ct, 1], [0, 1]]); const upOK = foe.y > me.y + 900 ? this.rnd() < .25 : foe.dmg > 2000; if (upOK) add('上スマ', [[C_UP, 1], [0, 1]]); add('下スマ', [[C_DOWN, 1], [0, 1]]); add('後ろ横スマ', [[ca, 1], [0, 1]]);
       add('つかみ', [[GRAB | (dir !== me.face ? tw : 0), 1], [0, 1]]);
       if (me.st === 'dash' && me.tapX > 4) add('ダッシュ攻撃', [[ATTACK | tw | RUN, 1], [0, 1]]);
       // 走りこんでからの技（離れた相手や、飛ばした相手を追いかけて当てる）
-      for (const k of [5, 10]) { add('走り上スマ' + k, [[tw | RUN, k], [C_UP | tw | RUN, 1], [0, 1]]); add('走り攻撃' + k, [[tw | RUN, k + 6], [ATTACK | tw | RUN, 1], [0, 1]]); add('走り小J前' + k, [[tw | RUN, k], [JUMP | ct | tw, 1], [tw, 1, 1]]); add('走り小J上' + k, [[tw | RUN, k], [JUMP | C_UP | tw, 1], [tw, 1, 1]]); add('走り大J上' + k, [[tw | RUN, k], [JUMP | tw, 9], [C_UP | tw, 1], [tw, 1, 1]]); }
+      for (const k of [5, 10]) { if (upOK) add('走り上スマ' + k, [[tw | RUN, k], [C_UP | tw | RUN, 1], [0, 1]]); add('走り攻撃' + k, [[tw | RUN, k + 6], [ATTACK | tw | RUN, 1], [0, 1]]); add('走り小J前' + k, [[tw | RUN, k], [JUMP | ct | tw, 1], [tw, 1, 1]]); add('走り小J上' + k, [[tw | RUN, k], [JUMP | C_UP | tw, 1], [tw, 1, 1]]); add('走り大J上' + k, [[tw | RUN, k], [JUMP | tw, 9], [C_UP | tw, 1], [tw, 1, 1]]); }
       add('走りつかみ', [[tw | RUN, 6], [GRAB | tw | RUN, 1], [0, 1]]);
       add('小J前', [[JUMP | ct, 1], [tw, 1, 1]]); add('小J後', [[JUMP | ca, 1], [tw, 1, 1]]); add('小J上', [[JUMP | C_UP, 1], [tw, 1, 1]]); add('小JN', [[JUMP | ATTACK, 1], [tw, 1, 1]]);
       for (const k of [5, 10, 16]) { add('大J上' + k, [[JUMP | tw, 4 + k], [C_UP | tw, 1], [tw, 1, 1]]); add('大J前' + k, [[JUMP | tw, 4 + k], [ct | tw, 1], [tw, 1, 1]]); }

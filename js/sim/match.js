@@ -4,6 +4,7 @@ import {newFighter, stepMovement, bufferInput, GUARD, LEDGE} from './fighter.js'
 import {resolveHits, resolveGrabs, hitlagFrame, land, touches, hittable} from './combat.js';
 import {MOVES, PROJ} from './moves.js';
 import {CHARS} from './chars.js';
+import {clamp, div} from './fix.js';
 
 export const MATCH_FRAMES = 28800;   // 8 分
 const RESPAWN_WAIT = 60;             // 撃墜から復帰までのフレーム
@@ -22,7 +23,7 @@ export function clone(s) {
 }
 
 // 状態の指紋（32bit）。通信で全員の状態が同じか照合するのに使う
-const NUM = ['x', 'y', 'vx', 'vy', 'face', 'plat', 't', 'jumps', 'dmg', 'stocks', 'inv', 'hitlag', 'hitstun', 'gauge', 'dropT', 'lag', 'charge', 'tapX', 'tapY', 'lastInp', 'di0', 'di1', 'ddx', 'ddy', 'stale', 'staleT', 'sh', 'dmx', 'partner', 'pc', 'lc', 'lgT', 'tkT', 'tkL', 'bi', 'bt', 'bx', 'by', 'fr', 'rs', 'la', 'ls', 'sdT', 'gi', 'lt', 'sjq', 'rush'];
+const NUM = ['x', 'y', 'vx', 'vy', 'face', 'plat', 't', 'jumps', 'dmg', 'stocks', 'inv', 'hitlag', 'hitstun', 'gauge', 'dropT', 'lag', 'charge', 'tapX', 'tapY', 'lastInp', 'di0', 'di1', 'ddx', 'ddy', 'stale', 'staleT', 'sh', 'dmx', 'partner', 'pc', 'lc', 'lgT', 'tkT', 'tkL', 'bi', 'bt', 'bx', 'by', 'fr', 'rs', 'la', 'ls', 'sdT', 'gi', 'lt', 'sjq', 'rush', 'rk', 'fi', 'tip', 'rise'];
 export function hash(s) {
   let h = 2166136261;
   const mix = n => { h = Math.imul(h ^ (n & 0xffff), 16777619); h = Math.imul(h ^ ((n >> 16) & 0xffff), 16777619); };
@@ -102,7 +103,7 @@ function stepProjectiles(s, blast) {
 // 押し合い: 同じ面に立っている 2 人は体が重ならない（回避・受け身・つかみ中などは除く）
 const SOLID = {idle: 1, frozen: 1, walk: 1, dash: 1, turn: 1, crouch: 1, jumpsquat: 1, land: 1, shield: 1, shieldoff: 1, attack: 1, grab: 1, throw: 1, stun: 1, down: 1, hitstun: 1};
 const PUSH_GAP = 60, PUSH_MAX = 120;
-const cutting = f => f.st === 'attack' && !!MOVES[f.char][f.move].cut;   // 切り抜け中は相手をすり抜ける
+const cutting = f => f.st === 'attack' && !!MOVES[f.char][f.move].flash;   // 切り抜け中は相手をすり抜ける
 function pushApart(fs) {
   for (let i = 0; i < fs.length; i++) for (let j = i + 1; j < fs.length; j++) {
     const a = fs[i], b = fs[j];
@@ -114,6 +115,16 @@ function pushApart(fs) {
   }
 }
 // 崖奪い: 同じ崖に 2 人つかまったら、先にいたほうが弾き出される。一度奪われた人は、着地か被弾まで奪われない
+// 剣の先に刺さっている相手を、刃先の場所に合わせて運ぶ。技が終わる・受けた側が別の状態になると外れる
+const BODY = 850;   // 体のまん中の高さ
+function tipHold(s) {
+  for (const v of s.fighters) {
+    if (!v.tip) continue; const a = s.fighters[v.tip - 1], m = a && a.st === 'attack' ? MOVES[a.char][a.move] : null;
+    if (!m || !m.tip || a.t >= m.tip.end || v.st !== 'hitstun') { v.tip = 0; continue; }
+    const K = m.tip.path; let i = 0; while (i < K.length - 2 && a.t >= K[i + 1][0]) i++; const [t0, x0, y0] = K[i], [t1, x1, y1] = K[i + 1], u = clamp(a.t, t0, t1) - t0, d = t1 - t0;
+    v.x = a.x + a.face * (x0 + div((x1 - x0) * u, d)); v.y = a.y + y0 + div((y1 - y0) * u, d) - BODY; v.vx = 0; v.vy = 0; v.ground = false; v.plat = -2; v.face = -a.face; if (v.hitstun < 6) v.hitstun = 6;
+  }
+}
 function ledgeTrump(s) {
   const fs = s.fighters;
   for (let i = 0; i < fs.length; i++) for (let j = i + 1; j < fs.length; j++) {
@@ -138,14 +149,17 @@ export function stepMut(s, inputs) {
     if (f.st === 'dead') {
       f.t++;
       if (f.stocks > 0 && f.t >= RESPAWN_WAIT) respawn(f, stage);
-    } else if (f.hitlag > 0) { f.hitlag--; bufferInput(f, inp, f.lastInp); hitlagFrame(f, inp, f.lastInp, stage.ground); }
+    } else if (f.hitlag > 0) { f.hitlag--; bufferInput(f, inp, f.lastInp); hitlagFrame(f, inp, f.lastInp, stage.ground, s.events); }
     else {
       stepMovement(f, inp, f.lastInp, stage, s.events);
-      if (f.rush > 0) { if (f.st === 'tumble' && !f.ground) { f.rush--; stepMovement(f, inp, inp, stage, s.events); } else f.rush = 0; }   // 飛び出しの倍速
+// 飛び出しの倍速: 1 コマに最大 5 コマぶん進む。ひるみの長さは rk のぶんだけ縮む
+      for (let n = 0; n < 4 && f.rush > 0; n++) { if (f.st !== 'tumble' || f.ground) { f.rush = 0; break; } f.rush--; stepMovement(f, inp, inp, stage, s.events); if (f.rk > 0) f.rk--; else if (f.st === 'tumble') f.hitstun++; }
     }
     if (f.rs === 1) { if (f.inv === 0) f.rs = 0; else if (f.st === 'attack' || f.st === 'shield' || f.st === 'dodge' || f.st === 'grab') { f.rs = 0; if (f.inv > RESPAWN_ACT_INV) f.inv = RESPAWN_ACT_INV; } }
+    if (f.fi > 0) f.fi--;
     f.lastInp = inp;
   }
+  tipHold(s);
   pushApart(s.fighters);
   ledgeTrump(s);
   resolveHits(s);

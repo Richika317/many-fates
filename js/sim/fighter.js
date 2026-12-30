@@ -58,7 +58,7 @@ export const warping = f => { if (f.st !== 'attack') return false; const mv = MO
 export const intangible = f => (f.st === 'dodge' && f.t >= f.di0 && f.t <= f.di1) || warping(f);   // ワープ中は姿が無い
 
 export function newFighter(slot, charId, spawn, stocks) {
-  return {slot, char: charId, x: spawn.x, y: spawn.y, vx: 0, vy: 0, rush: 0, face: spawn.x > 0 ? -1 : 1, ground: true, plat: -1,
+  return {slot, char: charId, x: spawn.x, y: spawn.y, vx: 0, vy: 0, rush: 0, rk: 0, fi: 0, tip: 0, rise: 0, face: spawn.x > 0 ? -1 : 1, ground: true, plat: -1,
     st: 'idle', t: 0, jumps: 1, dmg: 0, stocks, inv: 0, hitlag: 0, hitstun: 0, move: '', hitIds: [], gauge: 0,
     dropT: 0, lag: 0, ff: false, charge: 0, chold: 0, tapX: 99, tapY: 99,
     dk: '', di0: 0, di1: 0, ddx: 0, ddy: 0, airDodged: false, stale: 0, staleT: 0, dmx: 0, sh: GUARD.max, q: [], shot: false, noUp: false, partner: -1, pc: 0, sj: false, lc: 0, lgT: 0, tkT: 0, tkL: 0, bi: 0, bt: 0, bx: 99, by: 99, fr: 0, rs: 0, la: 0, ls: 0, sdT: 0, gi: 0, lt: 0, sjq: 0, lastInp: 0};
@@ -148,13 +148,9 @@ function attackControl(f, I, P, c) {
 function specialMove(f, ix = 0, iy = 0, ev = null, g = null) {
   if (f.st !== 'attack') return false;
   const m = MOVES[f.char][f.move], mv = m.move;
-  if (m.cut) {
-    const C = m.cut, last = C.slash[2][1];
-    if (f.t === C.slash[0][1] + 1 && f.hitIds.length === 0) f.t = C.miss;        // 外れた: 折り返さずに隙を出す
-    else if (f.t === last + 1 && f.hitIds.length > 0 && f.vx !== 0) f.t = C.done;   // 3 連撃を出し切ったあとの隙は少し短い
-    if (f.t < C.hang || f.t > last + 4) { if (f.t > last) f.vx = approach(f.vx, 0, 110); return false; }
-    if (f.t === C.turn[0] || f.t === C.turn[1]) f.face = -f.face;
-    f.vx = C.slash.some(([a, b]) => f.t >= a && f.t <= b) ? f.face * C.vx : approach(f.vx, 0, 160); f.vy = 0; return true;
+  const fl = m.flash; if (fl) {
+    if (f.t < 6 || f.t > fl.end) { if (f.t > fl.end) f.vx = approach(f.vx, 0, 60); return false; }
+    f.vx = f.t < fl.f0 ? approach(f.vx, 0, 60) : f.t <= fl.f1 && f.hitIds.length === 0 ? f.face * fl.vx : f.face * fl.step; f.vy = 0; return true;
   }
   const dv = m.dive; if (dv && g && !f.ground && f.t >= dv.from && f.t <= dv.hold + 1 && f.x > g.x0 && f.x < g.x1 && f.y > g.y) { if (f.t > dv.hold) f.t = dv.hold; f.vx = f.face * dv.vx; f.vy = dv.vy; f.ff = true; return true; }
   if (mv && mv.hang && f.t > mv.f1 && f.t <= mv.hang) { f.vx = approach(f.vx, 0, 12); f.vy = 12; return true; }   // 頂点で少し止まって、振り下ろす
@@ -260,7 +256,7 @@ function ledgeControl(f, I, P, c, stage) {
     // 崖上がり攻撃: 台の上に上がって攻撃する。判定が消えるまで無敵
     f.x = ex + f.face * LEDGE.atkX; f.y = g.y; f.ground = true; f.plat = -1; f.lc = 0; f.jumps = 1;
     f.st = 'attack'; f.move = 'getupatk'; f.t = 0; f.hitIds = []; f.charge = 0; f.shot = false; f.inv = MOVES[f.char].getupatk.hits[0].f1;
-  } else if (I.jump && !P.jump) { off(); f.vy = c.jumpV; f.vx = f.face * 70; f.inv = LEDGE.jumpInv; }
+  } else if (I.jump && !P.jump) { off(); f.vy = c.jumpV; f.rise = 4; f.vx = f.face * 70; f.inv = LEDGE.jumpInv; }
   else if (I.shield && !P.shield) { f.st = 'getup'; f.dk = 'roll'; f.t = 0; f.lag = LEDGE.roll; f.inv = LEDGE.roll; }
   else if ((freshX && I.x === f.face) || (freshY && I.y > 0)) { f.st = 'getup'; f.dk = 'up'; f.t = 0; f.lag = LEDGE.up; f.inv = LEDGE.up; }
   else if ((freshX && I.x === -f.face) || (freshY && I.y < 0) || f.t >= LEDGE.hang) { off(); f.inv = 0; if (I.x === -f.face) f.vx = -f.face * 60; }
@@ -322,7 +318,7 @@ function move(f, inp, prevInp, stage, ev, use) {
       f.vx = approach(f.vx, 0, c.friction >> 1);
       if (f.t >= c.jumpSquat) {
         const full = I.jump && f.sjq === 0; f.sjq = 0;
-        leaveGround(f); f.st = 'air'; f.vy = full ? c.jumpV : c.shortV; f.jumps = 1; f.sj = !full;
+        leaveGround(f); f.st = 'air'; f.vy = full ? c.jumpV : c.shortV; f.rise = full ? 4 : 0; f.jumps = 1; f.sj = !full;
         f.vx = clamp(f.vx, -c.airSpeed, c.airSpeed);
         if (ev) ev.push({k: 'jump', slot: f.slot, x: f.x, y: f.y, v: 0});
       }
@@ -429,10 +425,12 @@ function move(f, inp, prevInp, stage, ev, use) {
       else { f.x = clamp(f.x, s.x0, s.x1); f.vx = 0; }
     }
   } else {
-    if (!noGravity) f.vy -= c.gravity;
+    const fly = f.st === 'hitstun' || f.st === 'tumble', G = fly ? c.kbGravity : c.gravity;   // 吹っ飛んでいる間は、飛ぶ距離の計算用の重力
+    if (!noGravity) f.vy -= G;
+    if (f.rise > 0) { if (fly || noGravity || f.vy <= 0) f.rise = 0; else { f.rise--; f.y += c.rise; } }   // 大ジャンプの跳びはじめ
     const maxFall = f.ff ? c.fastFall : c.fallMax;
     // 下へ叩き落とされている間は、ふつうの落下の最高速より速く落ちる（少しずつ弱まる）
-    if (f.vy < -maxFall) f.vy = f.st === 'hitstun' || f.st === 'tumble' ? approach(f.vy, -maxFall, KB_DECAY + c.gravity) : -maxFall;
+    if (f.vy < -maxFall) f.vy = f.st === 'hitstun' || f.st === 'tumble' ? approach(f.vy, -maxFall, KB_DECAY + G) : -maxFall;
     f.x += f.vx; f.y += f.vy;
     const g = stage.ground;
     // 台の下は逆三角形の坂。頭が坂に当たったら、坂にそって外へずらす。昇る勢いは消えないので、そのまま上へ滑って崖へ出られる

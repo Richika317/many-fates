@@ -5,11 +5,11 @@ import {MOVES, PROJ} from '../js/sim/moves.js';
 import {CHARS} from '../js/sim/chars.js';
 import {spawn, run} from './helpers.js';
 import {createMatch, step} from '../js/sim/match.js';
-const IDS = ['jab1', 'jab2', 'jab3', 'dash', 'ftilt', 'utilt', 'dtilt', 'fsmash', 'usmash', 'dsmash', 'nair', 'fair', 'bair', 'uair', 'dair'];
+const IDS_OF = {astral: ['jab4'], elfin: []}, IDS = ['jab1', 'jab2', 'jab3', 'dash', 'ftilt', 'utilt', 'dtilt', 'fsmash', 'usmash', 'dsmash', 'nair', 'fair', 'bair', 'uair', 'dair'];
 const AIR = ['nair', 'fair', 'bair', 'uair', 'dair'];
 const airborne = (char = 'astral') => { const f = spawn(char); run(f, CHARS[char].jumpSquat + 1, JUMP); run(f, 6, JUMP); return f; };
 const SP = ['nspecial', 'sspecial', 'uspecial', 'dspecial'];
-test('2 キャラが通常技 15 種・必殺技 4 種・崖上がり攻撃を持つ', () => { for (const c of ['astral', 'elfin']) assert.deepEqual(Object.keys(MOVES[c]).sort(), [...IDS, ...SP, 'getupatk'].sort()); });
+test('2 キャラが通常技 15 種・必殺技 4 種・崖上がり攻撃を持つ', () => { for (const c of ['astral', 'elfin']) assert.deepEqual(Object.keys(MOVES[c]).sort(), [...IDS, ...IDS_OF[c], ...SP, 'getupatk'].sort()); });
 test('すべての判定のフレームと数値が正しい範囲にある', () => {
   for (const c of ['astral', 'elfin']) for (const id of IDS) {
     const m = MOVES[c][id]; assert.ok(Number.isInteger(m.total) && m.total > 0 && m.hits.length > 0, `${c}.${id}`);
@@ -30,10 +30,10 @@ test('空中攻撃は着地硬直を持ち、スマッシュはため設定を�
 test('アストラルの空中攻撃は着地の隙が短め（通常・上とも 4F）で、通常空中攻撃は出始めの方が強い', () => {
   const m = MOVES.astral; assert.equal(m.nair.landLag, 4); assert.equal(m.uair.landLag, 4); assert.equal(m.fair.landLag, 4); assert.equal(m.bair.landLag, 7); assert.equal(m.dair.landLag, 9);
   assert.equal(m.nair.hits.length, 2); assert.ok(m.nair.hits[0].dmg > m.nair.hits[1].dmg); assert.equal(m.nair.hits[0].f0, 7); assert.equal(m.nair.hits[1].f1, 19);
-  assert.deepEqual([m.jab1.hits[0].f0, m.jab2.hits[0].f0, m.jab3.hits[0].f0], [4, 3, 5]); assert.deepEqual([m.jab1.hits[0].dmg, m.jab2.hits[0].dmg, m.jab3.hits[0].dmg], [30, 30, 60]);
+  assert.deepEqual([m.jab1.hits[0].f0, m.jab2.hits[0].f0, m.jab3.hits[0].f0, m.jab4.hits[0].f0], [5, 5, 6, 12]); assert.deepEqual([m.jab1, m.jab2, m.jab3, m.jab4].map(x => x.hits[0].dmg), [25, 25, 30, 70]);
 });
 test('アストラルの方が判定が長く、エルフィンの方が発生が速い', () => {
-  for (const id of ['ftilt', 'fsmash', 'fair']) { assert.ok(MOVES.astral[id].hits[0].x > MOVES.elfin[id].hits[0].x); assert.ok(MOVES.astral[id].hits[0].f0 > MOVES.elfin[id].hits[0].f0); }
+  for (const id of ['ftilt', 'fair', 'bair']) { assert.ok(Math.abs(MOVES.astral[id].hits[0].x) > Math.abs(MOVES.elfin[id].hits[0].x)); assert.ok(MOVES.astral[id].hits[0].f0 > MOVES.elfin[id].hits[0].f0); }
 });
 test('地上で攻撃を押すと弱攻撃が出て、終わると待機に戻る', () => {
   const f = spawn(); run(f, 1, ATTACK); assert.equal(f.st, 'attack'); assert.equal(f.move, 'jab1');
@@ -43,7 +43,7 @@ test('弱攻撃はつなぎ時間以降にもう一度押すと次の段にな�
   const f = spawn(), m = MOVES.astral;
   run(f, 1, ATTACK); run(f, m.jab1.cancel.f, 0); run(f, 1, ATTACK); assert.equal(f.move, 'jab2');
   run(f, m.jab2.cancel.f, 0); run(f, 1, ATTACK); assert.equal(f.move, 'jab3');
-  run(f, 5, 0); run(f, 1, ATTACK); assert.equal(f.move, 'jab3', '3段目からはつながらない');
+  run(f, m.jab3.cancel.f, 0); run(f, 1, ATTACK); assert.equal(f.move, 'jab4'); run(f, 14, 0); run(f, 1, ATTACK); assert.equal(f.move, 'jab4', '4 段目からはつながらない');
 });
 test('つなぎ時間より前に押しても次の段にならない', () => { const f = spawn(); run(f, 1, ATTACK); run(f, 2, 0); run(f, 1, ATTACK); assert.equal(f.move, 'jab1'); });
 test('方向を入れてしばらくしてから攻撃すると強攻撃', () => {
@@ -103,7 +103,7 @@ test('強攻撃の設定でも、空中では倒した方向の空中攻撃が�
 test('強攻撃の設定は、ボタンでのスマッシュには影響しない', () => { const f = spawn(); run(f, 1, LEFT | ATTACK | CTILT); assert.equal(f.move, 'fsmash'); });
 test('アストラルの技の発生とダメージは設計の表どおり（吹っ飛ばしと後隙は、コンボ用・撃墜用に分けて調整してある）', () => {
   const m = MOVES.astral, row = (id, i = 0) => { const h = m[id].hits[i]; return [h.f0, h.dmg]; };
-  assert.deepEqual(row('jab3'), [5, 60]); assert.deepEqual(row('ftilt'), [12, 135]); assert.deepEqual(row('utilt'), [11, 125]);
+  assert.deepEqual(row('jab4'), [12, 70]); assert.deepEqual(row('ftilt'), [12, 135]); assert.deepEqual(row('utilt'), [11, 125]);
   assert.deepEqual(row('dtilt'), [7, 80]); assert.deepEqual(row('dash'), [15, 140]); assert.deepEqual(row('fsmash'), [21, 220]);
   assert.deepEqual(row('usmash'), [18, 175]); assert.deepEqual(row('dsmash', 0), [13, 140]); assert.deepEqual(row('dsmash', 1), [24, 160]);
   assert.deepEqual(row('nair', 0), [7, 80]); assert.equal(m.nair.hits[1].dmg, 65); assert.deepEqual(row('fair'), [8, 100]); assert.deepEqual(row('bair'), [8, 140]);
@@ -111,8 +111,8 @@ test('アストラルの技の発生とダメージは設計の表どおり（�
 });
 test('空中攻撃は発生が速く、全体も着地の隙も短い', () => {
   const row = (c, id) => { const m = MOVES[c][id]; return [m.hits[0].f0, m.total, m.landLag]; };
-  assert.deepEqual(['nair', 'fair', 'bair', 'uair', 'dair'].map(id => row('astral', id)), [[7, 30, 4], [8, 25, 4], [8, 28, 7], [9, 28, 4], [13, 36, 9]]);
-  assert.deepEqual(['nair', 'fair', 'bair', 'uair', 'dair'].map(id => row('elfin', id)), [[4, 25, 4], [4, 20, 4], [6, 22, 6], [4, 19, 4], [7, 28, 8]]);
+  assert.deepEqual(['nair', 'fair', 'bair', 'uair', 'dair'].map(id => row('astral', id)), [[7, 30, 4], [8, 23, 4], [8, 28, 7], [9, 28, 4], [13, 36, 9]]);
+  assert.deepEqual(['nair', 'fair', 'bair', 'uair', 'dair'].map(id => row('elfin', id)), [[4, 25, 4], [4, 20, 4], [6, 22, 6], [4, 19, 4], [7, 26, 8]]);
 });
 
 test('スマッシュは最大まで溜めたあとも、押している間は 2 秒まで構えていられる。威力は 1.4 倍のまま', () => {

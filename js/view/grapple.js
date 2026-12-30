@@ -11,7 +11,7 @@ import {smooth, chain} from './heavy.js';
 const v = () => new THREE.Vector3(), A = v(), B = v(), C = v(), T = v(), W = v(), D2R = Math.PI / 180, cl = THREE.MathUtils.clamp;
 
 // ---- 相手の襟元の通り道: [コマ, 前, 上, 手前, 傾き（度。＋は投げる人から離れるほうへ倒れる）] ----
-export const HOLD = [.645, 1.33, .05, 10];
+export const HOLD = [.62, 1.24, .05, -4];
 const H0 = [0, ...HOLD];
 export const PATH = {
   astral: {
@@ -66,8 +66,8 @@ const pose = ([, h, b, l, r, m, a]) => ({hips: [h[0], h[1], 0], chest: [b[0], b[
 // 空振りの左手: 引く → 前へ伸ばす → つかみそこねて、こぶしを胸へ引き戻す（原作と同じ）
 const MISS = {2: [[24, 0, 26], [-90, 0, 0]], 6: [[-138, 0, 2], [-3, 0, 0]], 9: [[-136, 0, -4], [-8, 0, 0]], 14: [[-92, 0, -14], [-92, 0, 0]], 23: [[-48, 0, 0], [-86, 0, 0]]};
 const clip = (c, id) => chain(BODY[c][id].map(k => { if (k.length === 1) return [k[0] / 60, {B: 1}]; const p = pose(k); if (id === 'grab') { const [a, b] = MISS[k[0]]; p.armL = [a[0] + (c === 'elfin' && k[0] > 2 ? 18 : 0), a[1], a[2]]; p.foreL = b; } return [k[0] / 60, p]; }), id === 'grab' || id === 'pummel' ? .35 : .7, id === 'hold' ? 7 : id === 'f' ? 20 : 0, .7);
-// つかまれた体: のどもとを吊られてのけぞり、足が浮いて力なく垂れる
-const LIMP = {hips: [6, 0, 4], chest: [-10, 0, -5], head: [24, 6, 9], armL: [-60, 0, 10], foreL: [-60, 0, 0], armR: [6, 0, -24], foreR: [-34, 0, 0], legR: [-34, 0, -5], shinR: [58, 0, 0], legL: [-8, 0, 6], shinL: [40, 0, 0]};
+// つかまれた体: 襟元を引かれて前かがみになり、足は床に着いたまま（原作は持ち上げない）
+const LIMP = {hips: [14, 0, 3], chest: [26, 0, -4], head: [18, 6, 8], armL: [-60, 0, 10], foreL: [-60, 0, 0], armR: [6, 0, -24], foreR: [-34, 0, 0], legR: [-46, 0, -6], shinR: [44, 0, 0], legL: [-14, 0, 7], shinL: [34, 0, 0]};
 export const GRAPPLE_POSE = c => ({grabK: {K: clip(c, 'grab')}, holdP: {K: clip(c, 'hold')}, pummelK: {K: clip(c, 'pummel')}, throwF: {K: clip(c, 'f')}, throwB: {K: clip(c, 'b')}, throwU: {K: clip(c, 'u')}, throwD: {K: clip(c, 'd')}, heldP: LIMP,
   // 投げられている体: 腕と脚が、動きに遅れてなびく
   thrownP: {hips: [-6, 0, 0], chest: [-16, 0, 6], head: [16, 0, 8], armL: [-70, 0, 34], foreL: [-34, 0, 0], armR: [-40, 0, -48], foreR: [-30, 0, 0], legR: [-30, 0, -10], shinR: [46, 0, 0], legL: [10, 0, 10], shinL: [30, 0, 0]}});

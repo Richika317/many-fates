@@ -1,5 +1,6 @@
 // 対戦の計算が出した出来事（当たった、撃墜された、着地した…）を、エフェクトと音に変える
 import * as THREE from 'three';
+import {flashPos} from './flash.js';
 import {FX} from '../../ra/fx.js';
 import * as au from '../../ra/audio.js';
 import {SLOT_COLOR, chargeBeat} from './fighterview.js';
@@ -77,6 +78,8 @@ export class FxView {
     else if (e.k === 'thaw') { this.v.quad('star', 'ice', p, .8, .8, .3, .2, null, 8); for (let i = 0; i < 22; i++) this.v.spark(p, Math.random() * 6.3, 4 + Math.random() * 9, 'ice'); this.fx.shards?.({x: p.x, y: p.y - .8, z: 0}, {n: 12, r: .5, h: 1.4, s: 1, v: 5, life: .7}); au.sfx('shatter', {v: .8}); }
     else if (e.k === 'burst') { this.v.quad('ring', 'staff', p, 1.4, 1.4, 0, .36); this.v.dust(new THREE.Vector3(p.x, p.y - .9, 0), 10, {v: 6, size: .4}); }
     else if (e.k === 'counter') { this.v.impact(p, Math.PI / 2, .8, 'light'); this.shake = Math.max(this.shake, .4); au.sfx('jguard', {v: .9}); }
+    else if (e.k === 'sdi') { const X = Math.floor(e.v / 3) - 1, Y = e.v % 3 - 1, o = new THREE.Vector3(p.x - X * .6, p.y - Y * .6, .5); this.v.streak(o, p.clone().setZ(.5), 'guard', .16, .2); this.v.quad('ring', 'guard', p, .25, .7, 0, .16); au.sfx('dodge', {v: .3, rate: 1.7}); }   // ずらし: 動いたぶんだけ水色の筋が走る
+    else if (e.k === 'di') { const f = state.fighters[e.slot], a = Math.atan2(f.vy, f.vx), o = new THREE.Vector3(p.x, p.y, .5); this.v.streak(o, o.clone().add(new THREE.Vector3(Math.cos(a) * 1.7, Math.sin(a) * 1.7, 0)), 'guard', .10, .3); this.v.quad('ring', 'guard', p, .5, 1.1, 0, .22); }   // ベク変: 変えた後の飛ぶ向きへ水色の筋
     else if (e.k === 'parry') { this.v.quad('star', 'guard', p, 1.1, 1.1, .4, .24, null, 8); this.v.quad('ring', 'guard', p, 1.5, 1.5, 0, .34); this.shake = Math.max(this.shake, .2); au.sfx('guard', {v: .9, rate: 1.5}); }
     else if (e.k === 'ledge') { this.v.quad('star', 'light', p, .4, .4, 0, .16); au.sfx('land', {v: .5, rate: 1.3}); }
     else if (e.k === 'tech') { p.z = 0; this.v.dust(p, 6, {v: 5}); this.v.quad('ring', 'guard', p, .8, .8, 0, .28); au.sfx('dodge', {v: .7, rate: 1.2}); }
@@ -119,14 +122,16 @@ export class FxView {
     const T = this.trailT, key = 'sp' + f.slot; const at = f.move + f.t + (f.move === 'uspecial' && f.t === 40 && !f.ground ? now : ''); if (T[key] === at) return; T[key] = at;   // ヒットストップで止まっていても、同じコマでは 1 回だけ
     const V = THREE.Vector3, x = f.x / 1000, y = f.y / 1000, F = f.face, v = this.v, foot = new V(x, y, 0);
     if (f.move === 'sspecial') {
-      const S = MOVES.astral.sspecial.cut.slash, i = S.findIndex(([a]) => f.t === a), j = S.findIndex(([, b]) => f.t === b);
-      if (f.t === 6 && f.ground) v.dust(foot, 5, {dir: -F, v: 2});
-      if (i >= 0) { T['x' + f.slot] = x; T['y' + f.slot] = y; v.quad('lines', 'sword', new V(x + F * .3, y + .9, .3), 1.1, .7, F > 0 ? 0 : Math.PI, .16, null, 7); if (f.ground) v.dust(foot, 5, {dir: -F, v: 5, size: .3}); au.sfx('dash', {v: .6}); au.sfx('triple', {v: .8, rate: 1 + i * .06}); }
-      // 斬った線が空中に光って残る。3 本そろうと一斉にはじける
-      const L = T['c' + f.slot] || (T['c' + f.slot] = []); if (f.t <= 13) L.length = 0;
-      if (j >= 0) { const x0 = T['x' + f.slot], h = [.92, .95, 1.0][j], up = [.10, -.75, .95][j], a = new V(x0 - F * .5, y + h - up * .5, .5), b = new V(x + F * 1.3, y + h + up * .5, .5); v.cutline(a, b, 'sword', .085, j === 2 ? .5 : .9 - j * .2); v.streak(a.clone().add(new V(F * .5, .10, 0)), b.clone().add(new V(-F * .4, .05, 0)), 'light', .02, .34); v.streak(a.clone().add(new V(F * .7, -.13, 0)), b.clone().add(new V(-F * .2, -.08, 0)), 'sword', .016, .28); L.push([a, b]); }
-      if (f.t === S[2][1] + 3 && L.length === 3) { for (const [a, b] of L) { v.streak(a, b, 'light', .07, .26); const c = a.clone().lerp(b, .5); v.glitter(c, 16, .8, 'sword', {v: 4, life: 1.3}); for (let q = 0; q < 14; q++) v.spark(a.clone().lerp(b, Math.random()), Math.random() * 6.3, 3 + Math.random() * 9, 'sword'); } v.quad('glow', 'sword', L[2][0].clone().lerp(L[2][1], .5), 2.4, 2, 0, .4, null, 4); this.shake = Math.max(this.shake, .16); }
-      if (f.t === S[2][0] + 2) v.slash(new V(x + F * .3, y + 1.0, .5), 1.9, F > 0 ? .35 : Math.PI - .35, F, 'sword', .34);
+      const H = MOVES.astral.sspecial.hits, i = f.t === 17 ? 0 : H.findIndex((h, k) => k && f.t === h.f0), q = flashPos(f), qx = q.x / 1000, qy = q.y / 1000, d = q.face, C = new V(x + F * .9, y + .95, .5), last = H.length - 1;
+      if (f.t === 3) { const c = new V(x - F * .2, y + .9, .5); v.quad('star', 'light', c, .8, .8, .3, .24, null, 8); v.quad('ring', 'sword', c, 1.0, .3, 0, .18); au.sfx('charge', {v: .45, rate: 2.2}); }
+      if (f.t === 11) { T['x' + f.slot] = x; v.quad('lines', 'sword', new V(x + F * .3, y + .9, .3), 1.5, .9, F > 0 ? 0 : Math.PI, .2, null, 7); v.quad('ring', 'light', new V(x, y + .9, .3), .4, 1.3, F > 0 ? 0 : Math.PI, .24); if (f.ground) v.dust(foot, 9, {dir: -F, v: 7, size: .36}); au.sfx('dash', {v: .8}); }
+      if (f.t > 11 && f.t <= 18) v.streak(new V(x - F * 1.2, y + .7 + Math.random() * .6, .3), new V(x + F * .3, y + .7 + Math.random() * .6, .3), f.t % 2 ? 'light' : 'sword', .06, .22);
+      // 消えて、別の所に現れる: 通り道に光の筋、現れた所に光の輪
+      const pv = T['q' + f.slot]; if (q.hide && !(pv && pv.h)) { const o = flashPos({...f, t: f.t - 1}); v.quad('star', 'light', new V(o.x / 1000, o.y / 1000 + .9, .4), .8, .8, Math.random(), .14, null, 8); v.streak(new V(o.x / 1000, o.y / 1000 + .9, .35), new V(qx, qy + .9, .35), 'light', .10, .20); v.streak(new V(o.x / 1000, o.y / 1000 + 1.05, .35), new V(qx, qy + .75, .35), 'sword', .05, .24); }
+      T['q' + f.slot] = {h: q.hide};
+      if (i >= 0 && i < last) { const a = [.05, -1.0, .95, -.85, .10][i] * (d > 0 ? 1 : -1) + (d > 0 ? 0 : Math.PI), c = Math.cos(a), n = Math.sin(a), L = 1.45, A = C.clone().add(new V(-c * L, -n * L, 0)), B = C.clone().add(new V(c * L, n * L, 0)); v.cutline(A, B, 'sword', .11, .34); v.streak(A.clone().lerp(B, .1), B, 'light', .05, .18); for (let k = 0; k < 8; k++) v.spark(A.clone().lerp(B, Math.random()), a + (Math.random() - .5) * .8, 4 + Math.random() * 8, 'sword'); au.sfx('triple', {v: .75, rate: 1 + i * .07}); this.shake = Math.max(this.shake, .08); }
+      if (f.t === 49) { const c = new V(x + F * .1, y + .5, .5); v.quad('star', 'light', c, .9, .9, .5, .2, null, 9); v.quad('ring', 'sword', c, 1.2, .3, 0, .16); }
+      if (i === last) { const c = new V(x + F * .6, y + 1.1, .5), a = F > 0 ? .55 : Math.PI - .55; v.slash(c, 2.5, a, F, 'sword', .36); v.slash(c.clone().setZ(.45), 1.9, a, F, 'light', .26); v.cutline(new V(x - F * .6, y + .1, .55), new V(x + F * 2.0, y + 2.6, .55), 'light', .10, .4); if (f.ground) { v.slam(new V(x + F * .8, y, 0), 2.0, 'light'); v.dust(new V(x + F * .8, y, 0), 10, {v: 7, size: .4}); } au.sfx('bswing', {v: 1, rate: .85}); this.shake = Math.max(this.shake, .3); }
     } else if (f.move === 'uspecial') {
       const m = MOVES.astral.uspecial.move, n = f.t - m.f0;
       if (n === 0) { v.slam(new V(x, y, 0), 2.2, 'light'); if (f.ground || f.y < 300) v.dust(foot, 10, {v: 6, size: .36}); this.shake = Math.max(this.shake, .2); au.sfx('bswing', {v: .9});
@@ -141,9 +146,39 @@ export class FxView {
       if (f.t === 37) { v.slash(new V(x + F * .1, y + 1.1, .5), 2.6, F > 0 ? .25 : Math.PI - .25, -F, 'sword', .30); v.slash(new V(x + F * .1, y + 1.1, .45), 2.0, F > 0 ? .1 : Math.PI - .1, -F, 'light', .24); this.shake = Math.max(this.shake, .25); au.sfx('bswing', {v: 1, rate: .7}); }
       if (f.t >= 38 && f.t <= 41 && !f.ground) for (let i = 0; i < 3; i++) { const q = x + (Math.random() - .5) * 1.2; v.streak(new V(q, y + 1, .3), new V(q, y + 2.8 + Math.random(), .3), 'light', .03, .2); }
     } else if (f.move === 'dspecial') {
-      if (f.t === 2) au.sfx('shield', {v: .8}); if (f.t === 9) { v.quad('ring', 'guard', new V(x + F * .5, y + .9, .3), .35, .9, F > 0 ? 0 : Math.PI, .22); au.sfx('dash', {v: .9, rate: .9}); }
+      if (f.t === 25 && f.hitIds.length) { const c = new V(x + F * 1.2, y + .95, .45); v.quad('star', 'guard', c, 1.5, 1.5, .3, .22, null, 8); v.quad('ring', 'guard', c, .5, 2.0, 0, .32); v.quad('ring', 'light', c, .3, 1.3, 0, .24); for (let i = 0; i < 26; i++) v.spark(c, (F > 0 ? 0 : Math.PI) + (Math.random() - .5) * 2.4, 4 + Math.random() * 11, 'guard'); this.shake = Math.max(this.shake, .3); }   // 盾で打った瞬間（10の試練 のシールドバッシュと同じく、光・輪・飛び散る粒）
+      if (f.t === 2) { au.sfx('shield', {v: .8}); const c = new V(x + F * .55, y + .92, .35); v.quad('star', 'guard', c, 1.1, 1.1, .4, .2, null, 8); v.quad('ring', 'guard', c, .3, 1.2, 0, .26); } if (f.t === 9) { v.quad('ring', 'guard', new V(x + F * .5, y + .9, .3), .35, .9, F > 0 ? 0 : Math.PI, .22); au.sfx('dash', {v: .9, rate: .9}); }
       if (f.t >= 9 && f.t <= 24) { if (f.ground && f.t % 2) v.dust(foot, 2, {dir: -F, v: 4, size: .26}); if (f.t % 4 === 1) v.quad('lines', 'guard', new V(x + F * 1.0, y + .95, .2), .9, .95, F > 0 ? Math.PI : 0, .16, null, 5); }
     }
+  }
+  // エルフィンのスマッシュは魔法。横 = 雷、上 = 体のまわりの竜巻、下 = 地面から突き上がる氷
+  spell(f, now) {
+    const T = this.trailT, key = 'es' + f.slot, m = MOVES.elfin[f.move], at = f.move + f.t + ':' + f.charge; if (T[key] === at) return; T[key] = at;
+    const V = THREE.Vector3, v = this.v, F = f.face, x = f.x / 1000, y = f.y / 1000, u = f.charge / m.charge.max, w = this.views[f.slot]?.k.nodes.weaponR; if (!w) return; const tip = w.localToWorld(new V(0, 0, 1.0)); tip.z += .25;
+    const hs = m.hits.filter(h => !h.need || f.charge >= h.need), a = m.hits[0].f0, R = Math.random, hold = f.t === m.charge.from;
+    if (f.move === 'fsmash') {
+      if (hold && now % 4 === 0) v.bolt(tip, tip.clone().add(new V((R() - .5) * 1.6, (R() - .4) * 1.2, 0)), .10 + .14 * u, .09);
+      if (f.t === a - 5) { v.quad('orb', 'volt', tip, .5 + .4 * u, .5 + .4 * u, 0, .12, null, 7); au.sfx('charge', {v: .4, rate: 2.4}); }
+      const end = Math.max(...hs.map(h => h.x + h.r)) / 1000;
+      if (f.t === a || f.t === a + 3) { const p = new V(x + F * .8, y + 1.0, .45), q = new V(x + F * end, y + 1.0, .45), z = 1 + .5 * u; v.bolt(p, q, .40 * z, .26); v.bolt(p, q, .26 * z, .20);
+        if (f.t === a) { v.quad('star', 'volt', p, .8 * z, .8 * z, .3, .2, null, 8); v.quad('ring', 'volt', p, .3, 1.1 * z, F > 0 ? 0 : Math.PI, .26); v.quad('star', 'volt', q, .7 * z, .7 * z, .6, .22, null, 8); for (let i = 0; i < 16 + 18 * u; i++) v.spark(p.clone().lerp(q, R()), R() * 6.3, 3 + R() * 7, 'volt'); this.shake = Math.max(this.shake, .22 + .3 * u); au.sfx('mr2', {v: 1}); au.sfx('mh2', {v: .7 + .3 * u, rate: 1 - .15 * u}); } }
+    } else if (f.move === 'usmash') {
+      const r = Math.max(...hs.map(h => h.r)) / 1000;   // 判定と同じ大きさ
+      if (hold && now % 2 === 0) { const g = R() * 6.3, q = .5 + .6 * u; v.streak(new V(x + Math.cos(g) * q, y + .15 + R() * 1.5, .4), new V(x + Math.cos(g + .9) * q, y + .3 + R() * 1.5, .4), 'staff', .03 + .03 * u, .18); if (now % 6 === 0) v.puff(new V(x + Math.cos(g) * q, y + .1, .3), {v: [-Math.sin(g) * 3, .6], size: .14 + .1 * u, life: .3}); }
+      if (f.t === a - 2) { const o = T['tw' + f.slot]; if (o) dropShot(this.scene, o.m); const S = makeShot('tornado'); this.scene.add(S.o); T['tw' + f.slot] = {m: S, slot: f.slot, t: 0, r}; v.slam(new V(x, y, 0), 1.6 * r, 'staff'); v.dust(new V(x, y, 0), 14, {v: 7, size: .4}); this.shake = Math.max(this.shake, .2 + .2 * u); au.sfx('mr3', {v: 1, rate: 1.1 - .2 * u}); }
+      if (f.t === hs[hs.length - 1].f0) { v.quad('ring', 'staff', new V(x, y + 1.9 * r, .3), .6 * r, 1.5 * r, 0, .3); for (let i = 0; i < 22; i++) v.spark(new V(x + (R() - .5) * r, y + 1 + R() * r, .4), 1.57 + (R() - .5) * 1.2, 5 + R() * 9, 'staff'); this.shake = Math.max(this.shake, .3 + .2 * u); au.sfx('bswing', {v: .8, rate: 1.2}); }
+    } else {
+      if (hold && now % 3 === 0) { const g = R() * 6.3, q = tip.clone().add(new V(Math.cos(g) * .7, Math.sin(g) * .7, 0)); v.puff(q, {v: [-Math.cos(g) * 3, -Math.sin(g) * 3], size: .09 + .08 * u, life: .22, pal: 'ice', grow: .4}); }
+      if (f.t === a - 1) { v.slam(new V(x + F * .4, y, 0), 1.8, 'light'); v.quad('ring', 'ice', new V(x + F * .4, y + .1, .4), .5, 1.8, 0, .3); this.shake = Math.max(this.shake, .3); au.sfx('impact', {v: .6, rate: 1.3}); }
+      // 判定の 1 本ごとに、同じ所から氷の柱を生やす。遠い柱ほど遅く、少し高い
+      for (const h of hs) if (h.y < 800 && f.t === h.f0) { const n = Math.abs(h.x) / 1000, X = x + F * h.x / 1000; this.fx.iceSpikes({x: X, z: .1}, {n: 5, r: .42, h: 1.7 + n * .08, life: .48}, y); v.quad('star', 'ice', new V(X, y + .5, .5), .7, .9, 0, .16, null, 8); for (let i = 0; i < 8; i++) v.spark(new V(X, y + .2, .5), 1.57 + (R() - .5) * 1.6, 4 + R() * 8, 'ice'); if (h.x > 0) au.sfx('ice', {v: .85, rate: 1 + n * .05}); }
+    }
+  }
+  // 上スマッシュの竜巻: 判定が消えるまで体のまわりで回り続け、上へほどけて消える
+  gales(state, dt) {
+    const T = this.trailT; for (const k in T) if (k.startsWith('tw') && T[k]) { const o = T[k], f = state && state.fighters[o.slot], on = f && f.st === 'attack' && f.move === 'usmash' && f.t <= 35; if (f && f.hitlag <= 0) o.t += dt; if (!on) o.out = (o.out || 0) + dt * 6;
+      const a = Math.min(1, o.t * 9) * (1 - Math.min(1, o.out || 0)); if (a <= 0 && o.t > .1 || !f) { dropShot(this.scene, o.m); T[k] = null; continue; }
+      o.m.o.position.set(f.x / 1000, f.y / 1000 + .95, .1); o.m.step({y: f.y + 950, t: 20, life: 72, pw: 1000}, dt, this.v); const s = .55 + .45 * Math.min(1, o.t * 7); o.m.o.scale.set(o.r * s * 1.05, (2.3 + (o.r - 1.15) * 1.6) * s, o.r * s * 1.05); o.m.o.traverse(q => { if (q.isMesh && q.material.uniforms.a) q.material.uniforms.a.value = a; }); }
   }
   // エルフィンの必殺技: ためている間は杖の先に力が集まり、雷は撃つコマに走る
   magic(f, now) {
@@ -171,7 +206,7 @@ export class FxView {
       m.o.position.set(p.x / 1000, p.y / 1000, .1); m.step(p, dt, this.v);
     }
     this.dropHolds(state); if (state) for (const f of state.fighters) if (f.st === 'attack' && f.charge > 0 && f.hitlag <= 0) this.smash(f, state.frame);
-    if (state) for (const f of state.fighters) if (f.st === 'attack') (f.char === 'astral' ? this.special(f, state.frame) : this.magic(f, state.frame));
+    if (state) for (const f of state.fighters) if (f.st === 'attack') (f.char === 'astral' ? this.special(f, state.frame) : /smash/.test(f.move) ? this.spell(f, state.frame) : this.magic(f, state.frame)); this.gales(state, dt);
     // 振っている間、武器の先からきらめきと火の粉（エルフィンは若葉）がこぼれる
     if (state) for (const f of state.fighters) {
       if (f.st !== 'attack' || f.hitlag > 0) continue; const m = MOVES[f.char][f.move], key = 'tp' + f.slot, T = this.trailT; if (T[key] === state.frame || !m.hits.some(h => f.t >= h.f0 - 1 && f.t <= h.f1 + 1)) continue; T[key] = state.frame; const w = this.views[f.slot]?.k.nodes.weaponR; if (!w) continue;
@@ -182,7 +217,7 @@ export class FxView {
       if (f.hitlag > 0 || f.st === 'dead') continue; const sp = Math.hypot(f.vx, f.vy), T = this.trailT, now = state.frame;
 // 強く飛ばされた人は、通った道すじに、途切れない太い煙を残す。煙は体の後ろから、決まった間隔で置く
       const S = this.smoke || (this.smoke = {}), k = f.slot; if (f.st !== 'tumble' || f.hitstun <= 0 || f.hitlag > 0) S[k] = null; else if (!S[k]) S[k] = {x: f.x / 1000, y: f.y / 1000 + .85, on: sp > 215, n: 0};
-      if (S[k] && S[k].on && sp > 95) { const o = S[k], x = f.x / 1000, y = f.y / 1000 + .85; let d = Math.hypot(x - o.x, y - o.y); const gap = .25; for (let q = 0; d > gap && q < 6; q++) { o.x += (x - o.x) / d * gap; o.y += (y - o.y) / d * gap; d -= gap; o.n++; const r = Math.random; this.v.ball(new THREE.Vector3(o.x + (r() - .5) * .14, o.y + (r() - .5) * .14, -.35 - (o.n % 5) * .07), .27 + .08 * r() + .08 * (o.n % 3 === 0), .60 + .22 * r(), f.vx * .0012, f.vy * .0012 + .3); } }
+      if (S[k] && S[k].on && sp > 95) { const o = S[k], x = f.x / 1000, y = f.y / 1000 + .85; let d = Math.hypot(x - o.x, y - o.y); const gap = .30; for (let q = 0; d > gap && q < 14; q++) { o.x += (x - o.x) / d * gap; o.y += (y - o.y) / d * gap; d -= gap; o.n++; const r = Math.random; this.v.ball(new THREE.Vector3(o.x + (r() - .5) * .14, o.y + (r() - .5) * .14, -.35 - (o.n % 5) * .07), .35 + .07 * r() + .07 * (o.n % 3 === 0), .46 + .16 * r(), f.vx * .0012, f.vy * .0012 + .3); } }
       if (f.ground && f.hitlag <= 0 && Math.abs(f.vx) > 70 && (f.st === 'turn' || f.st === 'idle') && now % 2 === 0 && T['s' + k] !== now) { T['s' + k] = now; const w = Math.sign(f.vx); this.v.puff(new THREE.Vector3(f.x / 1000 + w * (.25 + Math.random() * .2), f.y / 1000 + .10, .25), {v: [w * 1.6, .7], size: .16 + .06 * Math.random(), life: .34}); }   // 止まる・切り返すとき、足もとで土が立つ
       if (f.st === 'dash' && f.ground && f.t === 1 && T['d' + f.slot] !== now) { T['d' + f.slot] = now; this.v.dust(new THREE.Vector3(f.x / 1000, f.y / 1000, 0), 4, {dir: -f.face, v: 3.5}); }
     }

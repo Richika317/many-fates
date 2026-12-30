@@ -7,8 +7,8 @@ test('2 キャラが基本性能を整数ですべて持つ', () => {
   for (const id of ['astral', 'elfin']) for (const k of KEYS) assert.ok(Number.isInteger(CHARS[id][k]) && CHARS[id][k] > 0, `${id}.${k}`);
 });
 test('キャラの性能は設計の値どおり', () => {
-  assert.equal(CHARS.astral.walk, 110); assert.equal(CHARS.astral.weight, 106); assert.equal(CHARS.astral.jumpSquat, 3); assert.equal(CHARS.astral.jumpV, 265); assert.equal(CHARS.astral.fastFall, 350);
-  assert.equal(CHARS.elfin.walk, 100); assert.equal(CHARS.elfin.weight, 86); assert.equal(CHARS.elfin.gravity, 12); assert.equal(CHARS.elfin.airJumpV, 235); assert.equal(CHARS.astral.airJumpV, 230);
+  assert.equal(CHARS.astral.walk, 110); assert.equal(CHARS.astral.weight, 106); assert.equal(CHARS.astral.jumpSquat, 3); assert.equal(CHARS.astral.fallMax, 165); assert.equal(CHARS.astral.fastFall, 264);
+  assert.equal(CHARS.elfin.walk, 100); assert.equal(CHARS.elfin.weight, 86); assert.equal(CHARS.elfin.gravity, 9); assert.equal(CHARS.astral.gravity, 10); assert.equal(CHARS.elfin.fallMax, 148);
 });
 test('天空の祭壇は地面と床3枚を持ち、すべて撃墜ラインの内側にある', () => {
   const s = STAGES.altar, b = s.blast;
@@ -25,7 +25,7 @@ test('初期位置は 4 つあり、地面の上にある', () => {
 test('ステージはキャラの身長の 8 倍ほどの幅で、床は大ジャンプで届く高さにある', () => {
   const s = STAGES.altar, w = s.ground.x1 - s.ground.x0;
   assert.ok(w >= 12000 && w <= 14000, 'w=' + w);
-  const apex = c => Math.trunc(c.jumpV * c.jumpV / (2 * c.gravity));
+  const apex = c => Math.trunc(c.jumpV * c.jumpV / (2 * c.gravity)) + 4 * c.rise;
   assert.equal(s.platforms[1].y, s.platforms[0].y);
   for (const c of [CHARS.astral, CHARS.elfin]) {
     const a = apex(c), a2 = Math.trunc(c.airJumpV * c.airJumpV / (2 * c.gravity));

@@ -15,6 +15,7 @@ import {Launch, launchKind, flinchKind} from './launch.js';
 import {point, aimWeapon, holdUp, stance, reachL, clearFloor, layWeapon, gripTwo, STANCE} from './aim.js';
 import {slashMat} from './vfx.js';
 import {makeShield} from './shield.js';
+import {flashing, flashPos} from './flash.js';
 import {iceBlock} from '../../ra/ice.js';
 import {bodyMove, track, lowest, center} from './body.js';
 import {gripAt, turnAt, weaponDir, grabClock, dangle, makeHalo, haloUpdate} from './grapple.js';
@@ -69,10 +70,6 @@ export class FighterView {
   choose(f) {
     if (this.LG) return this.LG.u === 0 && f.st === 'ledge' ? {key: 'ledge', seg: {pose: 'hang', rate: 26}} : {key: 'getup', seg: {pose: 'climbK', rate: 99}};
     if (f.st === 'attack' && f.move) {
-      if (f.move === 'sspecial' && f.char === 'astral') {
-        // 1 回目の途中で飛んだ先のコマを見て、外れた・ガードされたときの動きに切り替える
-        if (f.t < 13) this.cut = ''; else if ((this.lastT || 0) <= 19 && f.t >= 47) this.cut = f.t >= 52 ? 'tripleMiss' : 'tripleStop'; this.lastT = f.t; if (this.cut) return {key: this.cut, seg: {pose: this.cut, rate: 99}};
-      }
       const segs = POSE_OF[f.char][f.move], i = segmentAt(segs, f.t);
       const set = this.rig.set[segs[i].pose]; return {key: f.move + ':' + i, seg: set && set.P ? {...segs[i], body: set} : segs[i]};
     }
@@ -83,6 +80,7 @@ export class FighterView {
     if (f.st === 'crouch') return {key: 'crouch', seg: {pose: 'lowW', rate: 22}};
     if (f.st === 'shield') return {key: f.hitstun > 0 ? 'shieldHit' : 'shield', seg: {pose: f.hitstun > 0 ? 'guardHit' : 'guardP', rate: f.hitstun > 0 ? 44 : 30}};
     if (f.st === 'break') return {key: 'break', seg: {pose: 'hurt', rate: 30}};
+    if (f.tip) return {key: 'tipped', seg: {pose: 'tipP', rate: 40}};
     if (f.st === 'frozen') return {key: 'frozen', seg: {pose: 'frozenP', rate: 60}};
     if (f.st === 'stun') return {key: 'stun', seg: {pose: 'broken', rate: 8}};
     if (f.st === 'dodge') { const pose = {spot: 'dodgeS', rollF: 'dodgeF', rollB: 'dodgeB', air: 'dodge', airDir: 'dodge'}[f.dk] || 'dodge'; return {key: 'dodge:' + f.dk, seg: {pose, rate: 34}}; }
@@ -154,6 +152,8 @@ export class FighterView {
     let LG = ledgeAt(f, state, this.fromL); if (LG && LG.roll) { f = LG.f; LG = null; } this.LG = LG;
     const g = this.g; this.by = f.st === 'held' && state && f.partner >= 0 ? state.fighters[f.partner] : null;
     g.visible = this.tag.visible = f.st !== 'dead'; if (!g.visible) { this.key = ''; this.last = null; this.off = null; if (this.blend) this.blend.on = false; this.bubble.visible = false; if (this.shield) this.shield.visible = false; if (this.ice) this.ice.visible = false; return; }
+    // 横必殺: 相手のまわりに消えては現れる
+    let gone = false; if (flashing(f)) { const q = flashPos(f); gone = q.hide; if (this.fi !== q.i) { this.fi = q.i; if (q.i) { this.yaw = q.face * YAW; this.last = {x: q.x, y: q.y}; if (this.plant) this.plant = null; this.step = null; } } f = {...f, x: q.x, y: q.y, face: q.face, ground: q.ground}; } else this.fi = 0;
     const b = this.bubble, on = f.st === 'shield'; b.visible = on;
     if (on) { const r = this.h * (.3 + .32 * f.sh / GUARD.max), u = b.material.uniforms; this.bt += dt; b.scale.setScalar(r); b.position.set(f.x / 1000, f.y / 1000 + this.h * .5, 0); u.t.value = this.bt; u.hit.value = f.hitstun > 0 || f.hitlag > 0 ? .8 : 0; u.low.value = f.sh < GUARD.max * .25 ? 1 : 0; }
     const frozen = f.hitlag > 0, adt = frozen ? 0 : dt; if (!frozen) this.lastLag = 0;
@@ -250,7 +250,7 @@ export class FighterView {
     if (a && a.st === 'hold') { const q = state.frame * .33, s = Math.sin(q) * .34, e = Math.sin(q - .9) * .4; for (const [k, d] of [['legR', s], ['legL', -s], ['shinR', Math.max(0, e)], ['shinL', Math.max(0, -e)]]) if (N[k]) N[k].rotateX(d); }
     if (this.halo) { haloUpdate(this.halo, !!vic, frozen ? 0 : dt, f.st === 'hold' && f.pc > 0 ? Math.max(0, 1 - (GRABS.pummelGap - f.pc) / 7) : 0); }
     if (this.launch) this.launch.limbs(N, f, adt, (this.lt0 = (this.lt0 || 0) + adt), ramp('ln', this.launch.on && !frozen, 10));
-    gripTwo(N, ramp('tw2', f.st === 'attack' && f.char === 'elfin' && f.move === 'dair' && f.t < 20 || f.char === 'astral' && f.st === 'attack' && (f.move === 'fsmash' && f.t < 47 || f.move === 'usmash' && f.t < 28 || f.move === 'ftilt' && f.t < 14 || f.move === 'dash' && f.t < 17 || f.move === 'uspecial' && (f.t < 13 || f.t > 27) && f.t < 58 || f.move === 'sspecial' && f.t < 13), 8));
+    gripTwo(N, ramp('tw2', f.st === 'attack' && f.char === 'elfin' && (f.move === 'dair' && f.t < 20 || f.move === 'dsmash' && f.t < 42) || f.char === 'astral' && f.st === 'attack' && (f.move === 'fsmash' && f.t < 47 || f.move === 'usmash' && f.t < 28 || f.move === 'ftilt' && f.t < 14 || f.move === 'dash' && f.t < 17 || f.move === 'uspecial' && (f.t < 13 || f.t > 27) && f.t < 58 || f.move === 'sspecial' && f.t < 13), 8));
     layWeapon(N, ramp('lw', f.st === 'down' && f.t > 3, 9)); if (LG) ledgeGrip(N, LG); else if (f.ground) clearFloor(N, f.char, f.y / 1000);
     if (this.shield) this.holdShield(f, ds, adt, N);
     // 歩き・走りの間は、着いた足を床に止める
@@ -262,7 +262,7 @@ export class FighterView {
     this.freeze(f, dt);
     // 表情: 攻撃を受けている間・つかまれている間は、痛そうな顔になる
     if (this.k.mood) { const h = f.hitstun > 0 && f.st !== 'shield' || /^(held|down|stun|break)$/.test(f.st), b = this.faceT = ((this.faceT || 0) + dt) % 3.4; this.k.mood(h ? 'hurt' : b > 3.28 ? 'blink' : 'calm'); }
-    if (warping(f)) g.visible = this.tag.visible = false;   // ワープ中は姿を消す
+    if (gone) g.visible = false; if (warping(f)) g.visible = this.tag.visible = false;   // ワープ中は姿を消す
     // 無敵中は点滅、被弾時は白く光る
     this.flashT = Math.max(0, this.flashT - dt);
     // 回避で攻撃が当たらない間は、青白く光る
