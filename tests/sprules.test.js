@@ -52,3 +52,8 @@ test('つかんでいる人が横から攻撃されたら、つかまれた人�
     for (let i = 0; i < 30; i++) s = step(s, [0, 0, 0]); assert.notEqual(s.fighters[V].st, 'held', `${A} ${mode} ${how}`); assert.equal(s.fighters[V].partner, -1); assert.equal(s.fighters[A].partner, -1);
   }
 });
+test('起き上がり攻撃は、前にも後ろにも当たり、それぞれ外側へ飛ばす', () => {
+  for (const c of ['astral', 'elfin']) for (const x of [-1000, 1000]) {
+    let s = createMatch({stage: 'summit', stocks: 3, players: [{char: c}, {char: 'elfin'}]}); Object.assign(s.fighters[0], {x: 0, face: 1, st: 'attack', move: 'downatk', t: 0}); Object.assign(s.fighters[1], {x, dmg: 300});
+    for (let i = 0; i < 45; i++) s = step(s, [0, 0]); assert.ok(s.fighters[1].dmg > 300, c + x); assert.ok(Math.abs(s.fighters[1].x) > 1300 && Math.sign(s.fighters[1].x) === Math.sign(x), c + x + ' → ' + s.fighters[1].x); }
+});

@@ -37,7 +37,7 @@ test('ダウンからの起き上がり: 上でその場、左右で転がる、
   const u = down(); run(u, 1, UP); assert.equal(u.dk, 'riseS'); assert.ok(u.inv > 0);
   const j = down(); run(j, 1, JUMP); assert.equal(j.dk, 'riseS');
   const l = down(); run(l, 1, LEFT); assert.equal(l.dk, 'riseR'); run(l, 60, 0); assert.equal(l.st, 'idle'); assert.ok(l.x < -800);
-  const a = down(); run(a, 1, ATTACK); assert.equal(a.st, 'attack'); assert.equal(a.move, 'getupatk'); assert.ok(a.inv > 0);
+  const a = down(); run(a, 1, ATTACK); assert.equal(a.st, 'attack'); assert.equal(a.move, 'downatk'); assert.ok(a.inv > 0);
 });
 test('壁や天井にぶつかる瞬間も受け身が取れる（その場で止まる）', () => {
   const f = spawn(); Object.assign(f, {x: G.x0 - 300, y: G.y - 1200, vx: 200, vy: 0, ground: false, plat: -2, st: 'tumble', hitstun: 100}); run(f, 1, SHIELD); run(f, 3, 0);

@@ -128,12 +128,12 @@ export function bladeHit(a, B, v, first = false) {
   return null;
 }
 // 相殺（原作の Priority）: 地上のふつうの技どうし、または技と飛び道具がぶつかったとき。差が 9％ 以内ならどちらも弾かれ、超えていれば強いほうが勝つ
-const GAP = 90, CLASH = /^(jab[1-4]|ftilt|utilt|dtilt|dash|fsmash|dsmash|usmash|getupatk)$/;
+const GAP = 90, CLASH = /^(jab[1-4]|ftilt|utilt|dtilt|dash|fsmash|dsmash|usmash|getupatk|downatk)$/;
 const rebound = d => { const r = div((d + 40) * 15, 80); return r > 58 ? 58 : r; };   // 弾かれて動けない長さ = (強いほうのダメージ + 4) × 15 / 8
 const freeze = d => div(d * 65 + 6000, 1000);
 // いま攻撃が出ている所（円の並び）と、その強さ
 export function strikes(a) {
-  if (a.st !== 'attack' || a.hitlag > 0) return null; const m = MOVES[a.char][a.move]; if (m.multi || !/^(jab|[fud]tilt|dash|[fud]smash|getupatk|[nfbud]air|uair|dair)/.test(a.move)) return null;
+  if (a.st !== 'attack' || a.hitlag > 0) return null; const m = MOVES[a.char][a.move]; if (m.multi || !/^(jab|[fud]tilt|dash|[fud]smash|getupatk|downatk|[nfbud]air|uair|dair)/.test(a.move)) return null;
   const on = m.hits.filter(h => a.t >= h.f0 && a.t <= h.f1 && !(h.need && a.charge < h.need)); if (!on.length) return null;
   const B = BLADES[a.char] && BLADES[a.char][a.move], dmg = div(on[0].dmg * (m.charge ? 1000 + div((m.charge.bonus || CHARGE_BONUS) * a.charge, m.charge.max) : 1000), 1000), c = [];
   for (const h of on) if (!B || h.free) c.push([a.x + h.x * a.face, a.y + h.y, h.r]);

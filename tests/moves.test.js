@@ -9,7 +9,7 @@ const IDS_OF = {astral: ['jab4'], elfin: ['jab4']}, IDS = ['jab1', 'jab2', 'jab3
 const AIR = ['nair', 'fair', 'bair', 'uair', 'dair'];
 const airborne = (char = 'astral') => { const f = spawn(char); run(f, CHARS[char].jumpSquat + 1, JUMP); run(f, 6, JUMP); return f; };
 const SP = ['nspecial', 'sspecial', 'uspecial', 'dspecial'];
-test('2 キャラが通常技 15 種・必殺技 4 種・崖上がり攻撃を持つ', () => { for (const c of ['astral', 'elfin']) assert.deepEqual(Object.keys(MOVES[c]).sort(), [...IDS, ...IDS_OF[c], ...SP, 'getupatk'].sort()); });
+test('2 キャラが通常技 15 種・必殺技 4 種・崖上がり攻撃を持つ', () => { for (const c of ['astral', 'elfin']) assert.deepEqual(Object.keys(MOVES[c]).sort(), [...IDS, ...IDS_OF[c], ...SP, 'getupatk', 'downatk'].sort()); });
 test('すべての判定のフレームと数値が正しい範囲にある', () => {
   for (const c of ['astral', 'elfin']) for (const id of IDS) {
     const m = MOVES[c][id]; assert.ok(Number.isInteger(m.total) && m.total > 0 && m.hits.length > 0, `${c}.${id}`);

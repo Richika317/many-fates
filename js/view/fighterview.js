@@ -207,6 +207,7 @@ export class FighterView {
     this.jumps = LG ? undefined : f.jumps; if (f.st !== 'air') this.twirl = 0;   // 崖からのジャンプでは回らない
     if (this.twirl > 0) this.twirl = Math.max(0, this.twirl - adt / .3);
     const tw = this.twirl || 0; g.rotation.y = this.yaw - f.face * Math.PI * 2 * tw * tw * (3 - 2 * tw);
+    if (f.st === 'attack' && f.move === 'downatk') { const u = Math.min(1, Math.max(0, (f.t - 17) / 13)); g.rotation.y += f.face * Math.PI * 2 * u * u * (3 - 2 * u); }   // 起き上がり攻撃: 低い姿勢のまま、体ごと一周なぎ払う
     this.rig.spin = seg.spin || 0; this.smear(f);
     // のびちぢみ: 踏み切りで縦にのび、着地でつぶれ、すぐ元へ戻る（当たり判定の要る攻撃中は使わない）
     { const st = f.st, was = this.sst; if (st !== was) { if (st === 'air' && was === 'jumpsquat') this.sqz = .13; else if (was === 'air' && (st === 'land' || st === 'idle')) this.sqz = -.13; this.sst = st; }
@@ -227,7 +228,7 @@ export class FighterView {
     const LN = this.launch; if (LN && LN.on && f.st !== 'tumble') { LN.on = false; this.roll -= Math.round(this.roll / (2 * Math.PI)) * 2 * Math.PI; this.roll0 = .3; }
     if (this.roll0 > 0) this.roll0 -= adt;
     if (LN && LN.on) { this.roll = LN.update(f, this.roll, adt, frozen); g.rotation.y += LN.tw; }
-    else if (f.st === 'tumble' && !f.ground) this.roll += adt * 4 * (f.vx >= 0 ? -1 : 1); else { this.roll *= Math.exp(-adt * (f.move === 'getupatk' ? 11 : f.ground ? 26 : this.roll0 > 0 && f.st === 'air' ? 8 : 18)); if (Math.abs(this.roll) < .01) this.roll = 0; }
+    else if (f.st === 'tumble' && !f.ground) this.roll += adt * 4 * (f.vx >= 0 ? -1 : 1); else { this.roll *= Math.exp(-adt * (f.move === 'getupatk' || f.move === 'downatk' ? 11 : f.ground ? 26 : this.roll0 > 0 && f.st === 'air' ? 8 : 18)); if (Math.abs(this.roll) < .01) this.roll = 0; }
     }
     // 横回転（空中回避のひねり）と、前方回避の終わりの振り向き
     if (this.body && this.body.W) g.rotation.y -= track(this.body.W, bodyT) * D2R * f.face;

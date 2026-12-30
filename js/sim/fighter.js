@@ -338,7 +338,7 @@ function move(f, inp, prevInp, stage, ev, use) {
       f.vx = approach(f.vx, 0, c.friction);
       if (f.t >= TECH.downAuto) rise(f, 'riseS', 0);
       else if (f.t > TECH.downWait) {
-        if (I.attack && !P.attack) { f.st = 'attack'; f.move = 'getupatk'; f.t = 0; f.hitIds = []; f.charge = 0; f.shot = false; f.inv = MOVES[f.char].getupatk.hits[0].f1; }
+        if (I.attack && !P.attack) { f.st = 'attack'; f.move = 'downatk'; f.t = 0; f.hitIds = []; f.charge = 0; f.shot = false; f.inv = MOVES[f.char].downatk.hits[1].f1; }
         else if (I.x !== 0) rise(f, 'riseR', I.x);
         else if (I.y > 0 || I.jump || I.shield) rise(f, 'riseS', 0);
       }

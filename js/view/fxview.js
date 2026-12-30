@@ -268,6 +268,8 @@ export class FxView {
     // 振っている間、武器の先からきらめきと火の粉（エルフィンは若葉）がこぼれる
     if (state) for (const f of state.fighters) {
       if (f.st !== 'attack' || f.hitlag > 0) continue; const m = MOVES[f.char][f.move], key = 'tp' + f.slot, T = this.trailT; if (T[key] === state.frame || !m.hits.some(h => f.t >= h.f0 - 1 && f.t <= h.f1 + 1)) continue; T[key] = state.frame; const w = this.views[f.slot]?.k.nodes.weaponR; if (!w) continue;
+      // 起き上がり攻撃: 床すれすれを一周する斬撃。前、後ろの順に光る
+      if (f.move === 'downatk') for (const [i, h] of m.hits.entries()) if (f.t === h.f0 + i) { const b = i ? -f.face : f.face, c = new THREE.Vector3(f.x / 1000, f.y / 1000 + .32, .3); this.v.slash(c, f.char === 'elfin' ? 1.45 : 1.3, b > 0 ? 0 : Math.PI, f.face, f.char === 'elfin' ? 'staff' : 'sword', .22, -1.32); this.v.dust(new THREE.Vector3(f.x / 1000 + b * .5, f.y / 1000, .1), 5, {dir: b, v: 4, size: .18}); }
       const pl = f.char === 'elfin' && ENCHANT[f.move] || 'staff', D = this.v.D, e = f.char === 'elfin', q = new THREE.Vector3(), R = Math.random; for (let i = 0; i < 3; i++) { w.localToWorld(q.set(0, 0, .45 + R() * .65)); const a = R() * 6.28; if (e && i === 0) D.emit(q.x, q.y, q.z + .1, a, 1 + R() * 2, .03 + R() * .03, .35 + R() * .4, pl, pl === 'staff' ? 3 : 1, 2, 2); else D.emit(q.x, q.y, q.z + .1, a, .3 + R() * 1.6, i === 2 ? .05 + R() * .07 : .013 + R() * .018, .2 + R() * .35, e ? pl : 'sword', i === 2 ? 1 : 2, -.6, 2.5); }
     }
     // 大きく吹っ飛んでいる人は煙の尾を引き、走り出しは土をける
