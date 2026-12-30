@@ -40,7 +40,7 @@ const koAt = (c, h) => { for (let p = 0; p <= 300; p += 5) { let s = createMatch
 const realKo = (c, o, h, air = true) => { for (let p = 0; p <= 300; p += 5) { let s = createMatch({stage: 'altar', stocks: 2, players: [{char: c}, {char: o}]}); const [a, v] = s.fighters; a.x = -900; Object.assign(v, {x: 0, dmg: p * 10}, air ? {y: 700, ground: false, plat: -2, st: 'air'} : {}); land(s, a, v, h.angle > 90 ? {...h, angle: 180 - h.angle} : h, 1050, 1, 0, 1700);
   for (let i = 0, y = 700; i < 200; i++) { const f = s.fighters[1]; y = f.y; s = step(s, [0, stunned(f) ? 0 : LEFT | (i % 2 ? JUMP : 0)]); if (s.fighters[1].stocks < 2) { if (y > -3000) return p; break; } if (i > 90 && !stunned(f)) break; } } return 999; };
 test('横へ飛ばす撃墜技: 台の中央から、戻ろうとする相手でも決めた％の前後で撃墜できる（2 人の相手の平均）', () => {
-  for (const [c, id, want] of [['elfin', 'bair', 120], ['astral', 'bair', 130], ['astral', 'ftilt', 150]]) { const k = ['astral', 'elfin'].map(o => realKo(c, o, MOVES[c][id].hits[0], id === 'bair')); assert.ok(Math.abs((k[0] + k[1]) / 2 - want) <= 5 && Math.abs(k[0] - k[1]) <= 25, `${c}.${id} ${k.join('% / ')}%（目標 ${want}）`); }
+  for (const [c, id, want] of [['elfin', 'bair', 120], ['astral', 'bair', 130], ['astral', 'ftilt', 150], ['astral', 'fsmash', 112]]) { const k = ['astral', 'elfin'].map(o => realKo(c, o, MOVES[c][id].hits[0], id === 'bair')); assert.ok(Math.abs((k[0] + k[1]) / 2 - want) <= 5 && Math.abs(k[0] - k[1]) <= 25, `${c}.${id} ${k.join('% / ')}%（目標 ${want}）`); }
 });
 test('撃墜できる技は、その強さに見合う隙がある（原作のアイク・クラウド・ルフレの同じ技が目安）', () => {
   const row = (c, id) => { const m = MOVES[c][id]; return [m.hits[0].f0, m.total, m.landLag || 0]; };
