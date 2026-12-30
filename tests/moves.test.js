@@ -106,13 +106,13 @@ test('アストラルの技の発生とダメージは設計の表どおり（�
   assert.deepEqual(row('jab4'), [12, 60]); assert.deepEqual(row('ftilt'), [12, 125]); assert.deepEqual(row('utilt'), [11, 120]);
   assert.deepEqual(row('dtilt'), [7, 80]); assert.deepEqual(row('dash'), [15, 140]); assert.deepEqual(row('fsmash'), [29, 220]);
   assert.deepEqual(row('usmash'), [25, 170]); assert.deepEqual(row('dsmash'), [27, 190]);
-  assert.deepEqual(row('nair', 0), [7, 80]); assert.equal(m.nair.hits[1].dmg, 65); assert.deepEqual(row('fair'), [8, 100]); assert.deepEqual(row('bair'), [8, 140]);
+  assert.deepEqual(row('nair', 0), [7, 80]); assert.equal(m.nair.hits[1].dmg, 65); assert.deepEqual(row('fair'), [8, 100]); assert.deepEqual(row('bair'), [10, 140]);
   assert.deepEqual(row('uair'), [9, 110]); assert.deepEqual(row('dair', 0), [13, 150]); assert.deepEqual(row('dair', 1), [13, 120]);
 });
 test('空中攻撃の発生・全体・着地の隙は表どおり（全体は原作に近づけ、着地すれば早く動ける）', () => {
   const row = (c, id) => { const m = MOVES[c][id]; return [m.hits[0].f0, m.total, m.landLag]; };
-  assert.deepEqual(['nair', 'fair', 'bair', 'uair', 'dair'].map(id => row('astral', id)), [[7, 44, 6], [8, 28, 4], [8, 42, 11], [9, 42, 7], [13, 50, 14]]);
-  assert.deepEqual(['nair', 'fair', 'bair', 'uair', 'dair'].map(id => row('elfin', id)), [[4, 40, 6], [5, 34, 7], [7, 38, 11], [9, 42, 9], [7, 44, 11]]);
+  assert.deepEqual(['nair', 'fair', 'bair', 'uair', 'dair'].map(id => row('astral', id)), [[7, 44, 6], [8, 28, 4], [10, 50, 11], [9, 42, 7], [13, 50, 14]]);
+  assert.deepEqual(['nair', 'fair', 'bair', 'uair', 'dair'].map(id => row('elfin', id)), [[4, 40, 6], [5, 34, 7], [9, 40, 11], [10, 45, 11], [7, 44, 11]]);
 });
 
 test('スマッシュは最大まで溜めたあとも、押している間は 2 秒まで構えていられる。威力は 1.4 倍のまま', () => {

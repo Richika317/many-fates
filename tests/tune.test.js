@@ -30,7 +30,7 @@ test('弱攻撃は 1 段目から 2 段目へ間に合う長さ。空中攻撃�
   for (const [c, id] of [['astral', 'nair'], ['elfin', 'nair']]) assert.ok(koAt(c, MOVES[c][id].hits[0]) >= 200, `${c}.${id}`);
 });
 test('撃墜用の技: 台の中央から、決めた％のあたりで撃墜できる（強すぎず弱すぎず）', () => {
-  const want = {astral: {fsmash: [85, 100], usmash: [125, 140], dsmash: [85, 110], bair: [132, 145], ftilt: [110, 130], dash: [155, 175]}, elfin: {fsmash: [70, 95], usmash: [140, 155], uair: [130, 160]}};
+  const want = {astral: {fsmash: [85, 100], usmash: [125, 140], dsmash: [85, 110], dash: [155, 175]}, elfin: {fsmash: [70, 95], usmash: [140, 155], uair: [130, 160]}};
   for (const c in want) for (const id in want[c]) { const k = koAt(c, id === 'usmash' ? MOVES[c][id].hits.filter(h => !h.need).pop() : MOVES[c][id].hits[0]), [lo, hi] = want[c][id]; assert.ok(k >= lo && k <= hi, `${c}.${id}: ${k}%（目標 ${lo}〜${hi}）`); }
   assert.ok(MOVES.astral.fsmash.total >= 45, '強い技は隙も大きい');
 });

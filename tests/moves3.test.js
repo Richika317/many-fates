@@ -36,12 +36,15 @@ test('下強は斜め上へ飛び、空中前につながる（2 人とも）', 
     for (const pct of [0, 30, 60]) { let s = duel(c, 1100, pct); s = step(s, [C_DOWN | CTILT, 0]); for (let i = 0; i < 14 && s.fighters[1].dmg === pct * 10; i++) s = step(s, [0, 0]); assert.ok(stunned(s.fighters[1])); assert.equal(chain(s, ['fair']).n, 1, `${c} @${pct}%`); } }
 });
 const koAt = (c, h) => { for (let p = 0; p <= 300; p += 5) { let s = createMatch({stage: 'altar', stocks: 2, players: [{char: c}, {char: other(c)}]}); const [a, v] = s.fighters; a.x = -500; v.x = 500; v.dmg = p * 10; land(s, a, v, h, 1000, 1, v.x, v.y + 1000); for (let i = 0; i < 260; i++) { s = step(s, [0, 0]); if (s.fighters[1].stocks < 2) return p; } } return 999; };
-test('アストラルの空中後ろは強く飛ばす', () => { const k = koAt('astral', MOVES.astral.bair.hits[0]); assert.ok(k >= 132 && k <= 145, `${k}%`); });
 // 相手がひるみのあと台へ戻ろうとしても（横＋空中ジャンプ）、横か上の線を越える％。koAt は落ちていくだけの相手も撃墜に数えるので、実戦より低く出る
-const realKo = (c, o, h) => { for (let p = 0; p <= 300; p += 5) { let s = createMatch({stage: 'altar', stocks: 2, players: [{char: c}, {char: o}]}); const [a, v] = s.fighters; a.x = -900; Object.assign(v, {x: 0, y: 700, ground: false, plat: -2, st: 'air', dmg: p * 10}); land(s, a, v, {...h, angle: 180 - h.angle}, 1050, 1, 0, 1700);
+const realKo = (c, o, h, air = true) => { for (let p = 0; p <= 300; p += 5) { let s = createMatch({stage: 'altar', stocks: 2, players: [{char: c}, {char: o}]}); const [a, v] = s.fighters; a.x = -900; Object.assign(v, {x: 0, dmg: p * 10}, air ? {y: 700, ground: false, plat: -2, st: 'air'} : {}); land(s, a, v, h.angle > 90 ? {...h, angle: 180 - h.angle} : h, 1050, 1, 0, 1700);
   for (let i = 0, y = 700; i < 200; i++) { const f = s.fighters[1]; y = f.y; s = step(s, [0, stunned(f) ? 0 : LEFT | (i % 2 ? JUMP : 0)]); if (s.fighters[1].stocks < 2) { if (y > -3000) return p; break; } if (i > 90 && !stunned(f)) break; } } return 999; };
-test('エルフィンの空中後ろは撃墜技: 台の中央から、戻ろうとする相手でも 120％ 前後', () => {
-  const k = ['astral', 'elfin'].map(o => realKo('elfin', o, MOVES.elfin.bair.hits[0])); assert.ok(k.every(x => x >= 110 && x <= 130) && Math.abs(k[0] + k[1] - 240) <= 10, k.join('% / ') + '%');
+test('横へ飛ばす撃墜技: 台の中央から、戻ろうとする相手でも決めた％の前後で撃墜できる（2 人の相手の平均）', () => {
+  for (const [c, id, want] of [['elfin', 'bair', 120], ['astral', 'bair', 130], ['astral', 'ftilt', 150]]) { const k = ['astral', 'elfin'].map(o => realKo(c, o, MOVES[c][id].hits[0], id === 'bair')); assert.ok(Math.abs((k[0] + k[1]) / 2 - want) <= 5 && Math.abs(k[0] - k[1]) <= 25, `${c}.${id} ${k.join('% / ')}%（目標 ${want}）`); }
+});
+test('撃墜できる技は、その強さに見合う隙がある（原作のアイク・クラウド・ルフレの同じ技が目安）', () => {
+  const row = (c, id) => { const m = MOVES[c][id]; return [m.hits[0].f0, m.total, m.landLag || 0]; };
+  assert.deepEqual([row('astral', 'bair'), row('astral', 'ftilt'), row('elfin', 'bair'), row('elfin', 'uair')], [[10, 50, 11], [12, 41, 0], [9, 40, 11], [10, 45, 11]]);
 });
 test('空中下はメテオ: 空中の相手を真下へ、ふつうの落下より速く落とす', () => {
   for (const c of ['astral', 'elfin']) for (const h of MOVES[c].dair.hits.filter((h, i) => i === 0 || h.angle === 270)) { assert.equal(h.angle, 270); let s = duel(c, 0, 80); const v = s.fighters[1]; Object.assign(v, {x: 9500, y: 800, ground: false, plat: -2, st: 'air'}); land(s, s.fighters[0], v, h, 1000, 1, v.x, v.y); assert.equal(v.vx, 0); assert.ok(v.vy < -CHARS[v.char].fallMax, `${c} ${v.vy}`); v.hitlag = 0; s = step(s, [0, 0]); assert.ok(s.fighters[1].vy < -CHARS[v.char].fallMax, '頭打ちにならない'); }
