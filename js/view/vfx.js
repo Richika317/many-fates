@@ -169,7 +169,7 @@ export function dropShot(scene, s) { scene.remove(s.o); s.o.traverse(m => { if (
 // 跡の色だけを入れかえる
 export function tintTrail(trail, pal) { if (trail.pal === pal) return; trail.pal = pal; const u = trail.m.material.uniforms; ['c0', 'c1', 'c2'].forEach((k, i) => { u[k].value = col(PAL[pal][i]); }); }
 // エルフィンの空中技がまとう属性と、弱 4 段（火・氷・雷・風）
-export const ENCHANT = {uair: 'volt', fair: 'fire', dair: 'ice', jab1: 'fire', jab2: 'ice', jab3: 'volt', jab4: 'staff'};
+export const ENCHANT = {uair: 'volt', fair: 'fire', dair: 'ice', jab1: 'fire', jab2: 'ice', jab3: 'volt', jab4: 'staff', bair: 'staff'};
 export function slashMat(trail, pal) {
   const [a, b, c] = PAL[pal]; trail.m.renderOrder = 5; trail.m.material.uniforms = {N: {value: noiseTex()}, c0: {value: col(a)}, c1: {value: col(b)}, c2: {value: col(c)}};
   trail.m.layers.enable(GLOW); trail.m.material.fragmentShader = `uniform sampler2D N;varying float a;varying vec2 v;uniform vec3 c0,c1,c2;float sq(float x){return x*x;}

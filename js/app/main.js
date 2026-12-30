@@ -8,7 +8,7 @@ import {Hud} from '../view/hud.js';
 import * as au from '../../ra/audio.js';
 import {STAGES} from '../sim/stage.js';
 import {CHARS} from '../sim/chars.js';
-import {createMatch, step, result} from '../sim/match.js';
+import {createMatch, step, result, suddenDeath} from '../sim/match.js';
 import {Controls} from './controls.js';
 import {CpuLine, wake} from './cpuline.js';
 const MANUAL = new URLSearchParams(location.search).has('manual');   // 動作確認用: 自動では進めない
@@ -37,6 +37,7 @@ const profiles = new Profiles(safeStorage);
 const useProfiles = () => controls.setProfiles([0, 1, 2, 3].map(i => profiles.get(profiles.selected(i))));
 useProfiles();
 const music = createMusic(au, safeStorage);
+let sudden = false, next = null;
 let state = null, views = [], mode = 'menu', countdown = 0, paused = false, endT = 0, stats = [], slowK = 0, final = null, victory = null;
 const cache = new Map();   // スロットとキャラごとに、読み込んだ見た目を使い回す
 window.__game = {quick() { menu.screen = 'stage'; start(); }, get state() { return state; }, set state(s) { state = s; }, get mode() { return mode; }, cfg, controls, profiles};   // 動作確認用
@@ -81,7 +82,7 @@ async function start() {
   splash.innerHTML = `${players().map((_, i) => side(i)).join('')}<div class="spv">VS</div><div class="sps">${STAGES[cfg.stage].name}</div>`; splash.hidden = false; splash.classList.remove('out'); void splash.offsetWidth; splash.classList.add('in');
   splash.querySelector('.sps').insertAdjacentHTML('beforeend', `<small>♪ ${music.battle(cfg.stage)}</small>`);
   hud.box.classList.add('pre'); au.sfx('ready', {v: .7});
-  mode = 'count'; countdown = INTRO + COUNT; paused = false; loop.reset();
+  sudden = false; mode = 'count'; countdown = INTRO + COUNT; paused = false; loop.reset();
 }
 function endVictory() { if (victory) victory.end(); victory = null; }
 function toMenu(to = 'chars') { endVictory(); mode = 'menu'; overlay.hidden = true; splash.hidden = true; hud.hide(); for (const v of views) v.hide(); state = null; menu.show(to); music.menu(to); }
@@ -114,6 +115,11 @@ function stepFn() {
     if (countdown <= 0) { mode = 'fight'; hud.shown = -1; setTimeout(() => { if (mode === 'fight') hud.say(''); }, 500); }
     return;
   }
+  if (mode === 'sudden') {
+    // 引き分け: 同点の人だけで、300％ の一発勝負
+    if (--countdown === 75) { state = next; before = null; fx.clear(); view.snap(); for (const v of views) v.hide(); hud.say('SUDDEN DEATH', 'call'); au.sfx('ready', {v: .9, rate: .7}); }
+    if (countdown <= 0) { mode = 'count'; countdown = 30; hud.shown = -1; } return;
+  }
   if (mode === 'end') {
     // 決着のあとも、入力なしのまま 1/4 の速さで計算を進める。止めてしまうと、走っている足だけがその場で回り続ける
     if (--endT <= 0) { celebrate(); return; }
@@ -139,6 +145,7 @@ function stepFn() {
       flash.classList.remove('on'); void flash.offsetWidth; flash.classList.add('on');
     }
   }
+  if (state.over && !sudden && state.res.type === 'draw' && (next = suddenDeath(state))) { sudden = true; mode = 'sudden'; countdown = 130; hud.say(state.timer <= 0 ? 'TIME UP' : 'DRAW', 'call'); au.sfx('ready', {v: .8}); return; }
   if (state.over) { mode = 'end'; endT = 118; slowK = 0; final = state; music.stop(1.2); hud.say(state.timer <= 0 ? 'TIME UP' : 'GAME SET', 'call fin'); hud.box.classList.add('fin'); }
 }
 // 60Hz より速い画面では、計算のコマとコマの間も動かして見せる（計算は毎秒 60 回のまま）

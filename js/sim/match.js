@@ -1,7 +1,7 @@
 // 試合の進行。step(状態, 全員の入力) → 次の状態。渡された状態は書き換えない
 import {STAGES} from './stage.js';
 import {newFighter, stepMovement, bufferInput, GUARD, LEDGE} from './fighter.js';
-import {resolveHits, resolveGrabs, hitlagFrame, land, touches, hittable, clashShot} from './combat.js';
+import {resolveHits, resolveGrabs, hitlagFrame, land, touches, hittable, clashShot, pokes} from './combat.js';
 import {MOVES, PROJ} from './moves.js';
 import {CHARS} from './chars.js';
 import {JUMP} from './input.js';
@@ -31,7 +31,7 @@ export function clone(s) {
 }
 
 // 状態の指紋（32bit）。通信で全員の状態が同じか照合するのに使う
-const NUM = ['x', 'y', 'vx', 'vy', 'face', 'plat', 't', 'jumps', 'dmg', 'stocks', 'inv', 'hitlag', 'hitstun', 'gauge', 'dropT', 'lag', 'charge', 'tapX', 'tapY', 'tapD', 'help', 'lastInp', 'di0', 'di1', 'ddx', 'ddy', 'stale', 'staleT', 'sh', 'dmx', 'partner', 'pc', 'lc', 'lgT', 'tkT', 'tkL', 'bi', 'bt', 'bx', 'by', 'fr', 'rs', 'la', 'ls', 'sdT', 'ae', 'airT', 'fa', 'out', 'star', 'gi', 'lt', 'sjq', 'rush', 'rk', 'fi', 'tip', 'rise'];
+const NUM = ['x', 'y', 'vx', 'vy', 'face', 'plat', 't', 'jumps', 'dmg', 'stocks', 'inv', 'hitlag', 'hitstun', 'gauge', 'dropT', 'lag', 'charge', 'tapX', 'tapY', 'tapD', 'help', 'lastInp', 'di0', 'di1', 'ddx', 'ddy', 'stale', 'staleT', 'sh', 'dmx', 'partner', 'pc', 'lc', 'lgT', 'tkT', 'tkL', 'bi', 'bt', 'bx', 'by', 'fr', 'rs', 'la', 'ls', 'sdT', 'ae', 'airT', 'fa', 'out', 'star', 'tum', 'lk', 'gi', 'lt', 'sjq', 'rush', 'rk', 'fi', 'tip', 'rise'];
 export function hash(s) {
   let h = 2166136261;
   const mix = n => { h = Math.imul(h ^ (n & 0xffff), 16777619); h = Math.imul(h ^ ((n >> 16) & 0xffff), 16777619); };
@@ -55,7 +55,7 @@ function knockOut(f, s) {
   const star = f.y > STAGES[s.stageId].blast.y1 && f.stocks > 1 && s.frame % 3 !== 0 ? 1 : 0; f.star = star;
   s.events.push({k: 'ko', slot: f.slot, x: f.x, y: f.y, v: star});
   f.stocks--; f.dmg = 0; f.gauge = 0;
-  f.st = 'dead'; f.t = 0; f.vx = 0; f.vy = 0; f.move = ''; f.hitIds = []; f.hitstun = 0; f.hitlag = 0; f.charge = 0; f.lag = 0; f.ff = false; f.dk = ''; f.airDodged = false; f.help = 0; f.stale = 0; f.staleT = 0; f.sh = GUARD.max; f.q = []; f.noUp = false; f.shot = false; f.pc = 0; f.sj = false; f.lc = 0; f.lgT = 0; f.tkT = 0; f.tkL = 0; f.bt = 0; f.fr = 0; f.rs = 0; f.ls = 0; f.sdT = 0; f.ae = 0; f.airT = 0; f.fa = 0; f.out = 0; f.gi = 0; f.lt = 0; f.sjq = 0;
+  f.st = 'dead'; f.t = 0; f.vx = 0; f.vy = 0; f.move = ''; f.hitIds = []; f.hitstun = 0; f.hitlag = 0; f.charge = 0; f.lag = 0; f.ff = false; f.dk = ''; f.airDodged = false; f.help = 0; f.stale = 0; f.staleT = 0; f.sh = GUARD.max; f.q = []; f.noUp = false; f.shot = false; f.pc = 0; f.sj = false; f.lc = 0; f.lgT = 0; f.tkT = 0; f.tkL = 0; f.bt = 0; f.fr = 0; f.rs = 0; f.ls = 0; f.sdT = 0; f.ae = 0; f.airT = 0; f.fa = 0; f.out = 0; f.tum = 0; f.lk = 0; f.gi = 0; f.lt = 0; f.sjq = 0;
   f.ground = false; f.plat = -2;
 }
 
@@ -77,6 +77,17 @@ function timeUp(fs) {
   const top = Math.max(...alive.map(f => f.stocks)), a = alive.filter(f => f.stocks === top);
   const low = Math.min(...a.map(f => f.dmg)), b = a.filter(f => f.dmg === low);
   return b.length === 1 ? {type: 'win', slot: b[0].slot} : {type: 'draw'};
+}
+
+// サドンデス: 決着がつかなかった人だけで、1 ストック・300％ から始める（原作と同じ）
+export const SUDDEN = {dmg: 3000, timer: 7200};
+export function suddenDeath(s) {
+  const fs = s.fighters, alive = fs.filter(f => f.stocks > 0); let tied = fs.filter(f => f.st === 'dead' && f.t === 0);   // 同時に最後の 1 つを失った人たち
+  if (alive.length) { const top = Math.max(...alive.map(f => f.stocks)), a = alive.filter(f => f.stocks === top), low = Math.min(...a.map(f => f.dmg)); tied = a.filter(f => f.dmg === low); }
+  if (tied.length < 2) return null;
+  const n = createMatch({stage: s.stageId, stocks: 1, players: fs.map(f => ({char: f.char})), duel: s.duel}); n.timer = SUDDEN.timer;
+  for (const f of n.fighters) if (tied.some(q => q.slot === f.slot)) f.dmg = SUDDEN.dmg; else { f.stocks = 0; f.st = 'dead'; f.ground = false; f.plat = -2; }
+  return n;
 }
 
 // 飛び道具を出し、進め、当たりを調べる
@@ -110,7 +121,7 @@ function stepProjectiles(s, blast) {
       p.hit.push(v.slot);
       const cm = v.st === 'attack' ? MOVES[v.char][v.move].counter : null;
       if (cm && v.t >= cm.f0 && v.t <= cm.f1) { v.inv = 20; s.events.push({k: 'counter', slot: v.slot, x: v.x, y: v.y + 1000, v: 0}); }
-      else land(s, s.fighters[p.owner], v, d, p.pw, p.dir, p.x, p.y, true);
+      else land(s, s.fighters[p.owner], v, pokes(v, p.x, p.y, Math.trunc(d.r * p.pw / 1000)) ? {...d, poke: true} : d, p.pw, p.dir, p.x, p.y, true);
       if (!d.stay) gone = true;
     }
     if (!gone) keep.push(p);

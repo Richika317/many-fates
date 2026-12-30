@@ -1,7 +1,7 @@
 // 原作の決まり: 踏み台ジャンプ、画面外のダメージ、星になる撃墜
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {createMatch, step, SCREEN, STAR_WAIT} from '../js/sim/match.js';
+import {createMatch, step, SCREEN, STAR_WAIT, suddenDeath} from '../js/sim/match.js';
 import {CHARS} from '../js/sim/chars.js';
 import {STAGES} from '../js/sim/stage.js';
 import {JUMP} from '../js/sim/input.js';
@@ -23,4 +23,24 @@ test('上へ飛ばされた撃墜は、星になることがある（復活は�
   for (let k = 0; k < 9; k++) { let s = mk({x: 4000}, {...up}); s.frame = k; s = step(s, [0, 0]); const f = s.fighters[1]; assert.equal(f.st, 'dead'); assert.equal(f.stocks, 2); if (f.star) { star++; let n = 0; while (s.fighters[1].st === 'dead' && n < 300) { s = step(s, [0, 0]); n++; } assert.equal(n, STAR_WAIT); } else side++; }
   assert.ok(star === 6 && side === 3, `${star} ${side}`);
   for (let k = 0; k < 3; k++) { let s = mk({x: 4000}, {...up, stocks: 1}); s.frame = k; s = step(s, [0, 0]); assert.equal(s.fighters[1].star, 0); assert.ok(s.over); }
+});
+test('サドンデス: 同点の人だけが 1 ストック・300％ で始まる。決着がついていれば無い', () => {
+  const s = createMatch({stage: 'altar', stocks: 3, players: ['astral', 'elfin', 'astral'].map(char => ({char}))}); s.fighters[2].stocks = 1; s.timer = 1; const t = step(s, [0, 0, 0]); assert.equal(t.res.type, 'draw');
+  const n = suddenDeath(t); assert.deepEqual(n.fighters.map(f => [f.stocks, f.dmg]), [[1, 3000], [1, 3000], [0, 0]]); assert.equal(step(n, [0, 0, 0]).over, false);
+  const out = {x: 90000, ground: false, plat: -2, st: 'air'}; let u = mk({...out}, {...out}); for (const f of u.fighters) f.stocks = 1; u = step(u, [0, 0]); assert.equal(u.res.type, 'draw'); assert.equal(suddenDeath(u).fighters.length, 2);
+  const w = mk({}, {dmg: 500}); w.timer = 1; const e = step(w, [0, 0]); assert.equal(e.res.type, 'win'); assert.equal(suddenDeath(e), null);
+});
+import {land, pokes} from '../js/sim/combat.js';
+import {SHIELD, RIGHT, ATTACK} from '../js/sim/input.js';
+test('ガード漏れ: 盾が満タンなら足元も守れる。小さくなると、はみ出た足に当たる', () => {
+  const v = {char: 'astral', x: 0, y: 0, st: 'shield', sh: 5000}; assert.equal(pokes(v, -250, 60, 40), false); v.sh = 900; assert.equal(pokes(v, -250, 60, 40), true); assert.equal(pokes(v, -250, 850, 40), false); assert.equal(pokes({...v, st: 'idle'}, 0, 0, 0), false);
+});
+test('吹っ飛びのあと何もしないと、転がったまま落ちてダウンする。スティックを入れると立て直す', () => {
+  const go = inp => { let s = mk({x: 5000}, {x: 0, y: 5000, vy: 0, ground: false, plat: -2, st: 'tumble', hitstun: 4}); for (let i = 0; i < 200; i++) { s = step(s, [0, i > 8 && i < 12 ? inp : 0]); const f = s.fighters[1]; if (f.ground) return f.st; } return ''; };
+  assert.equal(go(0), 'down'); assert.equal(go(RIGHT), 'land');
+});
+test('ダウン連: 倒れている相手に弱い攻撃を当てると倒れたまま固まる。3 回まで。強い攻撃なら飛ぶ', () => {
+  const s = mk({x: -900}), v = s.fighters[1], hit = h => { v.hitlag = 0; land(s, s.fighters[0], v, h, 1000, 1, v.x, v.y + 200); }, weak = {dmg: 20, angle: 361, kb: 18, kbg: 15}; Object.assign(v, {st: 'down', t: 30});
+  for (let i = 1; i <= 3; i++) { hit(weak); assert.equal(v.st, 'down'); assert.equal(v.lk, i); assert.equal(v.t, 0); assert.ok(v.ground); } hit(weak); assert.equal(v.st, 'hitstun');
+  Object.assign(v, {st: 'down', lk: 0, ground: true, plat: -1, dmg: 800}); hit({dmg: 150, angle: 45, kb: 60, kbg: 80}); assert.equal(v.st, 'tumble');
 });

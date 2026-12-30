@@ -40,6 +40,10 @@ export const kbDamageMul = rep => 100000 + div(3 * (rep - 100000), 10);
 const FREEZE = 90;   // 凍っている長さ
 // 0〜99 の数。試合の状態だけから決まる
 function roll(state, v) { let x = (state.frame * 7919 + v.dmg * 104729 + (v.x + 20000) * 31 + state.pid * 1299709) >>> 0; x = Math.imul(x ^ (x >>> 15), 2246822519) >>> 0; x = Math.imul(x ^ (x >>> 13), 3266489917) >>> 0; return ((x ^ (x >>> 16)) >>> 0) % 100; }
+// ガード漏れ（原作）: 盾は削れるほど小さくなり、はみ出た頭や足には攻撃が当たる。(x, y, r) = 攻撃の円。盾の円に触れていなければ漏れる
+export const shieldR = v => div(CHARS[v.char].height * (300 + div(320 * v.sh, GUARD.max)), 1000);
+export function pokes(v, x, y, r) { if (v.st !== 'shield') return false; const dx = x - v.x, dy = y - (v.y + (CHARS[v.char].height >> 1)), R = shieldR(v) + r; return dx * dx + dy * dy > R * R; }
+const LOCK = {kb: 55, max: 3};   // ダウン連: 倒れている相手に弱い攻撃を当てると、3 回まで、倒れたまま固まる
 // ダメージを受ける。2 人だけの試合では 1.2 倍（原作の 1on1）
 function hurt(state, v, dmg) { const d = v.dmg + (state.duel ? div(dmg * 12, 10) : dmg); v.dmg = d > MAX_DMG ? MAX_DMG : d; }
 export function land(state, a, v, h, mul, dir, hx, hy, proj = false, kbMul = mul) {
@@ -51,7 +55,7 @@ export function land(state, a, v, h, mul, dir, hx, hy, proj = false, kbMul = mul
     state.events.push({k: 'parry', slot: v.slot, x: hx, y: hy, v: dmg});
     return;
   }
-  if (v.st === 'shield') {
+  if (v.st === 'shield' && !h.poke) {
     // ガードで受けた: ％は増えず、耐久が減って少し押される。尽きたら割れる
     // ガード硬直は攻撃の種類で変わる（原作）: 空中攻撃 0.33 倍、スマッシュ 0.725 倍、飛び道具 0.29 倍。空中攻撃や飛び道具はガードされると反撃されやすい
     const kind = proj ? 290 : /air$/.test(a.move) ? 330 : /smash$/.test(a.move) ? 725 : 1000, st = div(dmg * 8 * kind, 100000) + 2;
@@ -62,7 +66,7 @@ export function land(state, a, v, h, mul, dir, hx, hy, proj = false, kbMul = mul
     if (v.sh <= 0) { v.hitlag = 0; breakGuard(v, state.events); }
     return;
   }
-  const real = v.dmg + dmg; hurt(state, v, dmg); v.lc = 0; v.lt = 0;   // 1on1 の 1.2 倍は吹っ飛びの計算に入れない
+  const plat0 = v.plat, real = v.dmg + dmg; hurt(state, v, dmg); v.lc = 0; v.lt = 0;   // 1on1 の 1.2 倍は吹っ飛びの計算に入れない
   // ひるまない時間中: ダメージだけ受けて、技は続く
   const am = v.st === 'attack' ? MOVES[v.char][v.move] : null;
   if (am && am.armor && v.t >= am.armor.f0 && v.t <= am.armor.f1) {
@@ -84,6 +88,7 @@ export function land(state, a, v, h, mul, dir, hx, hy, proj = false, kbMul = mul
   const heat = a.dmg <= HEAT_FROM ? 0 : a.dmg >= HEAT_TO ? HEAT_TO - HEAT_FROM : a.dmg - HEAT_FROM; kb = div(kb * (1000 + div(HEAT_MAX * 10 * heat, HEAT_TO - HEAT_FROM)), 1000);
   // 361: 原作の共通の角度。弱い攻撃は地面に立ったまま真横へ押され、強くなるほど浮く（空中の相手は 45°）
   const ang = h.angle !== 361 ? h.angle : !v.ground ? 45 : kb < 60 ? 0 : kb >= 88 ? 38 : div((kb - 60) * 38, 28);
+  const lock = v.st === 'down' && v.ground && kb < LOCK.kb && v.lk < LOCK.max; v.tum = 0;
   const sp = div(kb * SPEED, 100);
   v.vx = div(sp * cosd(ang) * dir, 1024);
   v.vy = div(sp * sind(ang), 1024);
@@ -96,6 +101,7 @@ export function land(state, a, v, h, mul, dir, hx, hy, proj = false, kbMul = mul
   v.st = kb >= TUMBLE_KB ? 'tumble' : 'hitstun';
   // 強い吹っ飛びほど、はじめが速く、すぐに勢いが抜ける（道すじと飛ぶ距離は同じで、時間だけ縮む）
   v.rush = v.st === 'tumble' ? div(v.hitstun * RUSH_ALL, 100) : 0; v.rk = v.st === 'tumble' && v.hitstun > RUSH_FROM ? div((v.hitstun - RUSH_FROM) * RUSH, 10) : 0;
+  if (lock) { v.st = 'down'; v.lk++; v.hitstun = 0; v.vy = 0; v.ground = true; v.plat = plat0; v.vx = dir * 45; v.ls = 0; v.rush = 0; v.rk = 0; }
   v.t = 0; v.move = ''; v.hitIds = []; v.charge = 0; v.ff = false; v.lag = 0; v.dk = ''; v.airDodged = false; v.noUp = false; v.help = 0; v.sj = false;
   if (!proj) { a.hitlag = lag; stopMove(a, 'stopHit'); } v.hitlag = lag;
   state.events.push({k: 'hit', slot: v.slot, x: hx, y: hy, v: dmg});
@@ -316,7 +322,7 @@ export function resolveHits(state) {
       land(state, v, a, {dmg: back < 80 ? 80 : back, angle: 45, kb: 45, kbg: 85}, 1000, dir, a.x, a.y + 1000);
       continue;
     }
-    land(state, a, v, h, mul, a.face, hx, hy, false, kbMul);
+    land(state, a, v, pokes(v, hx, hy, BLADES[a.char] && BLADES[a.char][a.move] && !h.free ? 40 : h.r) ? {...h, poke: true} : h, mul, a.face, hx, hy, false, kbMul);
   }
   for (const f of fs) { delete f.rep; delete f.repT; }
 }

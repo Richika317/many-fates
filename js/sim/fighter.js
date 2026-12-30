@@ -63,7 +63,7 @@ export function newFighter(slot, charId, spawn, stocks) {
   return {slot, char: charId, x: spawn.x, y: spawn.y, vx: 0, vy: 0, rush: 0, rk: 0, fi: 0, tip: 0, rise: 0, face: spawn.x > 0 ? -1 : 1, ground: true, plat: -1,
     st: 'idle', t: 0, jumps: 1, dmg: 0, stocks, inv: 0, hitlag: 0, hitstun: 0, move: '', hitIds: [], gauge: 0,
     dropT: 0, lag: 0, ff: false, charge: 0, chold: 0, tapX: 99, tapY: 99, tapD: 0,
-    dk: '', di0: 0, di1: 0, ddx: 0, ddy: 0, airDodged: false, stale: 0, staleT: 0, dmx: 0, sh: GUARD.max, q: [], shot: false, noUp: false, help: 0, partner: -1, pc: 0, sj: false, lc: 0, lgT: 0, tkT: 0, tkL: 0, bi: 0, bt: 0, bx: 99, by: 99, fr: 0, rs: 0, la: 0, ls: 0, sdT: 0, ae: 0, airT: 0, fa: 0, out: 0, star: 0, gi: 0, lt: 0, sjq: 0, lastInp: 0};
+    dk: '', di0: 0, di1: 0, ddx: 0, ddy: 0, airDodged: false, stale: 0, staleT: 0, dmx: 0, sh: GUARD.max, q: [], shot: false, noUp: false, help: 0, partner: -1, pc: 0, sj: false, lc: 0, lgT: 0, tkT: 0, tkL: 0, bi: 0, bt: 0, bx: 99, by: 99, fr: 0, rs: 0, la: 0, ls: 0, sdT: 0, ae: 0, airT: 0, fa: 0, out: 0, star: 0, tum: 0, lk: 0, gi: 0, lt: 0, sjq: 0, lastInp: 0};
 }
 
 // 今立っている面（地面か床）
@@ -74,7 +74,7 @@ const approach = (v, target, step) => v < target ? (v + step > target ? target :
 function leaveGround(f) { f.ground = false; f.plat = -2; f.t = 0; }
 
 function land(f, plat, y, ev, ix = 0) {
-  const tumbling = f.st === 'tumble';
+  const tumbling = f.st === 'tumble' || (f.st === 'air' && f.tum === 1);   // 立て直さずに落ちた
   // 叩き切りながら降りる技: 着地しても技は続き、着地の衝撃の判定が出る
   const dm = f.st === 'attack' ? MOVES[f.char][f.move].dive : null;
   if (dm && f.t >= dm.from && f.t <= dm.hold) { f.ground = true; f.plat = plat; f.y = y; f.vx = 0; f.vy = 0; f.jumps = 1; f.ff = false; f.noUp = false; f.help = 0; f.airDodged = false; f.dropT = 0; f.lc = 0; f.lt = 0; f.t = dm.land; if (ev) ev.push({k: 'impact', slot: f.slot, x: f.x, y: f.y, v: 0}); return; }
@@ -84,7 +84,7 @@ function land(f, plat, y, ev, ix = 0) {
   const lag = auto ? SHORT_LAND_LAG : f.st === 'air' && f.help ? HELP_LAND_LAG : f.st === 'attack' ? (MOVES[f.char][f.move].landLag || LAND_LAG) : f.st === 'tumble' ? TUMBLE_LAND_LAG : f.st === 'dodge' ? (f.dk !== 'airDir' ? AIR_DODGE_LAND_LAG : f.t <= 6 ? AIR_DIR_LAND_MAX : AIR_DIR_LAND_MAX + 6 - f.t < AIR_DIR_LAND_MIN ? AIR_DIR_LAND_MIN : AIR_DIR_LAND_MAX + 6 - f.t) : f.sj && !f.ff ? SHORT_LAND_LAG : LAND_LAG;
   const iced = f.st === 'frozen' ? f.lag - f.t : 0;
   const stunned = f.st === 'hitstun' && f.hitstun > 0 ? f.hitstun : 0;   // 弱い攻撃でひるんだまま着地した: ひるみは残りの時間だけ続く
-  f.hitstun = 0; f.dk = ''; f.airDodged = false; f.noUp = false; f.help = 0;
+  f.hitstun = 0; f.dk = ''; f.airDodged = false; f.noUp = false; f.help = 0; f.tum = 0;
   const broken = f.st === 'break';
   f.ground = true; f.plat = plat; f.y = y; f.vy = 0; f.jumps = 1; f.ff = false; f.dropT = 0; f.sj = false; f.lc = 0; f.lt = 0;
   f.st = broken ? 'stun' : 'land'; f.t = 0; f.lag = broken ? (GUARD.stun - div(f.dmg, 10) < GUARD.stunMin ? GUARD.stunMin : GUARD.stun - div(f.dmg, 10)) : lag; f.move = ''; f.hitIds = [];
@@ -303,7 +303,7 @@ function move(f, inp, prevInp, stage, ev, use) {
   const c = CHARS[f.char], I = unpack(inp), P = unpack(prevInp);
   if (f.st !== 'attack') f.t++;   // 攻撃中の時間は attackControl が進める（ためで止まるため）
   if (f.inv > 0) f.inv--;
-  if (f.dropT > 0) f.dropT--;
+  if (f.dropT > 0) f.dropT--; if (f.st !== 'air') f.tum = 0; if (f.st !== 'down') f.lk = 0;
   f.airT = f.ground ? 0 : f.airT < 300 ? f.airT + 1 : 300;   // 空中にいた時間（崖の無敵に使う）
   if (f.stale > 0 && --f.staleT <= 0) { f.stale--; f.staleT = STALE_STEP; }
   let noGravity = false;
@@ -404,11 +404,13 @@ function move(f, inp, prevInp, stage, ev, use) {
     if (f.st === 'frozen') { f.vx = approach(f.vx, 0, 2); thaw(f, (inp & ~prevInp & EDGE) !== 0, ev); }
     else if (f.st === 'hitstun' || f.st === 'tumble') {
       f.vx = approach(f.vx, 0, KB_DECAY);
-      if (--f.hitstun <= 0) { f.hitstun = 0; f.st = 'air'; f.t = 0; }
+      // 強く飛ばされたあとは、何かするまで転がったまま落ちる（原作）。スティックを入れ直す・攻撃・ジャンプ・回避で立て直す
+      if (--f.hitstun <= 0) { f.hitstun = 0; f.tum = f.st === 'tumble' ? 1 : 0; f.st = 'air'; f.t = 0; }
       else if (f.hitstun <= 4) { const id = pickMove(f, inp, prevInp); if (id) { f.hitstun = 0; startAttack(f, id, I); } }   // 硬直が切れる少し前から空中攻撃は出せる
     } else if (f.st === 'air' && f.help) { airDrift(f, I, P, c);   // 尻もち落下: 左右に流れることと急降下だけ
     } else if (f.st === 'air') {
       const id = pickMove(f, inp, prevInp), dg = id ? '' : pickDodge(f, I, P);
+      if (f.tum && (id || dg || (I.jump && !P.jump) || (I.x !== 0 && I.x !== P.x))) f.tum = 0;
       if (id) startAttack(f, id, I); else if (dg) startDodge(f, dg, I, ev); else airControl(f, I, P, c, ev);
     } else if (f.st === 'dodge') {
       if (f.dk === 'airDir' && f.t <= AIR_DODGE_MOVE) {

@@ -99,7 +99,7 @@ export class FighterView {
     if (f.st === 'throw') { const id = f.dk.slice(1) || 'f'; return {key: 'throw:' + id, seg: {pose: {f: 'throwF', b: 'throwB', u: 'throwU', d: 'throwD'}[id], rate: 99}}; }
     if (f.st === 'ledge') return {key: 'ledge', seg: {pose: 'hang', rate: 30}};
     if (f.st === 'getup') return {key: 'getup', seg: {pose: 'climbK', rate: 99, clipAt: .28, sync: {f0: f.lag >> 1, total: f.lag}}};
-    if (f.st === 'down') return {key: 'down', seg: {pose: 'downK', rate: 99}};
+    if (f.st === 'down') return {key: 'down' + (f.lk || ''), seg: {pose: 'downK', rate: 99}};
     if (f.st === 'tech') {
       if (f.dk === 'riseS') return {key: 'rise', seg: {pose: 'riseK', rate: 99, clipAt: .36, sync: {f0: f.lag * 2 / 3 | 0, total: f.lag}}};
       const roll = f.dk === 'techR' || f.dk === 'riseR', pose = !roll ? 'dodgeS' : f.ddx === f.face ? 'dodgeF' : 'dodgeB'; return {key: 'tech:' + f.dk, seg: {pose: f.t > f.lag - 8 ? 'idle' : pose, rate: 30}};
@@ -165,6 +165,7 @@ export class FighterView {
   }
   // state と views は、つかみ・投げの相手に体を合わせるために使う（なくても動く）
   sync(f, dt, state = null, views = null) {
+    if (f.st === 'air' && f.tum) f = {...f, st: 'tumble'};   // 立て直すまで転がって落ちる
     // 崖: 手や足を台にかける動き。転がって上がるときの後半は、床の前転として見せる
     if (f.st === 'ledge') this.fromL = true; else if (f.st !== 'getup' && !(f.st === 'attack' && f.move === 'getupatk')) this.fromL = false;
     let LG = ledgeAt(f, state, this.fromL); if (LG && LG.roll) { f = LG.f; LG = null; } this.LG = LG;

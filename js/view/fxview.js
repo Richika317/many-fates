@@ -204,8 +204,8 @@ export class FxView {
   // エルフィンの弱 4 段: 突き出した杖の先端の飾りの真ん中で 火 → 氷 → 雷 → 風 がはじける（大きさは判定の円と同じ）
   burst4(f, pal, tip, a) {
     { const h = MOVES.elfin[f.move].hits[0]; tip = new THREE.Vector3((f.x + f.face * h.x) / 1000, (f.y + h.y) / 1000, tip.z); }   // 速い振りなので、1 コマ前の杖ではなく当たる所ではじけさせる
-    const V = THREE.Vector3, v = this.v, h = MOVES.elfin[f.move].hits[0], F = f.face, c = tip.clone(), r = h.r / 1000, dir = F > 0 ? 0 : Math.PI, R = Math.random, k = f.t - a; if (k < 0 || k > 5) return;
-    if (k === 0) { v.quad('ring', pal, tip, .18, .5, dir, .18); v.quad('star', pal, c, r * 1.7, r * 1.5, dir, .18, null, 8); this.shake = Math.max(this.shake, f.move === 'jab4' ? .12 : .05); au.sfx(...{fire: ['mr0', {v: .5, rate: 1.3}], ice: ['ice', {v: .55, rate: 1.4}], volt: ['mr2', {v: .5, rate: 1.4}], staff: ['mr3', {v: .7, rate: 1.25}]}[pal]); }
+    const V = THREE.Vector3, v = this.v, h = MOVES.elfin[f.move].hits[0], F = h.x < 0 ? -f.face : f.face, c = tip.clone(), r = h.r / 1000, dir = F > 0 ? 0 : Math.PI, R = Math.random, k = f.t - a; if (k < 0 || k > 5) return;
+    if (k === 0) { v.quad('ring', pal, tip, .18, .5, dir, .18); v.quad('star', pal, c, r * 1.7, r * 1.5, dir, .18, null, 8); this.shake = Math.max(this.shake, f.move === 'jab4' ? .12 : f.move === 'bair' ? .16 : .05); au.sfx(...{fire: ['mr0', {v: .5, rate: 1.3}], ice: ['ice', {v: .55, rate: 1.4}], volt: ['mr2', {v: .5, rate: 1.4}], staff: ['mr3', {v: .7, rate: 1.25}]}[pal]); }
     if (pal === 'fire') { if (k === 0) v.quad('orb', 'fire', c, r * 1.5, r * 1.5, 0, .20, null, 7); if (k < 4) for (let i = 0; i < 4; i++) { const g = R() * 6.3; v.puff(c.clone().add(new V(Math.cos(g) * r * .45, Math.sin(g) * r * .45, 0)), {v: [Math.cos(g) * 2 + F * 2, Math.sin(g) * 1.5 + 1.4], size: .20 + R() * .16, life: .24 + R() * .14, pal: 'fire', grow: .6}); v.spark(c, g, 2 + R() * 5, 'fire'); } }
     else if (pal === 'ice') { if (k === 0) for (let i = 0; i < 7; i++) { const g = dir + (i - 3) * .42 * F; v.streak(tip, c.clone().add(new V(Math.cos(g) * r * 1.15, Math.sin(g) * r * 1.15, 0)), 'ice', .05 + .05 * R(), .24); } if (k < 4) { v.puff(c.clone().add(new V((R() - .5) * r, (R() - .5) * r, 0)), {v: [F * 1.5, -.4], size: .24 + .1 * R(), life: .30, pal: 'ice', grow: 1.2}); v.glitter(c, 3, r * .8, 'ice', {v: 1.4, up: -.3}); } }
     else if (pal === 'volt') { if (k % 2 === 0) for (let i = 0; i < 4; i++) { const g = R() * 6.3; v.bolt(c, c.clone().add(new V(Math.cos(g) * r * 1.1, Math.sin(g) * r * 1.1, 0)), .13, .11); } if (k === 0) { v.bolt(tip, c.clone().add(new V(F * r, 0, 0)), .30, .16); v.quad('orb', 'volt', c, r * 1.1, r * 1.1, 0, .14, null, 7); } v.spark(c, R() * 6.3, 4 + R() * 6, 'volt'); }
@@ -219,7 +219,7 @@ export class FxView {
     const on = f.t < a ? .35 + .65 * f.t / a : f.t <= b + 1 ? 1 : Math.max(0, 1 - (f.t - b - 1) / 7); if (on <= 0) return;
     // 先端の玉: 杖に付いて動く
     let o = T['eo' + f.slot]; if (!o || o.t >= o.life || o.pal !== pal) { o = v.quad('orb', pal, tip, .1, .1, 0, .10, null, 7); o.pal = pal; T['eo' + f.slot] = o; } o.t = .02; o.o.position.copy(tip); o.o.scale.setScalar((hot ? .62 : .40) * on + .04 * Math.sin(now * 1.7));
-    if (/^jab/.test(f.move)) { this.burst4(f, pal, tip, a); return; }
+    if (/^jab/.test(f.move) || pal === 'staff') { this.burst4(f, pal, tip, a); return; }   // 弱 4 段と、空中後ろの風
     if (f.t === a) { v.quad('star', pal, tip, 1.05, 1.05, out, .18, null, 8); v.quad('ring', pal, tip, .35, 1.15, out, .24); for (let i = 0; i < 16; i++) v.spark(tip, out + (R() - .5) * 2.2, 4 + R() * 9, pal); this.shake = Math.max(this.shake, .08); au.sfx(...{volt: ['mr2', {v: .55, rate: 1.25}], fire: ['mr0', {v: .65, rate: 1.1}], ice: ['ice', {v: .7, rate: 1.15}]}[pal]); }
     if (pal === 'volt') {
       // 雷: 先端から細い稲妻がはじけ、当たる瞬間は真上へ抜ける
