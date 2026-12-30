@@ -28,7 +28,7 @@ export const SLOT_COLOR = ['#ff5a5a', '#4f8dff', '#ffc93c', '#4fd07a'];
 
 // 進む速さ → 足の回転の速さ。足が床をすべりにくい値を tools/ugoki.mjs で測って決める
 const PLANT = {idle: 1, crouch: 1, shield: 1, shieldoff: 1, land: 1, hold: 1, grab: 1, throw: 1, stun: 1, break: 1, jumpsquat: 1, turn: 1};
-export const STRIDE = {astral: {dash: .06, walk: .108, walkMax: 12}, elfin: {dash: .07, walk: .114, walkMax: 12}};
+export const STRIDE = {astral: {dash: .06, walk: .143, walkMax: 13.6}, elfin: {dash: .07, walk: .146, walkMax: 13.8}};
 // 頭の上の札（「1P」や「CPU」）を描く
 function drawTag(c, slot, text) {
   const g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height);
@@ -102,7 +102,7 @@ export class FighterView {
     this.landOn = false;
     const air = !f.ground;
     if (f.st === 'hitstun' || f.st === 'tumble') return this.hurt(f);
-    if (f.st === 'walk') { const p = Math.abs(f.vx) > 55 ? 'jogP' : 'walkP'; return {key: p, seg: {pose: p, rate: 14}}; }
+    if (f.st === 'walk') { return {key: 'walk', seg: {pose: 'jogP', rate: 14}}; }
     if (f.st === 'idle' && Math.abs(f.vx) > 45 && f.vx * f.face > 0 || f.st === 'turn') return {key: 'brake', seg: {pose: 'brakeP', rate: 30}};
     if (f.st === 'jumpsquat') return {key: 'squat', seg: {pose: 'crouchJ', rate: 75}};
     if (f.st === 'air') { const v = f.vy, p = this.twirl > .15 ? 'twirlP' : f.ff ? 'diveP' : v > 70 ? 'riseP' : v > -50 ? 'crestP' : 'fallP'; return {key: p, seg: {pose: p, rate: p === 'riseP' ? 75 : p === 'twirlP' ? 24 : p === 'diveP' ? 16 : 8}}; }   // 上昇の形は一瞬で決まり、あとはゆっくり変わる
