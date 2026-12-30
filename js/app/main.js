@@ -128,9 +128,11 @@ function stepFn() {
   before = state; state = step(state, inp);
   fx.consume(state);
   for (const e of state.events) {
-    if (e.k === 'hit') { stats[e.slot].taken += e.v; hud.hurt(e.slot, e.v); }
+    if (e.k === 'hit') { stats[e.slot].taken += e.v; hud.hurt(e.slot, e.v); controls.rumble(e.slot, Math.min(1, .25 + e.v / 180), 90 + e.v); }
+    else if (e.k === 'clash' || e.k === 'guard') controls.rumble(e.slot, .25, 70);
     else if (e.k === 'ko') {
-      stats[e.slot].falls++; hud.ko(e.slot);
+      stats[e.slot].falls++; hud.ko(e.slot); controls.rumble(e.slot, 1, 420);
+      if (e.v) continue;   // 星になる撃墜は、光が差さない
       // 撃墜の光: 飛ばされた側の色で、画面のその方向から光が差す
       const b = STAGES[state.stageId].blast, px = (e.x - b.x0) / (b.x1 - b.x0) * 100, py = (1 - (e.y - b.y0) / (b.y1 - b.y0)) * 100;
       flash.style.setProperty('--c', SLOT_COLOR[e.slot]); flash.style.setProperty('--x', Math.max(0, Math.min(100, px)) + '%'); flash.style.setProperty('--y', Math.max(0, Math.min(100, py)) + '%');
@@ -154,11 +156,11 @@ function renderFn(dt, k = 0) {
   if (victory) { victory.update(dt); victory.camera(view.camera, dt); if (!victory.shown && victory.t > SHOW) finish(); }
   else if (state) {
     if (mode === 'end') dt *= SLOW;
-    for (let i = 0; i < views.length; i++) views[i].sync(between(state.fighters[i], i, k), dt, state, views);
+    for (let i = 0; i < views.length; i++) { views[i].cam = view.camera; views[i].sync(between(state.fighters[i], i, k), dt, state, views); }
     for (let i = 0; i < views.length; i++) { const f = state.fighters[i], p = f.partner; if (p >= 0 && (f.st === 'hold' || f.st === 'throw') && state.fighters[p].st === 'held') join(views[i], views[p], between(f, i, k), state.fighters[p], state, dt); }
     // 決着の瞬間は、勝った人へゆっくり寄る
     const w = mode === 'end' ? winner() : -1;
-    view.frameCamera(w >= 0 ? [state.fighters[w]] : state.fighters, mode === 'end' ? dt * 1.6 : dt); hud.update(state);
+    view.frameCamera(w >= 0 ? [state.fighters[w]] : state.fighters, mode === 'end' ? dt * 1.6 : dt); hud.update(state); hud.lens(state, view.camera);
     const dc = window.__game.cam; if (dc) { view.camera.position.set(dc.x, dc.y + dc.d * .06, dc.d); view.camera.lookAt(dc.x, dc.y, 0); }   // 動作確認用の固定カメラ
   } else menu.camera(view, dt);
   fx.syncProjs(mode === 'menu' || victory ? null : state, performance.now() / 1000);

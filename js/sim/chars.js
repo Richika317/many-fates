@@ -13,5 +13,5 @@ export const CHARS = {
     gravity: 8, fallMax: 165, fastFall: 264, kbGravity: 12, weight: 106, height: 1700, width: 420, hurt: 290, friction: 7},
   elfin: {name: 'エルフィン', walk: 94, dash: 142, burst: 160, airSpeed: 107, airAccel: 8, jumpSquat: 3, jumpV: 176, shortV: 137, airJumpV: 179, rise: 60,
     air: {i0: 3, i1: 30, d1: 21, n: 51, s: 86, u: 114, d: 73, du: 103, dd: 79},
-    gravity: 7, fallMax: 148, fastFall: 237, kbGravity: 10, weight: 90, height: 1650, width: 400, hurt: 280, friction: 6},
+    gravity: 7, fallMax: 148, fastFall: 237, kbGravity: 10, weight: 93, height: 1650, width: 400, hurt: 280, friction: 6},
 };

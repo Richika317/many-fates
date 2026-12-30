@@ -1,6 +1,7 @@
 // 対戦のカメラ: 生きている全員を、下の％表示と上の時計を避けた範囲に収める。離れたらすぐ引き、寄るのはゆっくり（原作と同じ考え方）
+import {SCREEN} from '../sim/match.js';
 export const FOV = 30;
-const TV = Math.tan(FOV * Math.PI / 360), LIM = {x: 13, y0: -5, y1: 11};   // 撃墜ラインの少し内側まで追う
+const TV = Math.tan(FOV * Math.PI / 360), LIM = {x: SCREEN.x / 1000, y0: SCREEN.y0 / 1000, y1: SCREEN.y1 / 1000};   // 撃墜ラインの少し内側まで追う。その外は虫めがね
 const LOW = -.60, HIGH = .86, SIDE = .84, MIN_H = 4.4, MIN_W = 7.4;            // 画面の下端 -1 〜 上端 1 のうち、人を入れる範囲
 const cl = (v, a, b) => Math.min(b, Math.max(a, v));
 export function follow(cam, fighters, dt, aspect) {

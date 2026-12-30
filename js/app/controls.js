@@ -58,6 +58,7 @@ export class Controls {
     const pads = this.padList(), P = i => this.profs[i] || this.profs[0], out = new Array(slots).fill(0);
     const who = []; for (let i = 0; i < slots; i++) if (Array.isArray(humans) ? humans[i] : i < humans) who.push(i);
     if (!who.length) return out;
+    this.slotPad = {}; if (who.length === 1) { if (pads.length) this.slotPad[who[0]] = pads[0]; } else if (pads.length >= who.length) who.forEach((s, k) => { this.slotPad[s] = pads[k]; }); else for (let k = 1; k < who.length; k++) if (pads[k - 1] !== undefined) this.slotPad[who[k]] = pads[k - 1];
     const kb = this.keyboard(P(who[0]));
     const merge = (a, b) => b ? {x: a.x || b.x, y: a.y || b.y, attack: a.attack || b.attack, special: a.special || b.special, jump: a.jump || b.jump, shield: a.shield || b.shield, grab: a.grab || b.grab, cx: a.cx || b.cx, cy: a.cy || b.cy, run: a.run || b.run, ctilt: a.ctilt || b.ctilt, lv: b.x ? b.lv : a.lv} : a;
     if (who.length === 1) out[who[0]] = pack(merge(kb, pads.length ? this.pad(pads[0], P(who[0])) : null));
@@ -65,6 +66,8 @@ export class Controls {
     else { out[who[0]] = pack(kb); for (let k = 1; k < who.length; k++) { const p = pads[k - 1] !== undefined ? this.pad(pads[k - 1], P(who[k])) : null; out[who[k]] = p ? pack(p) : 0; } }
     return out;
   }
+  // コントローラーを振るわせる（対応しているものだけ）。pow: 強さ 0〜1
+  rumble(slot, pow, ms) { const i = this.slotPad && this.slotPad[slot]; if (i === undefined) return; const g = (navigator.getGamepads ? navigator.getGamepads() : [])[i], v = g && g.vibrationActuator; if (v && v.playEffect) v.playEffect('dual-rumble', {duration: ms, strongMagnitude: pow, weakMagnitude: Math.min(1, pow * 1.2)}).catch(() => {}); }
   padCount() { return this.padList().length; }
   takeLost() { const l = this.lost; this.lost = false; return l; }
   anyStart() { for (const i of this.padList()) { const g = navigator.getGamepads()[i]; if (g.buttons[9]?.pressed || g.buttons[1]?.pressed) return true; } return this.down.has('Enter') || this.down.has('Space'); }

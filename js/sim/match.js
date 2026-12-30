@@ -1,7 +1,7 @@
 // 試合の進行。step(状態, 全員の入力) → 次の状態。渡された状態は書き換えない
 import {STAGES} from './stage.js';
 import {newFighter, stepMovement, bufferInput, GUARD, LEDGE} from './fighter.js';
-import {resolveHits, resolveGrabs, hitlagFrame, land, touches, hittable} from './combat.js';
+import {resolveHits, resolveGrabs, hitlagFrame, land, touches, hittable, clashShot} from './combat.js';
 import {MOVES, PROJ} from './moves.js';
 import {CHARS} from './chars.js';
 import {JUMP} from './input.js';
@@ -9,6 +9,10 @@ import {clamp, div} from './fix.js';
 
 export const MATCH_FRAMES = 28800;   // 8 分
 const RESPAWN_WAIT = 60;             // 撃墜から復帰までのフレーム
+export const STAR_WAIT = 130;        // 星になる撃墜は約 2 秒かかる
+// 踏み台ジャンプ: 相手の頭のすぐ上でジャンプを押す。after 攻撃のあと使えないフレーム、stun 踏まれた側が動けないフレーム
+const STOMP = {x: 480, lo: -450, hi: 380, after: 16, stun: 24, air: 34};
+const NOSTOMP = {dead: 1, revive: 1, ledge: 1, held: 1, hold: 1, throw: 1, getup: 1, dodge: 1, shield: 1, frozen: 1, stun: 1, break: 1, down: 1, tech: 1};
 // 復活（スマブラSP と同じ）: 空中の足場に乗って出る。乗っている間はずっと無敵で、最長 5 秒。何か入力すると足場が消える
 // 降りたあとも 2 秒無敵。足場で待ったぶんだけ短くなり、最短 1 秒。攻撃しても縮まない
 // drop: 上から降りてくる間（操作できない）、gap: 何人も同時に復活したときの足場の間隔
@@ -27,7 +31,7 @@ export function clone(s) {
 }
 
 // 状態の指紋（32bit）。通信で全員の状態が同じか照合するのに使う
-const NUM = ['x', 'y', 'vx', 'vy', 'face', 'plat', 't', 'jumps', 'dmg', 'stocks', 'inv', 'hitlag', 'hitstun', 'gauge', 'dropT', 'lag', 'charge', 'tapX', 'tapY', 'tapD', 'help', 'lastInp', 'di0', 'di1', 'ddx', 'ddy', 'stale', 'staleT', 'sh', 'dmx', 'partner', 'pc', 'lc', 'lgT', 'tkT', 'tkL', 'bi', 'bt', 'bx', 'by', 'fr', 'rs', 'la', 'ls', 'sdT', 'ae', 'airT', 'gi', 'lt', 'sjq', 'rush', 'rk', 'fi', 'tip', 'rise'];
+const NUM = ['x', 'y', 'vx', 'vy', 'face', 'plat', 't', 'jumps', 'dmg', 'stocks', 'inv', 'hitlag', 'hitstun', 'gauge', 'dropT', 'lag', 'charge', 'tapX', 'tapY', 'tapD', 'help', 'lastInp', 'di0', 'di1', 'ddx', 'ddy', 'stale', 'staleT', 'sh', 'dmx', 'partner', 'pc', 'lc', 'lgT', 'tkT', 'tkL', 'bi', 'bt', 'bx', 'by', 'fr', 'rs', 'la', 'ls', 'sdT', 'ae', 'airT', 'fa', 'out', 'star', 'gi', 'lt', 'sjq', 'rush', 'rk', 'fi', 'tip', 'rise'];
 export function hash(s) {
   let h = 2166136261;
   const mix = n => { h = Math.imul(h ^ (n & 0xffff), 16777619); h = Math.imul(h ^ ((n >> 16) & 0xffff), 16777619); };
@@ -47,9 +51,11 @@ export function hash(s) {
 export const result = s => s.res;
 
 function knockOut(f, s) {
-  s.events.push({k: 'ko', slot: f.slot, x: f.x, y: f.y, v: 0});
+  // 上へ飛ばされた撃墜の 3 回に 2 回は、星になる（残りストックがあるときだけ。最後の 1 ストックはその場で決着）
+  const star = f.y > STAGES[s.stageId].blast.y1 && f.stocks > 1 && s.frame % 3 !== 0 ? 1 : 0; f.star = star;
+  s.events.push({k: 'ko', slot: f.slot, x: f.x, y: f.y, v: star});
   f.stocks--; f.dmg = 0; f.gauge = 0;
-  f.st = 'dead'; f.t = 0; f.vx = 0; f.vy = 0; f.move = ''; f.hitIds = []; f.hitstun = 0; f.hitlag = 0; f.charge = 0; f.lag = 0; f.ff = false; f.dk = ''; f.airDodged = false; f.help = 0; f.stale = 0; f.staleT = 0; f.sh = GUARD.max; f.q = []; f.noUp = false; f.shot = false; f.pc = 0; f.sj = false; f.lc = 0; f.lgT = 0; f.tkT = 0; f.tkL = 0; f.bt = 0; f.fr = 0; f.rs = 0; f.ls = 0; f.sdT = 0; f.ae = 0; f.airT = 0; f.gi = 0; f.lt = 0; f.sjq = 0;
+  f.st = 'dead'; f.t = 0; f.vx = 0; f.vy = 0; f.move = ''; f.hitIds = []; f.hitstun = 0; f.hitlag = 0; f.charge = 0; f.lag = 0; f.ff = false; f.dk = ''; f.airDodged = false; f.help = 0; f.stale = 0; f.staleT = 0; f.sh = GUARD.max; f.q = []; f.noUp = false; f.shot = false; f.pc = 0; f.sj = false; f.lc = 0; f.lgT = 0; f.tkT = 0; f.tkL = 0; f.bt = 0; f.fr = 0; f.rs = 0; f.ls = 0; f.sdT = 0; f.ae = 0; f.airT = 0; f.fa = 0; f.out = 0; f.gi = 0; f.lt = 0; f.sjq = 0;
   f.ground = false; f.plat = -2;
 }
 
@@ -82,10 +88,11 @@ function stepProjectiles(s, blast) {
     s.projs.push({id: ++s.pid, owner: f.slot, kind, x: f.x + f.face * d.off, y: f.y + d.y, dir: f.face, t: 0, hit: [], pw});
     s.events.push({k: 'shoot', slot: f.slot, x: f.x + f.face * d.off, y: f.y + d.y, v: 0});
   }
-  const keep = [];
+  const keep = [], all = s.projs.map(p => [p, PROJ[p.kind]]);
+  for (const [p, d] of all) { p.x += p.dir * d.vx; p.y += d.vy || 0; p.t++; }
   for (const p of s.projs) {
-    const d = PROJ[p.kind]; p.x += p.dir * d.vx; p.y += d.vy || 0; p.t++;
-    let gone = p.t >= d.life || p.x < blast.x0 || p.x > blast.x1;
+    const d = PROJ[p.kind]; let gone = !!p.gone || p.t >= d.life || p.x < blast.x0 || p.x > blast.x1;
+    if (!gone && clashShot(s, p, d, all)) gone = true;
     if (d.multi) {
       // 竜巻: 決まった間隔で当て続け、中心へ吸い寄せながら運ぶ。消えるときに吹き飛ばす
       const last = p.t >= d.life || gone; if (last || p.t % d.multi.gap === 0) for (const v of s.fighters) {
@@ -108,7 +115,7 @@ function stepProjectiles(s, blast) {
     }
     if (!gone) keep.push(p);
   }
-  s.projs = keep;
+  s.projs = keep.filter(p => !p.gone);
 }
 
 // 押し合い: 同じ面に立っている 2 人は体が重ならない（回避・受け身・つかみ中などは除く）
@@ -148,6 +155,25 @@ function ledgeTrump(s) {
 }
 
 export function step(state, inputs) { return stepMut(clone(state), inputs); }
+// 踏み台ジャンプ（原作）: 空中ジャンプを使わずに跳べる。地上の相手は少し固まり、空中の相手は下へ落とされる
+function stomp(f, inp, s) {
+  if (f.st !== 'air' || f.help || f.fa > 0 || (inp & JUMP) === 0 || (f.lastInp & JUMP) !== 0) return false;
+  for (const v of s.fighters) {
+    if (v === f || NOSTOMP[v.st] || !hittable(v) || v.partner >= 0) continue; const top = CHARS[v.char].height, dx = f.x - v.x, dy = f.y - (v.y + (v.st === 'crouch' ? (top * 6) / 10 | 0 : top));
+    if (dx > STOMP.x || dx < -STOMP.x || dy < STOMP.lo || dy > STOMP.hi) continue;
+    f.vy = CHARS[f.char].jumpV; f.ff = false; f.sj = false; f.t = 0;
+    v.move = ''; v.hitIds = []; v.charge = 0; v.dk = ''; v.lag = 0; v.t = 0; v.vx = 0; v.ls = 0; v.rush = 0; v.rk = 0; v.ff = false;
+    if (v.ground) { v.st = 'hitstun'; v.hitstun = STOMP.stun; } else { v.st = 'tumble'; v.hitstun = STOMP.air; v.vy = -60; v.la = 270; }
+    s.events.push({k: 'stomp', slot: f.slot, x: f.x, y: f.y, v: v.slot}); return true;
+  }
+  return false;
+}
+// 画面の外（撃墜ラインの内側）にいる間: 1 秒ごとに 1％ 受ける。150％ で止まる
+export const SCREEN = {x: 13000, y0: -5000, y1: 11000};
+function offScreen(f, s) {
+  if (f.x <= SCREEN.x && f.x >= -SCREEN.x && f.y >= SCREEN.y0 && f.y <= SCREEN.y1) { f.out = 0; return; }
+  if (++f.out % 60 === 0 && f.dmg < 1500) f.dmg += s.duel ? 12 : 10;
+}
 // 渡された状態をそのまま書き換えて 1 フレーム進める（先読みで何百フレームも進めるとき用。ふだんは step を使う）
 export function stepMut(s, inputs) {
   s.events = [];
@@ -159,15 +185,16 @@ export function stepMut(s, inputs) {
     const inp = inputs[f.slot] | 0;
     if (f.st === 'dead') {
       f.t++;
-      if (f.stocks > 0 && f.t >= RESPAWN_WAIT) respawn(f, s, stage);
+      if (f.stocks > 0 && f.t >= (f.star ? STAR_WAIT : RESPAWN_WAIT)) respawn(f, s, stage);
     } else if (f.st === 'revive' && !onRevive(f, inp, stage)) { /* 足場の上で待っている */ }
     else if (f.hitlag > 0) { f.hitlag--; bufferInput(f, inp, f.lastInp); hitlagFrame(f, inp, f.lastInp, stage.ground, s.events); }
     else {
-      stepMovement(f, inp, f.lastInp, stage, s.events);
+      const on = stomp(f, inp, s); stepMovement(f, inp, on ? f.lastInp | JUMP : f.lastInp, stage, s.events);
 // 飛び出しの倍速: 1 コマに最大 5 コマぶん進む。ひるみの長さは rk のぶんだけ縮む
       for (let n = 0; n < 4 && f.rush > 0; n++) { if (f.st !== 'tumble' || f.ground) { f.rush = 0; break; } f.rush--; stepMovement(f, inp, inp, stage, s.events); if (f.rk > 0) f.rk--; else if (f.st === 'tumble') f.hitstun++; }
     }
     if (f.fi > 0) f.fi--;
+    f.fa = f.st === 'attack' ? STOMP.after : f.fa > 0 ? f.fa - 1 : 0; if (f.st !== 'dead' && f.st !== 'revive') offScreen(f, s);
     f.lastInp = inp;
   }
   tipHold(s);

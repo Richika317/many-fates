@@ -47,6 +47,10 @@ function tag(slot) {
 export function chargeBeat(f, m) {
   const u = Math.min(1, f.charge / m.charge.max), hold = f.chold || 0, q = u < 1 ? f.charge / 11 + 3.2 * u * u : m.charge.max / 11 + 3.2 + hold / 5, n = Math.floor(q), p = q - n; return {n, k: (p < .5 ? 1 : .22) * (.40 + .30 * u)};
 }
+export const STAR_FLY = 100;
+// 星になって飛んでいく道すじ。u: 0 → 1。画面の上から入ってきて、空の奥へ小さくなる（どの引き具合でも見えるよう、カメラから見た場所で決める）
+const RAY = new THREE.Vector3();
+export function starAt(camera, nx, u, out) { const e = 1 - (1 - u) * (1 - u); RAY.set(nx * (1 - .25 * e), 1.35 - .95 * Math.min(1, e * 1.25) + .12 * u * u, .5).unproject(camera).sub(camera.position).normalize(); return out.copy(camera.position).addScaledVector(RAY, 13 + 40 * u * u + 6 * u); }
 export class FighterView {
   static async create(scene, charId, slot) {
     const k = await makeGirl(charId, true), v = new FighterView(); v.scene = scene;
@@ -102,6 +106,7 @@ export class FighterView {
     }
     if (f.st === 'held') { const th = this.by && this.by.st === 'throw' && this.by.t > 4; return {key: th ? 'thrown' : 'held', seg: {pose: th ? 'thrownP' : 'heldP', rate: th ? 20 : 34}}; }
     // 着地: 硬直が終わっても、沈んでから起きるまでの動きは最後まで見せる
+    if (f.st === 'land' && f.dk === 'clash') return {key: 'clash', seg: {pose: 'hurtS1', rate: 99}};   // 相殺で弾かれた
     if (f.st === 'land' && f.lag <= 6) { if (this.landF !== f.t) { if (f.t <= 1 && !this.landOn) { this.landOn = true; this.landT = .24; this.landSoft = f.lag <= 2; } } this.landF = f.t; return {key: 'landK', seg: {pose: this.landSoft ? 'landSoft' : 'landK', rate: 99}}; }
     if (f.st === 'idle' && this.landOn && this.landT > 0) return {key: 'landK', seg: {pose: this.landSoft ? 'landSoft' : 'landK', rate: 99}};
     this.landOn = false;
@@ -152,6 +157,12 @@ export class FighterView {
     this.lastLag = f.hitlag; if (f.st === 'tumble' && !(this.launch && this.launch.on)) return {key: 'tumble', seg: {pose: 'tumbleP', rate: 14}};
     return {key: 'hurt:' + (this.hn || 0), seg: {pose: this.hp || 'hurtF', rate: 99}};
   }
+  // 星になる撃墜: 空の奥へくるくる回りながら小さくなっていき、最後に光る
+  starFly(f, dt) {
+    const g = this.g, cam = this.cam; if (!cam) { g.visible = false; return; } const S = this.sky || (this.sky = {x: Math.sign((this.last ? this.last.x : f.x) || 1) * .42, a: 0, p: new THREE.Vector3()}), u = f.t / STAR_FLY; g.visible = true; this.tag.visible = false; this.bubble.visible = false; if (this.shield) this.shield.visible = false; if (this.ice) this.ice.visible = false;
+    S.a += dt * 9; g.rotation.set(0, S.a * .35, S.a); const hc = this.h / 2; starAt(cam, S.x, u, S.p); g.position.set(S.p.x + Math.sin(S.a) * hc, S.p.y - Math.cos(S.a) * hc, S.p.z); this.key = ''; this.off = null; this.lo = null; if (this.blend) this.blend.on = false;
+    if (f.t >= STAR_FLY - 1) { g.rotation.set(0, 0, 0); g.visible = false; }
+  }
   // state と views は、つかみ・投げの相手に体を合わせるために使う（なくても動く）
   sync(f, dt, state = null, views = null) {
     // 崖: 手や足を台にかける動き。転がって上がるときの後半は、床の前転として見せる
@@ -159,6 +170,7 @@ export class FighterView {
     let LG = ledgeAt(f, state, this.fromL); if (LG && LG.roll) { f = LG.f; LG = null; } this.LG = LG;
     this.padGone = padUpdate(this.pad, f.st === 'revive', f.x / 1000, f.y / 1000, 1 - Math.max(0, f.t - REVIVE.drop) / (REVIVE.max - REVIVE.drop), dt); if (f.st === 'revive') { if (this.was !== 'revive') { this.key = ''; this.last = null; this.roll = 0; this.yaw = f.face * YAW; } f = {...f, st: 'idle', ground: true, inv: 0}; this.was = 'revive'; } else { if (this.was === 'revive') this.jumps = undefined; this.was = f.st; }   // 足場の上では、立って待つ
     const g = this.g; this.by = f.st === 'held' && state && f.partner >= 0 ? state.fighters[f.partner] : null;
+    if (f.st === 'dead' && f.star && f.t < STAR_FLY && f.stocks > 0) { this.starFly(f, dt); return; } this.sky = null;
     g.visible = this.tag.visible = f.st !== 'dead'; if (!g.visible) { this.key = ''; this.last = null; this.off = null; if (this.blend) this.blend.on = false; this.bubble.visible = false; if (this.shield) this.shield.visible = false; if (this.ice) this.ice.visible = false; return; }
     // 横必殺: 相手のまわりに消えては現れる
     let gone = false; if (flashing(f)) { const q = flashPos(f); gone = q.hide; if (this.fi !== q.i) { this.fi = q.i; if (q.i) { this.yaw = q.face * YAW; this.last = {x: q.x, y: q.y}; if (this.plant) this.plant = null; this.step = null; } } f = {...f, x: q.x, y: q.y, face: q.face, ground: q.ground}; } else this.fi = 0;

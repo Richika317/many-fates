@@ -1,7 +1,10 @@
 // 画面の表示: ％、ストック、残り時間、合図、結果
+import * as THREE from 'three';
 import {CHARS} from '../sim/chars.js';
+import {STAGES} from '../sim/stage.js';
 import {SLOT_COLOR} from './fighterview.js';
 
+const P = new THREE.Vector3();
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
 export const clock = timer => { const s = Math.ceil(Math.max(0, timer) / 60); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 // ％が高いほど白 → 黄 → 赤 → 暗い赤
@@ -19,7 +22,19 @@ export class Hud {
       const info = el('div', 'info'), name = el('div', 'nm', `<b>${labels[f.slot] || f.slot + 1 + 'P'}</b>${CHARS[f.char].name}`), dmg = el('div', 'dmg'), st = el('div', 'st');
       info.append(dmg, name); p.append(face, info, st); this.bar.append(p); return {p, dmg, st, last: -1, stocks: -1, char: f.char};
     });
+    // 画面の外に出た人の虫めがね
+    this.glass = state.fighters.map(f => { const g = el('div', 'glass', `<i></i><img src="./img/fc_${f.char}.webp" alt="">`); g.style.setProperty('--c', SLOT_COLOR[f.slot]); g.hidden = true; this.box.append(g); return g; });
     this.update(state);
+  }
+  // 画面の外にいる人を、画面の端の丸い枠で知らせる。撃墜ラインに近いほど小さくなり、危ないときは黄色く光る
+  lens(state, camera) {
+    if (!this.glass) return; const b = STAGES[state.stageId].blast;
+    state.fighters.forEach((f, i) => {
+      const g = this.glass[i]; if (!g) return; if (f.st === 'dead' || f.st === 'revive') { g.hidden = true; return; }
+      P.set(f.x / 1000, f.y / 1000 + .85, 0).project(camera); const out = Math.abs(P.x) > 1.03 || P.y > 1.06 || P.y < -1.06; g.hidden = !out; if (!out) return;
+      const x = Math.max(-.92, Math.min(.92, P.x)), y = Math.max(-.62, Math.min(.84, P.y)), near = Math.min(b.x1 - Math.abs(f.x), b.y1 - f.y, f.y - b.y0) / 3000, k = Math.max(.55, Math.min(1, .55 + .45 * near));
+      g.style.left = (x + 1) * 50 + '%'; g.style.top = (1 - y) * 50 + '%'; g.style.setProperty('--s', k); g.style.setProperty('--a', Math.atan2(-(P.y - y), P.x - x) + 'rad'); g.classList.toggle('risk', near < .5);
+    });
   }
   update(state) {
     this.clock.textContent = clock(state.timer);

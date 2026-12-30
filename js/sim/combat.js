@@ -121,6 +121,44 @@ export function bladeHit(a, B, v, first = false) {
   }
   return null;
 }
+// 相殺（原作の Priority）: 地上のふつうの技どうし、または技と飛び道具がぶつかったとき。差が 9％ 以内ならどちらも弾かれ、超えていれば強いほうが勝つ
+const GAP = 90, CLASH = /^(jab[1-4]|ftilt|utilt|dtilt|dash|fsmash|dsmash|usmash|getupatk)$/;
+const rebound = d => { const r = div((d + 40) * 15, 80); return r > 58 ? 58 : r; };   // 弾かれて動けない長さ = (強いほうのダメージ + 4) × 15 / 8
+const freeze = d => div(d * 65 + 6000, 1000);
+// いま攻撃が出ている所（円の並び）と、その強さ
+export function strikes(a) {
+  if (a.st !== 'attack' || a.hitlag > 0) return null; const m = MOVES[a.char][a.move]; if (m.multi || !/^(jab|[fud]tilt|dash|[fud]smash|getupatk|[nfbud]air|uair|dair)/.test(a.move)) return null;
+  const on = m.hits.filter(h => a.t >= h.f0 && a.t <= h.f1 && !(h.need && a.charge < h.need)); if (!on.length) return null;
+  const B = BLADES[a.char] && BLADES[a.char][a.move], dmg = div(on[0].dmg * (m.charge ? 1000 + div((m.charge.bonus || CHARGE_BONUS) * a.charge, m.charge.max) : 1000), 1000), c = [];
+  for (const h of on) if (!B || h.free) c.push([a.x + h.x * a.face, a.y + h.y, h.r]);
+  if (B && on.some(h => !h.free)) { const q = B.s[a.t - B.f0]; if (q) for (let j = 2; j <= 8; j += 2) c.push([a.x + a.face * (q[0] + div((q[2] - q[0]) * j, 8)), a.y + q[1] + div((q[3] - q[1]) * j, 8), THICK]); }
+  return c.length ? {dmg, c} : null;
+}
+const meet = (A, B) => { for (const p of A) for (const q of B) { const dx = p[0] - q[0], dy = p[1] - q[1], r = p[2] + q[2]; if (dx * dx + dy * dy <= r * r) return [(p[0] + q[0]) >> 1, (p[1] + q[1]) >> 1]; } return null; };
+function bounce(a, dmg) { a.st = 'land'; a.dk = 'clash'; a.t = 0; a.lag = rebound(dmg); a.move = ''; a.hitIds = []; a.charge = 0; a.vx = -a.face * 70; a.hitlag = freeze(dmg); }
+// 技どうし。戻り値: このコマは互いに当たらない組
+export function clashes(state) {
+  const fs = state.fighters, S = fs.map(a => a.ground && CLASH.test(a.move) ? strikes(a) : null), safe = new Set();
+  for (let i = 0; i < fs.length; i++) for (let j = i + 1; j < fs.length; j++) {
+    const a = fs[i], b = fs[j], A = S[i], B = S[j]; if (!A || !B || a.st !== 'attack' || b.st !== 'attack' || a.hitIds.includes(b.slot) || b.hitIds.includes(a.slot)) continue; const at = meet(A.c, B.c); if (!at) continue;
+    const top = A.dmg > B.dmg ? A.dmg : B.dmg; safe.add(a.slot * 8 + b.slot); safe.add(b.slot * 8 + a.slot);
+    if (A.dmg - B.dmg <= GAP) bounce(a, top); else a.hitlag = freeze(top); if (B.dmg - A.dmg <= GAP) bounce(b, top); else b.hitlag = freeze(top);
+    state.events.push({k: 'clash', slot: a.slot, x: at[0], y: at[1], v: top});
+  }
+  return safe;
+}
+// 飛び道具 1 つと、みんなの技・ほかの飛び道具。消えるなら true
+export function clashShot(state, p, d, others) {
+  if (d.stay || d.multi) return false; const dmg = div(d.dmg * p.pw, 1000), me = [[p.x, p.y, div(d.r * p.pw, 1000)]], fs = state.fighters;
+  for (const [q, e] of others) { if (q === p || q.owner === p.owner || q.gone || e.stay || e.multi) continue; const at = meet(me, [[q.x, q.y, div(e.r * q.pw, 1000)]]); if (!at) continue; const o = div(e.dmg * q.pw, 1000); if (dmg - o < GAP) p.gone = true; if (o - dmg < GAP) q.gone = true; state.events.push({k: 'clash', slot: p.owner, x: at[0], y: at[1], v: dmg}); if (p.gone) return true; }
+  for (const a of fs) {
+    if (a.slot === p.owner || p.hit.includes(a.slot)) continue; const A = strikes(a); if (!A) continue; const at = meet(A.c, me); if (!at) continue; const top = A.dmg > dmg ? A.dmg : dmg;
+    state.events.push({k: 'clash', slot: a.slot, x: at[0], y: at[1], v: top});
+    if (a.ground) { if (A.dmg - dmg <= GAP) bounce(a, top); else a.hitlag = freeze(top); } else a.hitlag = freeze(top);
+    if (dmg - A.dmg <= GAP) return true;
+  }
+  return false;
+}
 export const hittable = v => v.st !== 'dead' && v.inv === 0 && !intangible(v);
 
 // つかみ関係を解く。つかんだ側は少し隙ができ、つかまれた側は軽く浮いて離れる
@@ -236,14 +274,14 @@ function stepThrows(state) {
 
 // そのフレームに当たった組をすべて集めてから、まとめて反映する（相打ちを公平にするため）
 export function resolveHits(state) {
-  const fs = state.fighters, found = [];
+  const fs = state.fighters, found = [], safe = clashes(state);
   for (const a of fs) {
     if (a.st !== 'attack') continue;
     const m = MOVES[a.char][a.move], B = BLADES[a.char] && BLADES[a.char][a.move];
     if (B) {
       const on = m.hits.filter(h => !h.free && a.t >= h.f0 && a.t <= h.f1);
       if (on.length) for (const v of fs) {
-        if (v === a || !hittable(v) || found.some(e => e.a === a && e.v === v)) continue;
+        if (v === a || !hittable(v) || safe.has(a.slot * 8 + v.slot) || found.some(e => e.a === a && e.v === v)) continue;
         const c = bladeHit(a, B, v, on.every(h => a.t === h.f0 && h.x >= 0) && !m.hits.some(h => h.f1 === a.t - 1)); if (!c) continue;
         // いくつかの判定が同時に出ている技（前と後ろなど）は、触れた点にいちばん近いものを使う
         let h = null, bd = 0; for (const q of on) { const dx = a.x + q.x * a.face - c[0], dy = a.y + q.y - c[1], d = dx * dx + dy * dy; if (!h || d < bd) { h = q; bd = d; } }
@@ -257,7 +295,7 @@ export function resolveHits(state) {
       const hx = a.x + h.x * a.face, hy = a.y + h.y;
       for (const v of fs) {
         const key = m.multi ? v.slot + 10 * ((h.as === undefined ? m.hits.indexOf(h) : h.as) + 1) : v.slot;   // 多段の技は判定ごとに 1 回ずつ当たる
-        if (v === a || !hittable(v) || a.hitIds.includes(key)) continue;
+        if (v === a || !hittable(v) || safe.has(a.slot * 8 + v.slot) || a.hitIds.includes(key)) continue;
         if (found.some(e => e.a === a && e.v === v)) continue;
         if (touches(v, hx, hy, h.r)) found.push({a, v, h, m, hx, hy, key});
       }

@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import {flashPos} from './flash.js';
 import {FX} from '../../ra/fx.js';
 import * as au from '../../ra/audio.js';
-import {SLOT_COLOR, chargeBeat} from './fighterview.js';
+import {SLOT_COLOR, chargeBeat, STAR_FLY} from './fighterview.js';
 import {MOVES} from '../sim/moves.js';
 import {Vfx, makeShot, dropShot, ENCHANT} from './vfx.js';
 
@@ -57,6 +57,7 @@ export class FxView {
       this.views[e.slot]?.flash(big ? .7 : .5);   // 白く光らせすぎると、当たった形が見えない
        this.shake = Math.max(this.shake, big ? .5 : mid ? .22 : .06);
       au.sfx(big ? 'crit' : 'hit', {v: big ? 1 : mid ? .8 : .55});
+    } else if (e.k === 'ko' && e.v) { au.sfx('dodge2', {v: .7, rate: .55}); (this.stars || (this.stars = [])).push({t: STAR_FLY / 60, v: this.views[e.slot], c: SLOT_COLOR[e.slot]}); this.shake = Math.max(this.shake, .25);
     } else if (e.k === 'ko') {
       const c = SLOT_COLOR[e.slot];
       for (let i = 0; i < 4; i++) fx.burst(40, p, {c: i % 2 ? '#ffffff' : c, v: 22 + i * 6, up: 0, life: .9, size: .7, g: 0});
@@ -86,6 +87,8 @@ export class FxView {
     else if (e.k === 'counter') { this.v.impact(p, Math.PI / 2, .8, 'light'); this.shake = Math.max(this.shake, .4); au.sfx('jguard', {v: .9}); }
     else if (e.k === 'sdi') { const X = Math.floor(e.v / 3) - 1, Y = e.v % 3 - 1, o = new THREE.Vector3(p.x - X * .6, p.y - Y * .6, .5); this.v.streak(o, p.clone().setZ(.5), 'guard', .16, .2); this.v.quad('ring', 'guard', p, .25, .7, 0, .16); au.sfx('dodge', {v: .3, rate: 1.7}); }   // ずらし: 動いたぶんだけ水色の筋が走る
     else if (e.k === 'di') { const f = state.fighters[e.slot], a = Math.atan2(f.vy, f.vx), o = new THREE.Vector3(p.x, p.y, .5); this.v.streak(o, o.clone().add(new THREE.Vector3(Math.cos(a) * 1.7, Math.sin(a) * 1.7, 0)), 'guard', .10, .3); this.v.quad('ring', 'guard', p, .5, 1.1, 0, .22); }   // ベク変: 変えた後の飛ぶ向きへ水色の筋
+    else if (e.k === 'stomp') { this.v.quad('ring', 'light', p, .3, 1.1, Math.PI / 2, .22); this.v.quad('star', 'light', p, .7, .7, 0, .16, null, 8); this.v.dust(p, 5, {v: 3}); this.shake = Math.max(this.shake, .1); au.sfx('jump', {v: .6, rate: 1.25}); au.sfx('hit1', {v: .5, rate: 1.2}); }   // 踏み台ジャンプ
+    else if (e.k === 'clash') { const b = Math.min(1.5, .7 + e.v / 200); this.v.quad('star', 'light', p, b, b, Math.random() * 3, .2, null, 8); this.v.quad('ring', 'sword', p, .3 * b, 1.3 * b, 0, .24); for (let i = 0; i < 14; i++) this.v.spark(p, Math.random() * 6.3, 5 + Math.random() * 8, 'light'); this.shake = Math.max(this.shake, .12 + e.v / 900); au.sfx('bash', {v: .7, rate: 1.35}); au.sfx('guard', {v: .5, rate: 1.7}); }   // 相殺
     else if (e.k === 'parry') { this.v.quad('star', 'guard', p, 1.1, 1.1, .4, .24, null, 8); this.v.quad('ring', 'guard', p, 1.5, 1.5, 0, .34); this.shake = Math.max(this.shake, .2); au.sfx('guard', {v: .9, rate: 1.5}); }
     else if (e.k === 'ledge') { this.v.quad('star', 'light', p, .4, .4, 0, .16); au.sfx('land', {v: .5, rate: 1.3}); }
     else if (e.k === 'tech') { p.z = 0; this.v.dust(p, 6, {v: 5}); this.v.quad('ring', 'guard', p, .8, .8, 0, .28); au.sfx('dodge', {v: .7, rate: 1.2}); }
@@ -99,6 +102,7 @@ export class FxView {
   }
   update(dt, camera) {
     this.fx.update(dt); this.v.update(dt);
+    if (this.stars) this.stars = this.stars.filter(s => { if ((s.t -= dt) > 0) { if (s.v && s.v.sky) s.p = s.v.sky.p.clone(); return true; } if (!s.p) return false; for (const [w, a] of [[7, 0], [4.4, .785]]) this.v.quad('star', 'light', s.p, w, w, a, .5, null, 9); this.fx.glow?.(s.p, {r: 4, c: s.c, life: .5}); au.sfx('gshat', {v: .9, rate: 1.7}); return false; });   // 星が光る
     if (this.beams) this.beams = this.beams.filter(b => { b.t += dt; const k = 1 - b.t / b.life; if (k <= 0) { this.scene.remove(b.m); b.m.geometry.dispose(); b.m.material.dispose(); return false; } b.m.scale.y = b.w * k * k; b.m.material.opacity = b.o * k; return true; });
     if (this.shake > .01) { camera.position.x += (Math.random() - .5) * this.shake * .5; camera.position.y += (Math.random() - .5) * this.shake * .5; this.shake *= Math.exp(-dt * 9); }
   }
@@ -258,6 +262,8 @@ export class FxView {
       m.o.position.set(p.x / 1000, p.y / 1000, .1); m.step(p, dt, this.v);
     }
     this.dropHolds(state); if (state) for (const f of state.fighters) if (f.st === 'attack' && f.charge > 0 && f.hitlag <= 0) this.smash(f, state.frame);
+    // 100％ を超えると、体から湯気が立つ（原作のほかほか）。高いほど多い
+    if (state) for (const f of state.fighters) if (f.dmg >= 1000 && f.st !== 'dead' && f.st !== 'revive' && state.frame !== this.steamF && (state.frame + f.slot * 5) % (f.dmg >= 1500 ? 6 : 10) === 0) this.v.ball(new THREE.Vector3(f.x / 1000 + (Math.random() - .5) * .5, f.y / 1000 + 1.0 + Math.random() * .7, -.5), .07 + Math.random() * .06, .6, (Math.random() - .5) * .3, 1.1); if (state) this.steamF = state.frame;
     if (state) for (const f of state.fighters) if (f.st === 'attack') (f.char === 'astral' ? this.special(f, state.frame) : /smash/.test(f.move) ? this.spell(f, state.frame) : ENCHANT[f.move] ? this.enchant(f, state.frame) : this.magic(f, state.frame)); this.gales(state, dt);
     // 振っている間、武器の先からきらめきと火の粉（エルフィンは若葉）がこぼれる
     if (state) for (const f of state.fighters) {
