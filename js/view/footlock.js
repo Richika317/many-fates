@@ -69,7 +69,7 @@ export class FootPlant {
       // 足の裏の向き（かかと → つま先）を水平に。引いた足はかかとを上げる
       foot.localToWorld(HL.copy(pts[0])); foot.localToWorld(TO.copy(pts[1])); MD.copy(TO).sub(HL); const len = Math.hypot(MD.x, MD.z) || 1e-3, pitch = up * .62; N1.set(MD.x / len * Math.cos(pitch), -Math.sin(pitch), MD.z / len * Math.cos(pitch)); MD.normalize(); const rot = Q().setFromUnitVectors(MD, N1);
       foot.getWorldQuaternion(fq); const goal = rot.clone().multiply(fq), keep = fq.clone();
-      const low = Math.min(HL.sub(A).applyQuaternion(rot).y, TO.sub(A).applyQuaternion(rot).y), ty = floor - low, gap = A.y - ty, want = 1 - S(gap, .56, .80);   // 大きく上げている足は、そういう動きなので触らない
+      const low = Math.min(HL.sub(A).applyQuaternion(rot).y, TO.sub(A).applyQuaternion(rot).y), ty = floor - low, gap = A.y - ty, want = this.free === k ? 0 : 1 - S(gap, .56, .80);   // 大きく上げている足は、そういう動きなので触らない
       s.w += (want - s.w) * Math.min(1, dt * 16 + (s.w === 0 ? 1 : 0)); const w = s.w * W; if (w < .01) continue;
       T.set(A.x, A.y + (ty - A.y) * w, A.z); const dy = H.y - T.y, dz = T.z - H.z, m = L * L - dy * dy - dz * dz, mx = m > 0 ? Math.sqrt(m) : 0; if (Math.abs(T.x - H.x) > mx) T.x = H.x + Math.sign(T.x - H.x) * mx;
       O.copy(T).sub(A); s.o.lerp(O, dt > 0 ? Math.min(1, dt * 38) : 1); T.copy(A).add(s.o); if (T.y < ty) T.y = ty; solveLeg(leg, shin, foot, T); foot.getWorldQuaternion(fq); turn(foot, keep.slerp(goal, w).multiply(fq.invert()));

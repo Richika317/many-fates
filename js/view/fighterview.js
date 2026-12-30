@@ -16,6 +16,7 @@ import {point, aimWeapon, holdUp, stance, reachL, clearFloor, layWeapon, gripTwo
 import {slashMat} from './vfx.js';
 import {makeShield} from './shield.js';
 import {flashing, flashPos} from './flash.js';
+import {usmashLift} from './heavy.js';
 import {iceBlock} from '../../ra/ice.js';
 import {bodyMove, track, lowest, center} from './body.js';
 import {gripAt, turnAt, weaponDir, grabClock, dangle, makeHalo, haloUpdate} from './grapple.js';
@@ -216,6 +217,7 @@ export class FighterView {
     // 体の中心で回るように、回したぶん位置をずらす。ヒットストップ中は細かく震える
     const hc = this.h / 2, shake = frozen && f.st !== 'attack' ? Math.sin(f.hitlag * 2.6) * Math.min(.1, .02 + f.hitlag * .006) : 0;
     g.position.set(f.x / 1000 + Math.sin(this.roll) * hc + shake + (this.shiver || 0), f.y / 1000 + hc - Math.cos(this.roll) * hc, 0);
+    const hop = f.st === 'attack' && f.move === 'usmash' && f.char === 'astral' ? usmashLift(f.t) : 0; g.position.y += hop;   // 上スマッシュは跳び上がって斬る
     // 崖から離れた直後は、見えていた場所から計算の場所へなめらかに移る
     if (LG) { this.roll = ledgeRoot(LG, g.position); g.rotation.z = this.roll; (this.lo || (this.lo = new THREE.Vector3())).set(g.position.x - f.x / 1000, g.position.y - f.y / 1000, g.position.z); }
     else if (this.lo) { this.lo.multiplyScalar(Math.exp(-adt * 12)); g.position.x += this.lo.x; g.position.y += this.lo.y; g.position.z += this.lo.z; if (this.lo.length() < .01) this.lo = null; }
@@ -250,14 +252,15 @@ export class FighterView {
     if (a && a.st === 'hold') { const q = state.frame * .33, s = Math.sin(q) * .34, e = Math.sin(q - .9) * .4; for (const [k, d] of [['legR', s], ['legL', -s], ['shinR', Math.max(0, e)], ['shinL', Math.max(0, -e)]]) if (N[k]) N[k].rotateX(d); }
     if (this.halo) { haloUpdate(this.halo, !!vic, frozen ? 0 : dt, f.st === 'hold' && f.pc > 0 ? Math.max(0, 1 - (GRABS.pummelGap - f.pc) / 7) : 0); }
     if (this.launch) this.launch.limbs(N, f, adt, (this.lt0 = (this.lt0 || 0) + adt), ramp('ln', this.launch.on && !frozen, 10));
-    gripTwo(N, ramp('tw2', f.st === 'attack' && f.char === 'elfin' && (f.move === 'dair' && f.t < 20 || f.move === 'dsmash' && f.t < 49) || f.char === 'astral' && f.st === 'attack' && (f.move === 'fsmash' && f.t < 55 || f.move === 'usmash' && f.t < 35 || f.move === 'ftilt' && f.t < 14 || f.move === 'dash' && f.t < 17 || f.move === 'uspecial' && (f.t < 13 || f.t > 27) && f.t < 58 || f.move === 'sspecial' && f.t < 13), 8));
+    gripTwo(N, ramp('tw2', f.st === 'attack' && f.char === 'elfin' && (f.move === 'dair' && f.t < 20 || f.move === 'dsmash' && f.t < 49) || f.char === 'astral' && f.st === 'attack' && (f.move === 'fsmash' && f.t < 50 || f.move === 'dsmash' && f.t < 46 || f.move === 'usmash' && f.t < 21 || f.move === 'ftilt' && f.t < 14 || f.move === 'dash' && f.t < 17 || f.move === 'uspecial' && (f.t < 13 || f.t > 27) && f.t < 58 || f.move === 'sspecial' && f.t < 13), 8));
     layWeapon(N, ramp('lw', f.st === 'down' && f.t > 3, 9)); if (LG) ledgeGrip(N, LG); else if (f.ground) clearFloor(N, f.char, f.y / 1000);
     if (this.shield) this.holdShield(f, ds, adt, N);
     // 歩き・走りの間は、着いた足を床に止める
     if (!this.feet) this.feet = new FootLock(this.k.nodes);
     if (f.ground && (f.st === 'dash' || f.st === 'walk') && this.lastFace === f.face) this.feet.update(f.y / 1000, f.face, adt > 0); else this.feet.reset();
-    const PL = !LG && f.ground && !this.body && Math.abs(this.roll) < .05 && !this.off && (f.st === 'attack' || PLANT[f.st]) && !(f.st === 'idle' && this.landT > .2 && Math.abs(f.vx) > 60); if (!this.plant) this.plant = new FootPlant(N, this.k.base && this.k.base.ft); this.plant.update(f.y / 1000, f.face, PL, adt || (frozen ? 0 : dt));
-    if (!this.step) this.step = new Step(N); if (!frozen) this.step.update(f.y / 1000, PL && f.st === 'attack' && f.t > 1, adt); this.blend.keep(frozen || !adt || blendTime(f, this.key) === 0 ? 0 : .62 * Math.min(3, adt * 60), f.st === 'attack');
+    const PL = !LG && !hop && f.ground && !this.body && Math.abs(this.roll) < .05 && !this.off && (f.st === 'attack' || PLANT[f.st]) && !(f.st === 'idle' && this.landT > .2 && Math.abs(f.vx) > 60); if (!this.plant) this.plant = new FootPlant(N, this.k.base && this.k.base.ft); const lift = f.char === 'astral' && f.st === 'attack' && (f.move === 'fsmash' && f.t >= 18 && f.t < 27 || f.move === 'dsmash' && f.t >= 17 && f.t < 26); this.plant.free = lift ? 'L' : '';   // 振りかぶりで前足を高く上げる
+    this.plant.update(f.y / 1000, f.face, PL, adt || (frozen ? 0 : dt));
+    if (!this.step) this.step = new Step(N); if (!frozen) this.step.update(f.y / 1000, PL && !lift && f.st === 'attack' && f.t > 1, adt); this.blend.keep(frozen || !adt || blendTime(f, this.key) === 0 ? 0 : .62 * Math.min(3, adt * 60), f.st === 'attack');
     this.lastFace = f.face; this.last = {x: f.x, y: f.y};
     this.freeze(f, dt);
     // 表情: 攻撃を受けている間・つかまれている間は、痛そうな顔になる

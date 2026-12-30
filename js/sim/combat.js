@@ -79,12 +79,12 @@ export function land(state, a, v, h, mul, dir, hx, hy, proj = false, kbMul = mul
   const sp = div(kb * SPEED, 100);
   v.vx = div(sp * cosd(h.angle) * dir, 1024);
   v.vy = div(sp * sind(h.angle), 1024);
-  if (v.ground && v.vy < 0) v.vy = div(-v.vy * 4, 5);   // 地上で下向きに打たれたら跳ね返る
+  const bounce = v.ground && v.vy < 0; if (bounce) v.vy = div(-v.vy * 4, 5);   // 地上で下向きに打たれたら跳ね返る
   if (v.vy > 0) { v.ground = false; v.plat = -2; }
   v.hitstun = div(kb * STUN, 10) < STUN_MIN ? STUN_MIN : div(kb * STUN, 10);
   // ベクトル変更の対象: 強く飛ばされて空中にいて、角度が浅すぎないとき。ヒットストップが終わる瞬間に applyDI がかける
-  const ha = ((h.angle % 360) + 360) % 360;
-  v.ls = kb > TUMBLE_KB && !v.ground && ha >= DI.minAngle && ha <= 360 - DI.minAngle ? sp : 0; v.la = dir > 0 ? ha : (540 - ha) % 360; v.sdT = 0;
+  const h0 = ((h.angle % 360) + 360) % 360, ha = bounce ? 360 - h0 : h0;   // 床で跳ねたら、跳ねたあとの向きで計算する
+  v.ls = kb > TUMBLE_KB && !v.ground && ha >= DI.minAngle && ha <= 360 - DI.minAngle ? (bounce ? div(sp * 9, 10) : sp) : 0; v.la = dir > 0 ? ha : (540 - ha) % 360; v.sdT = 0;
   v.st = kb >= TUMBLE_KB ? 'tumble' : 'hitstun';
   // 強い吹っ飛びほど、はじめが速く、すぐに勢いが抜ける（道すじと飛ぶ距離は同じで、時間だけ縮む）
   v.rush = v.st === 'tumble' ? div(v.hitstun * RUSH_ALL, 100) : 0; v.rk = v.st === 'tumble' && v.hitstun > RUSH_FROM ? div((v.hitstun - RUSH_FROM) * RUSH, 10) : 0;

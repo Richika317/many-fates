@@ -145,6 +145,17 @@ export class FxView {
       if (f.t === 33) { const c = new V(x, y + 2.1, .5); v.quad('star', 'light', c, .8, .8, .3, .2, null, 8); v.quad('ring', 'light', c, .7, .7, 0, .24); au.sfx('charge', {v: .4, rate: 2}); }
       if (f.t === 37) { v.slash(new V(x + F * .1, y + 1.1, .5), 2.6, F > 0 ? .25 : Math.PI - .25, -F, 'sword', .30); v.slash(new V(x + F * .1, y + 1.1, .45), 2.0, F > 0 ? .1 : Math.PI - .1, -F, 'light', .24); this.shake = Math.max(this.shake, .25); au.sfx('bswing', {v: 1, rate: .7}); }
       if (f.t >= 38 && f.t <= 41 && !f.ground) for (let i = 0; i < 3; i++) { const q = x + (Math.random() - .5) * 1.2; v.streak(new V(q, y + 1, .3), new V(q, y + 2.8 + Math.random(), .3), 'light', .03, .2); }
+    } else if (f.move === 'fsmash') {
+      if (f.t === 27 && f.ground) v.dust(new V(x + F * .7, y, 0), 6, {v: 4, size: .28});   // 踏みこみ
+      if (f.t === 29) au.sfx('bswing', {v: 1, rate: .85});
+      if (f.t === 32 && f.ground) { v.dust(new V(x + F * 1.7, y, 0), 12, {v: 7, size: .38}); v.slam(new V(x + F * 1.7, y, 0), 1.7, 'light'); this.shake = Math.max(this.shake, .22); }
+    } else if (f.move === 'dsmash') {
+      if (f.t === 26) au.sfx('bswing', {v: 1, rate: .72});
+      if (f.t === 29 && f.ground) { const c = new V(x + F * 1.35, y, 0); v.slam(c, 2.8, 'light'); v.slam(c, 1.9); v.dust(c, 16, {v: 7.5, size: .44}); v.quad('star', 'sword', c.clone().setY(y + .2).setZ(.5), 1.1, .7, 0, .22, null, 8); for (let i = 0; i < 14; i++) v.spark(c, Math.PI / 2 + (Math.random() - .5) * 2.4, 5 + Math.random() * 9, 'sword'); this.shake = Math.max(this.shake, .42); au.sfx('impact', {v: .8, rate: .95}); }
+    } else if (f.move === 'usmash') {
+      if (f.t === 23) { v.dust(foot, 12, {v: 6.5, size: .36}); v.quad('ring', 'light', new V(x, y + .06, .3), .4, 1.5, 0, .26); this.shake = Math.max(this.shake, .14); }   // 床を蹴る
+      if (f.t === 26) { const c = new V(x + F * .05, y + 1.75, .5); v.slash(c, 2.1, Math.PI / 2, F, 'sword', .32); v.slash(c.clone().setZ(.45), 1.6, Math.PI / 2, F, 'light', .22); au.sfx('bswing', {v: .9, rate: 1.05}); }
+      if (f.t === 42) { v.dust(foot, 8, {v: 4.5, size: .30}); au.sfx('land', {v: .5}); }
     } else if (f.move === 'dspecial') {
       if (f.t === 25 && f.hitIds.length) { const c = new V(x + F * 1.2, y + .95, .45); v.quad('star', 'guard', c, 1.5, 1.5, .3, .22, null, 8); v.quad('ring', 'guard', c, .5, 2.0, 0, .32); v.quad('ring', 'light', c, .3, 1.3, 0, .24); for (let i = 0; i < 26; i++) v.spark(c, (F > 0 ? 0 : Math.PI) + (Math.random() - .5) * 2.4, 4 + Math.random() * 11, 'guard'); this.shake = Math.max(this.shake, .3); }   // 盾で打った瞬間（10の試練 のシールドバッシュと同じく、光・輪・飛び散る粒）
       if (f.t === 2) { au.sfx('shield', {v: .8}); const c = new V(x + F * .55, y + .92, .35); v.quad('star', 'guard', c, 1.1, 1.1, .4, .2, null, 8); v.quad('ring', 'guard', c, .3, 1.2, 0, .26); } if (f.t === 9) { v.quad('ring', 'guard', new V(x + F * .5, y + .9, .3), .35, .9, F > 0 ? 0 : Math.PI, .22); au.sfx('dash', {v: .9, rate: .9}); }
@@ -165,7 +176,7 @@ export class FxView {
     } else if (f.move === 'usmash') {
       const r = Math.max(...hs.map(h => h.r)) / 1000;   // 判定と同じ大きさ
       if (hold && now % 2 === 0) { const g = R() * 6.3, q = .5 + .6 * u; v.streak(new V(x + Math.cos(g) * q, y + .15 + R() * 1.5, .4), new V(x + Math.cos(g + .9) * q, y + .3 + R() * 1.5, .4), 'staff', .03 + .03 * u, .18); if (now % 6 === 0) v.puff(new V(x + Math.cos(g) * q, y + .1, .3), {v: [-Math.sin(g) * 3, .6], size: .14 + .1 * u, life: .3}); }
-      if (f.t === a - 2) { const o = T['tw' + f.slot]; if (o) dropShot(this.scene, o.m); const S = makeShot('tornado'); this.scene.add(S.o); T['tw' + f.slot] = {m: S, slot: f.slot, t: 0, r}; v.slam(new V(x, y, 0), 1.6 * r, 'staff'); v.dust(new V(x, y, 0), 14, {v: 7, size: .4}); this.shake = Math.max(this.shake, .2 + .2 * u); au.sfx('mr3', {v: 1, rate: 1.1 - .2 * u}); }
+      if (f.t === a - 2) { const o = T['tw' + f.slot]; if (o) dropShot(this.scene, o.m); const S = makeShot('tornado'); this.scene.add(S.o); T['tw' + f.slot] = {m: S, slot: f.slot, t: 0, r, top: Math.max(...hs.map(h => h.y + h.r)) / 1000}; v.slam(new V(x, y, 0), 1.6 * r, 'staff'); v.dust(new V(x, y, 0), 14, {v: 7, size: .4}); this.shake = Math.max(this.shake, .2 + .2 * u); au.sfx('mr3', {v: 1, rate: 1.1 - .2 * u}); }
       if (f.t === hs[hs.length - 1].f0) { v.quad('ring', 'staff', new V(x, y + 1.9 * r, .3), .6 * r, 1.5 * r, 0, .3); for (let i = 0; i < 22; i++) v.spark(new V(x + (R() - .5) * r, y + 1 + R() * r, .4), 1.57 + (R() - .5) * 1.2, 5 + R() * 9, 'staff'); this.shake = Math.max(this.shake, .3 + .2 * u); au.sfx('bswing', {v: .8, rate: 1.2}); }
     } else {
       if (hold && now % 3 === 0) { const g = R() * 6.3, q = tip.clone().add(new V(Math.cos(g) * .7, Math.sin(g) * .7, 0)); v.puff(q, {v: [-Math.cos(g) * 3, -Math.sin(g) * 3], size: .09 + .08 * u, life: .22, pal: 'ice', grow: .4}); }
@@ -178,7 +189,7 @@ export class FxView {
   gales(state, dt) {
     const T = this.trailT; for (const k in T) if (k.startsWith('tw') && T[k]) { const o = T[k], f = state && state.fighters[o.slot], on = f && f.st === 'attack' && f.move === 'usmash' && f.t <= 44; if (f && f.hitlag <= 0) o.t += dt; if (!on) o.out = (o.out || 0) + dt * 6;
       const a = Math.min(1, o.t * 9) * (1 - Math.min(1, o.out || 0)); if (a <= 0 && o.t > .1 || !f) { dropShot(this.scene, o.m); T[k] = null; continue; }
-      o.m.o.position.set(f.x / 1000, f.y / 1000 + .95, .1); o.m.step({y: f.y + 950, t: 20, life: 72, pw: 1000}, dt, this.v); const s = .55 + .45 * Math.min(1, o.t * 7); o.m.o.scale.set(o.r * s * 1.05, (2.3 + (o.r - 1.15) * 1.6) * s, o.r * s * 1.05); o.m.o.traverse(q => { if (q.isMesh && q.material.uniforms.a) q.material.uniforms.a.value = a; }); }
+      o.m.o.position.set(f.x / 1000, f.y / 1000 + .95, .1); o.m.step({y: f.y + 950, t: 20, life: 72, pw: 1000}, dt, this.v); const s = .55 + .45 * Math.min(1, o.t * 7); o.m.o.scale.set(o.r * s * 1.05, (o.top * .95) * s, o.r * s * 1.05); o.m.o.traverse(q => { if (q.isMesh && q.material.uniforms.a) q.material.uniforms.a.value = a; }); }
   }
   // エルフィンの必殺技: ためている間は杖の先に力が集まり、雷は撃つコマに走る
   magic(f, now) {

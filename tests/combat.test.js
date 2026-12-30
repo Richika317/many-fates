@@ -87,3 +87,8 @@ test('自分の％が高いほど吹っ飛ばす力が上がる（35％ から�
   assert.equal(a, b); assert.ok(c > a * 1.07 && c < a * 1.13, `${c} / ${a}`); assert.equal(c, d);
 });
 test('撃墜されると、続けて当てた記録は消える', () => { let {s} = jabs(2); Object.assign(s.fighters[0], {x: 20000, ground: false, plat: -2, st: 'air'}); s = play(s, 2); assert.deepEqual(s.fighters[0].q, []); });
+
+test('アストラルの下スマッシュ: 崖の外の相手は斜め下へ、地上の相手は床で跳ねて斜め前へ飛ぶ。％が高くてもその場で止まらない', () => {
+  for (const pct of [0, 60, 120]) for (const air of [false, true]) { let s = createMatch({stage: 'altar', stocks: 2, players: [{char: 'astral'}, {char: 'elfin'}]}); Object.assign(s.fighters[0], {x: air ? 6300 : 0, face: 1, st: 'attack', move: 'dsmash', t: 24}); Object.assign(s.fighters[1], {x: air ? 7700 : 1300, y: air ? -300 : 0, dmg: pct * 10, ...(air ? {st: 'air', ground: false, plat: -2, vy: 0} : {})});
+    let v = null; for (let i = 0; i < 60; i++) { s = step(s, [0, 0]); const w = s.fighters[1]; if (w.dmg > pct * 10 && w.hitlag === 0) { v = w; break; } } assert.ok(v, '当たる'); assert.ok(v.vx > 100); assert.ok(air ? v.vy < -60 : v.vy > 60, `${pct}% ${air} vy=${v.vy}`); }
+});
