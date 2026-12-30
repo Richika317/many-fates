@@ -6,6 +6,7 @@ import {FighterView, SLOT_COLOR, STRIDE} from '../view/fighterview.js';
 import {FxView} from '../view/fxview.js';
 import {Hud} from '../view/hud.js';
 import * as au from '../../ra/audio.js';
+import {setFine} from '../../ra/cape.js';
 import {STAGES} from '../sim/stage.js';
 import {CHARS} from '../sim/chars.js';
 import {createMatch, step, result, suddenDeath} from '../sim/match.js';
@@ -74,6 +75,7 @@ async function start() {
   showStage(cfg.stage); stats = cfg.chars.map(() => ({taken: 0, falls: 0}));
   cpus = players().map((p, i) => p.kind === 'cpu' ? new CpuLine(p.lv, (Math.random() * 1e9 | 0) + i, i, !MANUAL) : null);
   state = createMatch({stage: cfg.stage, stocks: cfg.stocks, players: cfg.chars.map(c => ({char: c})), duel: cfg.chars.length === 2});
+  setFine(cfg.chars.length > 2);   // 3 人以上のときは布の計算を軽くする
   fx.views = views; fx.clear(); fx.warm(view); view.snap(); hud.start(state, players().map((p, i) => p.kind === 'cpu' ? 'CPU Lv.' + p.lv : i + 1 + 'P')); hud.box.classList.remove('fin');
   // 試合前: 対戦する 2 人とステージ名を見せてから、カウントに入る
   const who = i => cfg.slots[i].kind === 'cpu' ? 'CPU Lv.' + cfg.slots[i].lv : i + 1 + 'P';
@@ -91,7 +93,7 @@ const winner = () => { const r = final && result(final); return r && r.type === 
 const order = () => [...final.fighters].sort((a, b) => (b.slot === winner()) - (a.slot === winner()) || b.stocks - a.stocks || a.dmg - b.dmg);
 function celebrate() {
   wipe.classList.remove('on'); void wipe.offsetWidth; wipe.classList.add('on');
-  hud.say(''); hud.hide(); fx.clear(); mode = 'result';
+  hud.say(''); hud.hide(); fx.clear(); mode = 'result'; setFine(false);
   victory = new Victory(views, order().map(f => f.slot), winner(), {fx, sfx: (n, o) => au.sfx(n, o)}); if (winner() >= 0) music.win(); else music.menu('chars');
   if (winner() < 0) finish();
 }

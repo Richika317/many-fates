@@ -1,6 +1,9 @@
 // マントの布: 網目の点を 風・重力・体への当たりで動かし, それぞれの点の骨でマントを曲げる
 import * as THREE from 'three';
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z)
+// 骨の行列をまとめて作る所: three.js と同じ計算を、行列を写さずに直接書きこんで速くしたもの（最後の行はいつも 0,0,0,1）
+THREE.Skeleton.prototype.update=function(){const B=this.bones,I=this.boneInverses,M=this.boneMatrices,T=this.boneTexture;for(let i=0,L=B.length;i<L;i++){const o=i*16,b=I[i].elements,b0=B[i];if(!b0){for(let e=0;e<16;e++)M[o+e]=b[e];continue}const a=b0.matrixWorld.elements,a0=a[0],a1=a[1],a2=a[2],a4=a[4],a5=a[5],a6=a[6],a8=a[8],a9=a[9],aA=a[10];
+  for(let c=0;c<16;c+=4){const x=b[c],y=b[c+1],z=b[c+2],w=b[c+3];M[o+c]=a0*x+a4*y+a8*z+a[12]*w;M[o+c+1]=a1*x+a5*y+a9*z+a[13]*w;M[o+c+2]=a2*x+a6*y+aA*z+a[14]*w;M[o+c+3]=w}}if(T)T.needsUpdate=true};
 // 布の一覧 [どの布か] r 段, c 列, a 留める骨, ang 体をぐるっと巻く布, box 骨でなく場所で選ぶ布 [x0,x1,y0,y1,z0,z1, 最低の横幅], w 風の強さ, mem 元の形へ戻る力, ring 輪になった布(前で閉じる), tuck 肩のケープの下にもぐらせる [この高さより上, 量], pin 上の段をどれだけ体に留めるか
 const CLOTH={astral:[{r:11,c:9,a:'up',w:1,mem:0,over:2,pin:[1,.7,.25]},{r:6,c:4,a:'hips',box:[.05,.33,.35,.86,-.13,-.02,.004],nored:1,w:.8,mem:6,pin:[1,.5]},
     {r:6,c:17,a:'hips',ang:.065,ring:1,box:[-.29,.29,.675,1.02,-.11,.26,0],w:.4,mem:34,free:1,pin:[1,1,.8,.3]}],
@@ -34,6 +37,8 @@ function one(sc,d,ck){const NR=d.r,NC=d.c,N=NR*NC,id=(r,c)=>r*NC+c,U=p=>d.ang===
 const BODY=[['hips','up',.12],['hips','hips',.15],['up','head',.075],['legR','shinR',.092],['legL','shinL',.092],['shinR','footR',.078],['shinL','footL',.078],['armR','foreR',.075],['armL','foreL',.075],['foreR','handR',.066],['foreL','handL',.066],['weaponR','weaponR',.035]];
 export class Cape{constructor(k,sc){this.l=sc.userData.cape.map(d=>new Cloth(k,sc,d));const back=c=>c.d.k===0||c.d.over!==undefined&&!!c.d.bn;for(const c of this.l)if(back(c)&&c.d.over!==undefined&&this.l[c.d.over]!==c&&back(this.l[c.d.over]))c.under=this.l[c.d.over];const S=this.l.filter(c=>!back(c));this.l[0].skirt=S;this.o=[...S,...this.l.filter(back)]}   // 腰の布 → マント → 髪 の順に動かし, 外側の布が内側の布の上に乗る
   step(dt,vel,turn){for(const c of this.o)c.step(dt,vel,turn)}}
+// 計算の細かさ: n 1 コマの刻みの上限, it 1 刻みのくり返し, far 腕がこれだけ動くごとに 1 刻み。人数が多いときは軽くする
+export const FINE={n:12,it:7,far:.045};export const setFine=many=>Object.assign(FINE,many?{n:5,it:5,far:.09}:{n:12,it:7,far:.045});
 const OUT=.026;   // マントと腰の布のすき間
 const close=(P,p)=>{let m=9,I=0;const x=p.x,y=p.y,z=p.z;for(let j=0,L=P.length;j<L;j++){const q=P[j],a=q.x-x,b=q.y-y,c=q.z-z,d=a*a+b*b+c*c;if(d<m){m=d;I=j}}return I};
 class Cloth{
@@ -64,7 +69,7 @@ class Cloth{
     if(!this.q){this.q=1;for(const s of this.B){const leg=this.d.box&&/^(leg|shin)/.test(s.a.name),R=s.r*(leg?1.25:1);s.q=this.p.map(p=>Math.min(R,Math.max(leg?.08:.02,this.near(s,p,V()).distanceTo(p)-.004)))}}   // 初めから体に近い所は押し出しすぎない
     // 体の向き: 速い回転には布も7割ついていく (顔の前や頭の上まで飛ばさない)
     const e0=this.U.elements,yw=Math.atan2(-e0[2],e0[0]);let dy=this.yw===undefined?0:Math.atan2(Math.sin(yw-this.yw),Math.cos(yw-this.yw));this.yw=yw;const fw=V(Math.sin(yw),0,Math.cos(yw)),SP=this.B[0],cx=SP.B.x,cz=SP.B.z;this.zr=this.zr||this.R.map(p=>p.z-this.R[3].z);
-    const n=Math.min(12,Math.max(1,Math.ceil(dt*100),Math.ceil(far/.045))),h=Math.min(dt,.05)/n,va=V(),q=V(),nx=V(),ny=V(),nn=V(),vf=vel||{f:0,s:0,u:0},sp=Math.hypot(vf.f,vf.s,vf.u),ca=Math.cos(-turn*h*.55),sa=Math.sin(-turn*h*.55),cy=Math.cos(dy/n*.72),sy=Math.sin(dy/n*.72);
+    const n=Math.min(FINE.n,Math.max(1,Math.ceil(dt*100),Math.ceil(far/FINE.far))),h=Math.min(dt,.05)/n,va=V(),q=V(),nx=V(),ny=V(),nn=V(),vf=vel||{f:0,s:0,u:0},sp=Math.hypot(vf.f,vf.s,vf.u),ca=Math.cos(-turn*h*.55),sa=Math.sin(-turn*h*.55),cy=Math.cos(dy/n*.72),sy=Math.sin(dy/n*.72);
     const CC=this.CC||(this.CC=this.C.filter(([a,b])=>a>=NC||b>=NC).map(([a,b,l,s])=>{const wa=a<NC?0:1,wb=b<NC?0:1;return[a,b,l,s*wa/(wa+wb),s*wb/(wa+wb)]})),CL=CC.length,BS=this.B,BL=BS.length;
     for(let it=0;it<n;it++){this.t+=h;const T=this.t,k0=(it+1)/n;this.side();for(const s of this.B){s.A.lerpVectors(s.A0,s.A1,k0);s.B.lerpVectors(s.B0,s.B1,k0)}
       for(let r=0;r<NR;r++)for(let c=0;c<NC;c++){const i=id(r,c),p=this.p[i],v=this.v[i];this.o[i].copy(p);if(!r)continue;
@@ -73,7 +78,7 @@ class Cloth{
         const f=r/(NR-1),g=c/(NC-1);nx.subVectors(this.p[id(r,Math.min(NC-1,c+1))],this.p[id(r,Math.max(0,c-1))]);ny.subVectors(this.p[id(r-1,c)],this.p[id(Math.min(NR-1,r+1),c)]);nn.crossVectors(nx,ny).normalize();
         const w=(.30+sp*.12)*this.d.w;va.set(-vf.s+Math.sin(T*.7)*.25,-vf.u*.8,-vf.f-.25-Math.sin(T*1.1)*.2).addScaledVector(nn,w*(Math.sin(T*(5+sp*1.05)-f*7.5+g*2.6)*.75+Math.sin(T*(8.3+sp*1.3)-f*11-g*5.2)*.4)*(.25+f)).sub(v);
         const dn=va.dot(nn);v.y-=9.8*h;if(mem)v.addScaledVector(q.subVectors(this.pin[i],p),mem*h);v.addScaledVector(nn,Math.max(-90,Math.min(90,dn*5.2*this.d.w))*h);v.addScaledVector(va,1.35*this.d.w*h);v.multiplyScalar(1-1.6*h);if(v.length()>6.5)v.setLength(6.5);p.addScaledVector(v,h)}
-      for(let j=0;j<7;j++){for(let c=0;c<NC;c++){this.p[c].lerpVectors(this.pp[c],this.pin[c],k0);for(let r=1;r<this.d.pin.length;r++){const i=id(r,c);q.lerpVectors(this.pp[i],this.pin[i],k0);this.p[i].lerp(q,this.d.pin[r])}}
+      for(let j=0;j<FINE.it;j++){for(let c=0;c<NC;c++){this.p[c].lerpVectors(this.pp[c],this.pin[c],k0);for(let r=1;r<this.d.pin.length;r++){const i=id(r,c);q.lerpVectors(this.pp[i],this.pin[i],k0);this.p[i].lerp(q,this.d.pin[r])}}
         for(let e=0;e<CL;e++){const t=CC[e],A=this.p[t[0]],B=this.p[t[1]],x=B.x-A.x,y=B.y-A.y,z=B.z-A.z,d=Math.sqrt(x*x+y*y+z*z)||1e-6,g=(d-t[2])/d,a=g*t[3],b=g*t[4];if(a){A.x+=x*a;A.y+=y*a;A.z+=z*a}if(b){B.x-=x*b;B.y-=y*b;B.z-=z*b}}
         if(this.d.ring)for(let r=1;r<NR;r++){const a=this.p[id(r,0)],b=this.p[id(r,NC-1)];a.lerp(b,.5);b.copy(a)}
         for(let i=NC;i<N;i++){const p=this.p[i],t=this.p[i%NC];{const x=p.x-t.x,y=p.y-t.y,z=p.z-t.z,d=x*x+y*y+z*z,l=this.L[i];if(d>l*l){const f=l/Math.sqrt(d);p.x=t.x+x*f;p.y=t.y+y*f;p.z=t.z+z*f}}
