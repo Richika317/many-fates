@@ -1,4 +1,5 @@
 // レンダラー、光、空、カメラ。カメラは全員が収まるように自動で寄り引きする
+import {gamen} from '../../ra/cel2.js';
 import * as THREE from 'three';
 
 const FOV = 30, CAM_X = 9.5, CAM_Y0 = -3, CAM_Y1 = 8, MIN_W = 8.5, MIN_H = 5;
@@ -37,7 +38,7 @@ export function createScene(canvas) {
   const glow = new Glow(renderer);
   function resize() {
     const w = innerWidth, h = innerHeight, dp = devicePixelRatio || 1, pr = Math.max(.6, Math.min(2, dp < 1.4 ? dp * 1.5 : dp) * out.q);   // 画面より細かく描いて縮める。重いときは out.q を下げる
-    renderer.setPixelRatio(pr); renderer.setSize(w, h, false); glow.size(w * pr | 0, h * pr | 0);
+    renderer.setPixelRatio(pr); renderer.setSize(w, h, false); glow.size(w * pr | 0, h * pr | 0); gamen.value = h * pr / 2;   // 線が 1 画素より細くなる所を消す計算に使う
     camera.aspect = w / h; camera.updateProjectionMatrix();
     return {w, h, pr};
   }

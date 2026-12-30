@@ -5,6 +5,7 @@ import {bodyClips} from './body.js';
 import {MOVES} from '../sim/moves.js';
 import {HEAVY, chain, snapOf, late} from './heavy.js';
 import {WIN} from './winpose.js';
+import {CUT, KSP, winClip} from '../../ra/cut2.js';
 import {LEDGE_POSE} from './ledge.js';
 // 技ごとのポーズの並び。対戦の計算が出した「どの技の何フレーム目か」から、見た目のポーズを選ぶ
 // 書式は 10の試練 と同じ: 関節ごとに [x, y, z]（度）。x: + で前へ倒れる / 腕と脚は - で前へ上がる、
@@ -325,10 +326,12 @@ for (const c of ['astral', 'elfin']) {
   // 地上の剣技は重さを作りこんだもの（heavy.js）に差しかえ、残りの振りも 脚・腰 → 胸 → 腕 の順にずらす
   const M0 = MOVES[staff ? 'elfin' : 'astral']; for (const id of ['ftilt', 'utilt', 'dtilt', 'dash', 'jab1', 'jab2', 'jab3', ...(staff ? ['jab4'] : []), 'nair', 'fair', 'bair', 'uair', 'dair', 'fsmash', 'usmash', 'dsmash']) { const e = E[id + 'K']; if (e && e.sync) e.K = chain(e.K, M0[id].hits[0].f0 < 6 ? .6 : .9, Math.max(...M0[id].hits.map(h => h.f1)), staff ? 1 : 1.15, {...snapOf(staff ? 'elfin' : 'astral', id), flat: id === 'nair'}); }
   if (!staff) Object.assign(E, HEAVY);
-  // アストラルの弱 4 段は、10の試練 の通常攻撃の振りをそのまま使う。当たる瞬間を技の発生に合わせて、時間だけ詰める
-  if (!staff) for (const [id, src, hit] of [['jab1', 'k1h', .092], ['jab2', 'k2', .130], ['jab3', 'k3', .162], ['jab4', 'k4', .312]]) {
-    const m = MOVES.astral[id], a = (m.hits[0].f0 + .5) / 60, T = (m.total + 1) / 60, K = SETS.astral[src].K, end = K[K.length - 1][0], out = Math.min(.12, T * .3);
-    const L = K.map(([t, q]) => [t <= hit ? t / hit * a : a + (t - hit) / (end - hit) * (T - out - a), q]).filter(([t], i, all) => i === 0 || t - all[i - 1][0] > 1.01 / 60 || Math.abs(t - a) < 1e-6); for (let i = L.length - 2; i > 0; i--) if (L[i + 1][0] - L[i][0] < 1.01 / 60) L.splice(i, 1); L.push([T, {B: 1}]); E[id + 'K'] = {sync: 1, K: L}; }
+  // アストラルの弱 4 段は、10の試練 の通常攻撃の新しい振り（ra/cut2.js）をそのまま使う。当たる瞬間を技の発生に合わせて、時間だけ詰める
+  if (!staff) for (const [id, src, hit, from] of [['jab1', 'k1', .184, .092], ['jab2', 'k2', .130, 0], ['jab3', 'k3', .212, 0], ['jab4', 'k4', .312, 0]]) {
+    const m = MOVES.astral[id], a = (m.hits[0].f0 + .5) / 60, T = (m.total + 1) / 60, K = CUT[src].filter(k => k[0] > from).map(([t, q]) => [t - from, q]), h = hit - from, end = K[K.length - 1][0], out = Math.min(.12, T * .3);
+    const at = t => t <= h ? t / h * a : a + (t - h) / (end - h) * (T - out - a), L = K.map(([t, q]) => [at(t), q]).filter(([t], i, all) => i === 0 || t - all[i - 1][0] > .55 / 60 || Math.abs(t - a) < 1e-6); for (let i = L.length - 2; i > 0; i--) if (L[i + 1][0] - L[i][0] < .55 / 60) L.splice(i, 1); L.push([T, {B: 1}]);
+    const c = E[id + 'K'] = {sync: 1, raw: 1, plant: !K.some(k => k[1].F2), K: L}; if (id === 'jab3') c.turn = KSP.map((v, i) => [at(.235 * i / (KSP.length - 1)), -2 * Math.PI * v]);
+    if (id === 'jab4') c.hop = Array.from({length: 13}, (_, i) => [at((h - .072) * i / 12), Math.sin(i / 12 * Math.PI) * .5]); }
   // エルフィンの下スマッシュ: つま先立ちで杖を高く掲げ（ここで溜める）、ひざを落としながら両手で石突きを床へ突き立てる
   if (staff) { const F = n => n / 60, m = M0.dsmash, a = m.hits[0].f0, c = m.charge.from, T = m.total, L = (r, sr, l, sl) => ({legR: [r, 0, -10], shinR: [sr, 0, 0], legL: [l, 0, 10], shinL: [sl, 0, 0]}), two = {armR: [-60, 0, -10], foreR: [-30, 0, 0], handR: [40, 0, 0], armL: [-60, 0, 0], foreL: [-40, 0, 0]}, p = (hx, cx, nx, legs) => ({...two, hips: [hx, -8, 0], chest: [cx, -8, 0], head: [nx, 14, 0], ...legs});
     const hold = p(-10, -20, -14, L(8, 12, -18, 26)), hit = p(38, 34, -42, L(-34, 112, -98, 104)); E.dsmashK = {sync: 1, K: [[F(c * .5), p(10, 8, -16, L(-10, 40, -36, 52))], [F(c), hold], [F(a - 5), p(-12, -24, -18, L(12, 8, -22, 30))], [F(a), hit], [F(a + 4), {...hit, hips: [42, -8, 0], chest: [36, -8, 0]}], [F(a + 18), hit], [F(T - 5), p(14, 12, -20, L(-14, 54, -44, 58))], [F(T + 1), rest]]}; }
@@ -398,6 +401,8 @@ export const POSE_OF = {
 for (const c of ['astral', 'elfin']) EXTRA[c].clapP = {hips: [0, 0, 0], chest: [3, 0, 0], head: [2, 0, 3], armR: [-30, 0, -12], foreR: [-80, 0, 0], armL: [-30, 0, 12], foreL: [-80, 0, 0], legR: [-1, 0, -4], shinR: [3, 0, 0], legL: [1, 0, 4], shinL: [3, 0, 0]};
 // 勝ちポーズ（振り付けは winpose.js）
 for (const c of ['astral', 'elfin']) { const K = WIN[c].body; const {M, ...end} = K[K.length - 1][1]; EXTRA[c].win = {...end, K: chain(K, 1)}; }
+// アストラルのもう 1 つの勝ち: 切り払い → クルッ → 下に刺す（10の試練 から。ra/cut2.js）
+EXTRA.astral.winB = winClip(SETS.astral.winS);
 
 // 経過フレーム t が入る区間の番号（最後を過ぎたら最後の区間）
 export function segmentAt(segs, t) {

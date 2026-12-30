@@ -7,12 +7,13 @@ const v = () => new THREE.Vector3(), C = v(), T = v(), P = v(), Q = v(), D = v()
 const BACK = [[-1.35, -1.25], [1.35, -1.25], [0, -2.1]];   // 負けた人が立つ所 [x, z]。順位が下の人ほど奥
 export const SHOW = 2.7;                                  // 勝ちポーズを見せてから成績を出すまでの秒
 
+let turn = Math.random() * 2 | 0;                         // アストラルの勝ちポーズは 2 種類を交互に使う
 export class Victory {
   // views: 全員の見た目、order: 順位の順に並べた枠の番号、win: 勝った枠（引き分けは -1）
   constructor(views, order, win, {fx, sfx}) {
     this.t = 0; this.win = win; this.views = views; this.fx = fx; this.sfx = sfx; this.was = -1;
     this.back = order.filter(i => i !== win); this.back.forEach((i, n) => { this.set(views[i], ...(win < 0 ? [(n - (this.back.length - 1) / 2) * 1.3, 0] : BACK[n]), win < 0 ? 'idle' : 'clapP'); });
-    if (win >= 0) this.set(views[win], 0, .5, 'win');
+    if (win >= 0) { this.alt = views[win].char === 'astral' && (globalThis.__win ?? turn++) % 2 === 0; this.set(views[win], 0, .5, this.alt ? 'winB' : 'win'); }
   }
   set(w, x, z, pose) {
     w.hide(); w.g.visible = true; w.g.position.set(x, 0, z); w.g.rotation.set(0, z < 0 ? -x * .22 : 0, 0); w.roll = 0; w.key = ''; w.body = null; w.off = null; for (const q of w.trail.p) q[6] = 0;
@@ -25,6 +26,7 @@ export class Victory {
     if (this.win >= 0) for (const i of this.back) this.clap(this.views[i], i);
     if (this.win < 0) return;
     const w = this.views[this.win], N = w.k.nodes, W = WIN[w.char], A = winAt(w.char, this.t), g = w.g, h = w.h, tip = () => N.weaponR.localToWorld(v().set(0, 0, 1));
+    if (this.alt) return this.slash(w, dt, tip);
     // 体の向きと跳ねる高さ、そこから手と武器を決めた所へ
     g.rotation.y = A.yaw; g.position.y = A.hop; g.updateMatrixWorld(true); const cy = Math.cos(A.yaw), sy = Math.sin(A.yaw), at = (p, o) => o.set(g.position.x + (p[0] * cy + p[2] * sy) * h, g.position.y + p[1] * h - this.dip(N, h), g.position.z + (p[2] * cy - p[0] * sy) * h);
     solveLeg(N.armR, N.foreR, N.handR, at(A.R, T)); point(N, D.set(A.B[0] * (W.turn ? 1 : cy) + (W.turn ? 0 : A.B[2] * sy), A.B[1], W.turn ? A.B[2] : A.B[2] * cy - A.B[0] * sy).normalize(), 1); solveLeg(N.armL, N.foreL, N.handL, at(A.L, T));
@@ -32,6 +34,13 @@ export class Victory {
     for (const [s, n, vol, rate] of W.cue) if (this.t >= s && this.was < s) this.sfx(n, {v: vol, rate});
     for (const [s, k] of W.spark) if (this.t >= s && this.was < s) { const pal = w.char === 'astral' ? 'light' : 'staff', p = k === 'floor' ? P.set(tip().x, .06, .6) : k === 'body' ? P.set(0, .9 * h * .7, .6) : tip(); if (k === 'blade') for (let q = 2; q < 6; q++) this.fx.v.glitter(N.weaponR.localToWorld(v().set(0, 0, q * .2)), 4, .06, pal); this.fx.v.glitter(p, k === 'body' || k === 'floor' ? 26 : 12, k === 'tip' ? .22 : .6, pal); if (k !== 'body') { p.z += .2; this.fx.v.quad('star', pal, p, .45, .45, .4, .26, null, 8); } if (k === 'floor') this.fx.v.quad('ring', pal, P.set(tip().x, .08, .7), .2, .9, 0, .4); }
     this.was = this.t; if (w.k.mood) w.k.mood(this.t > W.blink[0] && this.t < W.blink[1] || this.t > 3 && this.t % 3.7 > 3.58 ? 'blink' : 'calm');
+  }
+  // 切り払い → クルッ → 下に刺す。動きは 10の試練 のものをそのまま流し、音と光だけ合わせる
+  slash(w, dt, tip) {
+    const N = w.k.nodes, t = this.t, was = this.was, at = s => t >= s && was < s; w.g.position.y = 0; w.trail.update(t > .40 && t < .62 ? 1 : 0, N.weaponR.localToWorld(v().set(0, 0, .25)), tip(), dt);
+    if (at(.42)) this.sfx('swing', {v: .85, rate: .9}); if (at(.52)) { this.fx.v.glitter(tip(), 16, .3, 'light'); }
+    if (at(1.79)) { this.sfx('guard', {v: .5, rate: .75}); const p = tip(); P.set(p.x, .08, p.z); this.fx.v.quad('ring', 'light', P, .2, 1.1, 0, .45); this.fx.v.glitter(P, 22, .5, 'light'); P.y = .3; this.fx.v.quad('star', 'light', P, .5, .5, .4, .28, null, 8); }
+    this.was = t; if (w.k.mood) w.k.mood(t > 1.9 && t < 2.4 || t > 3 && t % 3.7 > 3.58 ? 'blink' : 'calm');
   }
   // しゃがんだぶん、手の目標も下げる
   dip(N, h) { N.chest.getWorldPosition(Q); const y = Q.y - this.views[this.win].g.position.y; if (this.y0 === undefined) this.y0 = h * CHEST; return Math.max(0, this.y0 - y) * .8; }
@@ -44,7 +53,7 @@ export class Victory {
   // カメラ: 剣を振る間は少し引き、決めたところで寄る。成績が出たら勝者を画面の左へ
   camera(cam, dt) {
     const k = smooth(clamp((this.t - .5) / 1.3, 0, 1)), wide = cam.aspect > 1, side = smooth(clamp((this.t - SHOW + .1) / .6, 0, 1)), solo = this.win >= 0, d = solo ? lerp(6.2, 4.5, k) : 8;
-    const shift = wide ? side * d * .27 * Math.min(1.78, cam.aspect) / 1.78 : 0, a = lerp(-.28, .06, k);
+    const shift = wide ? side * d * (this.alt ? .325 : .27) * Math.min(1.78, cam.aspect) / 1.78 : 0, a = lerp(-.28, .06, k);
     cam.position.set(Math.sin(a) * d + shift, lerp(.75, 1.0, k), Math.cos(a) * d + .5); cam.lookAt(shift, lerp(.95, .88, k), .5);
   }
   end() { for (const w of this.views) { if (w.k.nodes.weaponR) w.k.nodes.weaponR.visible = true; w.g.rotation.set(0, 0, 0); w.rig.pose('idle', 99); w.key = ''; w.last = null; w.yaw = w.slot % 2 ? -1.2 : 1.2; } }

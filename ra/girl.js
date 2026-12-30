@@ -1,6 +1,7 @@
 // 三面図から作ったキャラ・武器の読み込み(骨つき, 絵を貼ったトゥーン素材)
 import * as THREE from 'three';
 import {celSkin,celDress,light} from './cel.js';
+import * as C2 from './cel2.js';   // 新しいアストラルの塗り(くぼみの影・絵の色を暗くした線)。エルフィンは前の塗りのまま
 import {GLTFLoader} from '../lib/GLTFLoader.js';
 import {weave,Cape} from './cape.js';
 import {split,share} from './karui.js';
@@ -27,12 +28,14 @@ export function paint(root,shared,{line=.0032,skin=false}={}){
 // ゲーム用: 骨を名前で引けるようにし、武器を手に持たせる
 export const GIRLS={astral:{n:'アストラル',model:'astral',cel:1,weapon:'astral_sword',grip:.385,h:1.0},elfin:{n:'エルフィン',model:'elfin',cel:1,hy:1.329,weapon:'elfin_staff',wcel:1,flip:1,grip:.2,ws:1.14,h:1.0},iya:{n:'イーヤ',model:'iya',cel:1,hy:1.45,weapon:'iya_staff',wcel:1,flip:1,grip:.2,h:1.0}};
 // lite: 仲間用。軽い体を複製して使う
-export async function makeGirl(id,lite=false){light.amb.value.setRGB(.76,.725,.70);const d=GIRLS[id];let [a,w]=await Promise.all([loadGirl('models/'+d.model+(lite?'_lite':'')+'.glb'),loadGirl('models/'+d.weapon+'.glb')]);if(lite){a={scene:share(clone(a.scene))};w={scene:w.scene.clone(true)}}
-  const shared={flash:{value:0},flashC:{value:new THREE.Color('#fff')},glow:{value:1.7},rim:{value:new THREE.Color('#ffe9d8')}},root=new THREE.Group();root.add(a.scene);d.cel?celSkin(a.scene,shared,.0016,d.hy):paint(a.scene,shared);const wp=d.wcel?celDress(w.scene,.0013).root:(paint(w.scene,shared),w.scene);root.updateMatrixWorld(true);
+// 表情の絵（同じキャラが何人いても 1 回だけ読む）
+const FC={},faces=m=>FC[m]||(FC[m]=(async()=>{const F={};await Promise.all(['battle','blink','shout','hurt'].map(async k=>{try{const t=await new THREE.TextureLoader().loadAsync('models/'+m+'_'+k+'.png');t.flipY=false;t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;F[k]=t}catch(e){}}));return F})());
+export async function makeGirl(id,lite=false){light.amb.value.setRGB(.76,.725,.70);C2.light.amb.value.setRGB(.84,.805,.785);const d=GIRLS[id],nw=id==='astral';let [a,w]=await Promise.all([loadGirl('models/'+d.model+(lite?'_lite':'')+'.glb'),loadGirl('models/'+d.weapon+'.glb')]);if(lite){a={scene:share(clone(a.scene))};w={scene:w.scene.clone(true)}}
+  const shared={flash:{value:0},flashC:{value:new THREE.Color('#fff')},glow:{value:1.7},rim:{value:new THREE.Color('#ffe9d8')}},root=new THREE.Group();root.add(a.scene);d.cel?(nw?C2.celSkin(a.scene,shared,.0016,d.hy,true):celSkin(a.scene,shared,.0016,d.hy)):paint(a.scene,shared);const wp=d.wcel?(nw?C2:{celDress}).celDress(w.scene,.0013).root:(paint(w.scene,shared),w.scene);root.updateMatrixWorld(true);
   const nodes={},wq={},q={};a.scene.traverse(o=>{if(o.isBone&&!/^cp\d_/.test(o.name)){nodes[o.name]=o;wq[o.name]=o.getWorldQuaternion(new THREE.Quaternion())}});
   for(const n in nodes)q[n]={p:(wq[nodes[n].parent.name]||new THREE.Quaternion()).clone().invert(),q:wq[n]};
   const h=new THREE.Group();h.quaternion.copy(wq.weaponR).invert();nodes.weaponR.add(h);const s=new THREE.Group();s.rotation.set(-Math.PI/2,0,Math.PI/2,'ZYX');s.position.z=d.grip;if(d.flip)wp.rotation.z=Math.PI;if(d.ws)wp.scale.multiplyScalar(d.ws);nodes.slide=s;s.add(wp);const rl=new THREE.Group();rl.add(s);h.add(rl);nodes.roll=rl;nodes.weaponR=h;
   // 戦闘中だけ, きりっとした顔に切り替える
   let fm=null;a.scene.traverse(o=>{if(o.isMesh&&o.material.userData.kind==='face')fm=o.material});
-  let mood=()=>{};if(fm&&!lite){const F={calm:fm.map};let on='calm';await Promise.all(['battle','blink','shout','hurt'].map(async k=>{try{const t=await new THREE.TextureLoader().loadAsync('models/'+d.model+'_'+k+'.png');t.flipY=false;t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;F[k]=t}catch(e){}}));mood=k=>{if(!F[k])k='calm';if(k!==on){on=k;fm.map=F[k]}}}
+  let mood=()=>{};if(fm){const F={calm:fm.map,...await faces(d.model)};let on='calm';mood=k=>{if(!F[k])k='calm';if(k!==on){on=k;fm.map=F[k]}}}
   const slide=nodes.slide,roll=nodes.roll;delete nodes.slide;delete nodes.roll;const out={slide,roll,g0:d.grip,root,nodes,q,shared,mood,grip:d.flip?'staff':'sword'};if(a.scene.userData.cape)out.cape=new Cape(out,a.scene);return out}

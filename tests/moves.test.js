@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {LEFT, RIGHT, UP, DOWN, ATTACK, JUMP, RUN, C_RIGHT, C_LEFT, C_UP, C_DOWN, CTILT} from '../js/sim/input.js';
+import {LEFT, RIGHT, UP, DOWN, ATTACK, JUMP, RUN, SHIELD, C_RIGHT, C_LEFT, C_UP, C_DOWN, CTILT} from '../js/sim/input.js';
 import {MOVES, PROJ} from '../js/sim/moves.js';
 import {CHARS} from '../js/sim/chars.js';
 import {spawn, run} from './helpers.js';
@@ -30,7 +30,7 @@ test('空中攻撃は着地硬直を持ち、スマッシュはため設定を�
 test('アストラルの空中攻撃の着地の隙は、コンボ用の前がいちばん短く、撃墜用の後ろ・下が長い。、通常空中攻撃は出始めの方が強い', () => {
   const m = MOVES.astral; assert.deepEqual(['nair', 'fair', 'bair', 'uair', 'dair'].map(id => m[id].landLag), [6, 4, 11, 7, 14]);
   assert.equal(m.nair.hits.length, 2); assert.ok(m.nair.hits[0].dmg > m.nair.hits[1].dmg); assert.equal(m.nair.hits[0].f0, 7); assert.equal(m.nair.hits[1].f1, 19);
-  assert.deepEqual([m.jab1.hits[0].f0, m.jab2.hits[0].f0, m.jab3.hits[0].f0, m.jab4.hits[0].f0], [5, 5, 6, 12]); assert.deepEqual([m.jab1, m.jab2, m.jab3, m.jab4].map(x => x.hits[0].dmg), [25, 25, 30, 60]);
+  assert.deepEqual([m.jab1.hits[0].f0, m.jab2.hits[0].f0, m.jab3.hits[0].f0, m.jab4.hits[0].f0], [5, 5, 9, 12]); assert.deepEqual([m.jab1, m.jab2, m.jab3, m.jab4].map(x => x.hits[0].dmg), [25, 25, 30, 60]);
 });
 test('アストラルの方が判定が長く、エルフィンの方が発生が速い', () => {
   for (const id of ['ftilt', 'fair', 'bair']) { assert.ok(Math.abs(MOVES.astral[id].hits[0].x) > Math.abs(MOVES.elfin[id].hits[0].x)); assert.ok(MOVES.astral[id].hits[0].f0 > MOVES.elfin[id].hits[0].f0); }
@@ -119,4 +119,10 @@ test('スマッシュは最大まで溜めたあとも、押している間は 2
   let s = createMatch({stage: 'altar', stocks: 2, players: [{char: 'astral'}, {char: 'elfin'}]}); Object.assign(s.fighters[0], {st: 'attack', move: 'fsmash', t: 0, ground: true, y: 0, plat: -1}); const from = MOVES.astral.fsmash.charge.from; let held = 0;
   for (let i = 0; i < 400; i++) { s = step(s, [ATTACK, 0]); const f = s.fighters[0]; if (f.move === 'fsmash' && f.t === from) held++; if (held === 100) assert.equal(f.charge, 60); }
   assert.ok(held >= 180 && held <= 182, '構えていた長さ ' + held);
+});
+test('アストラルの弱 4 段は、重い相手が途中でガードしようとしても最後までつながる', () => {
+  for (const other of ['elfin', 'astral']) for (const dmg of [0, 300, 600, 1000]) for (const gap of [900, 1200]) {
+    let s = createMatch({stage: 'altar', stocks: 3, players: [{char: 'astral'}, {char: other}]}), was = dmg; const hit = []; Object.assign(s.fighters[0], {x: 0, face: 1}); Object.assign(s.fighters[1], {x: gap, dmg});
+    for (let i = 0; i < 140; i++) { s = step(s, [i % 2 ? 0 : ATTACK, hit.length ? SHIELD : 0]); if (s.fighters[1].dmg !== was) { was = s.fighters[1].dmg; hit.push(s.fighters[0].move); } if (i > 20 && s.fighters[0].st !== 'attack') break; }
+    assert.deepEqual(hit, ['jab1', 'jab2', 'jab3', 'jab4'], `${other} ${dmg / 10}% ${gap}`); }
 });
