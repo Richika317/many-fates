@@ -8,7 +8,7 @@ const b = await chromium.launch({executablePath: '/usr/bin/google-chrome', args:
 for (const c of ['astral', 'elfin']) {
   const p = await b.newPage({viewport: {width: 64, height: 64}}); await p.goto('http://localhost:8765/?manual'); await p.waitForFunction(() => window.__game?.tick);
   await p.evaluate(c => { const G = window.__game; G.cfg.chars = [c, 'elfin']; G.cfg.slots[0].kind = G.cfg.slots[1].kind = 'human'; G.quick(); }, c); await p.waitForFunction(() => window.__game.mode === 'count', null, {timeout: 90000});
-  await p.evaluate(() => { const g = window.__game; g.controls.poll = n => new Array(n).fill(0); g.advance(270, false); g.scene().visible = false; });
+  await p.evaluate(() => { window.__still = true; const g = window.__game; g.controls.poll = n => new Array(n).fill(0); g.advance(270, false); g.scene().visible = false; });
   out[c] = {};
   for (const id of IDS[c]) {
     const hs = MOVES[c][id].hits.filter(h => !h.free), f0 = Math.min(...hs.map(h => h.f0)) - 1, f1 = Math.max(...hs.map(h => h.f1));

@@ -50,7 +50,8 @@ export class FxView {
       // 投げ・つかみ攻撃: 動きを隠さないよう光は小さくし、投げ方に合った所へ出す
       const th = state.fighters.find(q => q.slot !== e.slot && (q.st === 'throw' && q.partner < 0 || q.st === 'hold' && q.partner === e.slot)); if (th) { this.toss(th, state.fighters[e.slot], e, ang, p); return; }
       this.v.impact(p, ang, pow, pal); if (f.ground && mid) this.v.dust(new THREE.Vector3(f.x / 1000, f.y / 1000, 0), 4, {v: 4});
-      this.views[e.slot]?.flash(big ? 1 : .6); this.shake = Math.max(this.shake, big ? .5 : mid ? .22 : .06);
+      this.views[e.slot]?.flash(big ? .7 : .5);   // 白く光らせすぎると、当たった形が見えない
+       this.shake = Math.max(this.shake, big ? .5 : mid ? .22 : .06);
       au.sfx(big ? 'crit' : 'hit', {v: big ? 1 : mid ? .8 : .55});
     } else if (e.k === 'ko') {
       const c = SLOT_COLOR[e.slot];

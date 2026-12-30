@@ -188,10 +188,12 @@ export class FighterView {
     this.jumps = LG ? undefined : f.jumps; if (f.st !== 'air') this.twirl = 0;   // 崖からのジャンプでは回らない
     if (this.twirl > 0) this.twirl = Math.max(0, this.twirl - adt / .3);
     const tw = this.twirl || 0; g.rotation.y = this.yaw - f.face * Math.PI * 2 * tw * tw * (3 - 2 * tw);
-    this.rig.spin = seg.spin || 0;
+    this.rig.spin = seg.spin || 0; this.smear(f);
     // のびちぢみ: 踏み切りで縦にのび、着地でつぶれ、すぐ元へ戻る（当たり判定の要る攻撃中は使わない）
     { const st = f.st, was = this.sst; if (st !== was) { if (st === 'air' && was === 'jumpsquat') this.sqz = .13; else if (was === 'air' && (st === 'land' || st === 'idle')) this.sqz = -.13; this.sst = st; }
       const goal = st === 'jumpsquat' ? -.09 : st === 'air' && f.ff ? .05 : 0, calm = st === 'air' || st === 'land' || st === 'idle' || st === 'jumpsquat' || st === 'dash' || st === 'walk'; this.sqz = (this.sqz || 0) + (goal - (this.sqz || 0)) * (1 - Math.exp(-adt * (calm ? 11 : 60))); if (Math.abs(this.sqz) < .002 || !calm && Math.abs(this.sqz) < .01) this.sqz = 0;
+      // 殴られた側: 止まっている間は体がつぶれて震え、飛び出すときに進む向きへのびる。強く飛ぶほど大きい
+      const hurt = f.st === 'hitstun' || f.st === 'tumble', pw = Math.min(1, (f.hitstun || 0) / 60); if (hurt && frozen) { this.sqz = -(.06 + .16 * pw) * (.8 + .2 * Math.cos(f.hitlag * 2.2)); this.sqh = pw; } else if (hurt && this.sqh) { this.sqz = .08 + .18 * this.sqh; this.sqh = 0; } else if (hurt) this.sqz *= Math.exp(adt * 48);
       const S0 = this.s0 || (this.s0 = g.scale.y), y = 1 + this.sqz, w = 1 / Math.sqrt(y); g.scale.set(S0 * w, S0 * y, S0 * w); }
     // 吹っ飛び中は体ごと回る
     const D2R = Math.PI / 180; let bodyT = 0;
@@ -248,6 +250,10 @@ export class FighterView {
     if (f.char === 'elfin' && f.st === 'attack') tintTrail(this.trail, ENCHANT[f.move] || 'staff');
     if (swing && adt > 0) { const n = 8, sf = Math.min(1, adt * 60); for (let q = 1; q <= n; q++) { this.rig.update(adt / n, opt); this.blend.apply(adt / n); g.updateMatrixWorld(true); aimWeapon(this.k.nodes, f, f.t - sf + sf * q / n); if (q < n) { this.trail.push(1, ...tip(), adt / n); this.fadeIn(adt / n); } } this.trail.push(1, ...tip(), adt / n); this.fadeIn(adt / n); this.trail.update(1); }
     else { this.rig.update(rdt, opt); this.blend.apply(adt); if (f.char === 'astral') { g.updateMatrixWorld(true); (this.heavy || (this.heavy = new Heavy(this.k.nodes, g))).update(f.st === 'dash' && !step && !frozen, adt); } g.updateMatrixWorld(true); this.settle(f, bodyT, adt); if (mv) aimWeapon(this.k.nodes, f, f.t); this.up = Math.max(0, Math.min(1, (this.up || 0) + (f.char === 'elfin' && (!LG && (UPRIGHT[f.st] || this.key === 'landK') || (f.move === 'uspecial' && f.st === 'attack' && f.t < 14)) ? 1 : -1) * adt * 12)); if (this.up > 0) holdUp(this.k.nodes, f.face, this.up); this.tin = 0; if (!frozen) this.trail.update(0, ...tip(), dt); }
+    // 止まっていても生きて見せる: 4 秒の呼吸と、くり返しの読めない小さなゆれ。胸 → 肩 → 頭 → 手 と少しずつ遅れて伝わる
+    { const on = this.aw = THREE.MathUtils.clamp((this.aw || 0) + (f.st === 'idle' && !frozen ? 2.5 : -9) * dt, 0, 1); if (on > 0) { const T = (this.at = (this.at || f.slot * 1.7) + dt), NN = this.k.nodes, R = Math.PI / 180 * on, br = d => Math.sin((T - d) * 1.571), no = (d, k) => (Math.sin((T - d) * .83 + k) + Math.sin((T - d) * 1.37 + k * 2.3) * .7 + Math.sin((T - d) * 2.11 + k * 4.1) * .4) / 2.1;
+      const go = (n, x, y, z) => { if (NN[n]) { NN[n].rotateX(x * R); NN[n].rotateY(y * R); NN[n].rotateZ(z * R); } };
+      go('chest', -1.6 * br(0) + 1.1 * no(0, 1), 1.8 * no(0, 2), 1.0 * no(0, 3)); go('head', 1.2 * br(.28) - .8 * no(.28, 1), 2.6 * no(.3, 5), 1.2 * no(.28, 6)); go('armR', 1.4 * br(.16), 0, 1.0 * br(.16)); go('armL', 2.0 * br(.18) + 1.5 * no(.2, 7), 0, -1.4 * br(.18)); go('foreL', 2.4 * no(.42, 8), 0, 0); } }
     // 両手の構え: ガードと、剣を突き立てる（杖で地面を打つ）必殺技
     const N = this.k.nodes, ST = STANCE[f.char], ramp = (k, on, r) => this[k] = c((this[k] || 0) + (on ? 1 : -1.2) * adt * r, 0, 1), ds = f.st === 'attack' && f.move === 'dspecial';
     stance(N, f.face, f.hitstun > 0 ? {...ST.guard, x: ST.guard.x - .1, e: ST.guard.e + 8} : ST.guard, ramp('gw', f.st === 'shield', 16));
@@ -281,6 +287,12 @@ export class FighterView {
     sh.flash.value = this.flashT > 0 ? .25 + .17 * this.flashK : this.glow > 0 ? this.glow : am ? (f.t % 6 < 3 ? .3 : .08) : f.st === 'frozen' ? .3 : ghost ? .26 : dizzy ? (Math.floor(f.t / 8) % 2 ? .35 : .1) : f.inv > 0 ? (Math.floor(f.inv / 5) % 2 ? .45 : 0) : 0;
   }
   // 札の文字を変える（CPU のときなど）
+  // スミア: 振りの途中、当たる直前の 2 コマだけ腕と武器を長くのばす。当たり判定は、のばさない長さで測る（tools/blades.mjs は __still を立てる）
+  smear(f) {
+    const N = this.k.nodes, B = this.sm || (this.sm = {w: N.weaponR.scale.clone(), f: N.foreR.position.clone(), h: N.handR.position.clone(), on: false}), m = f.st === 'attack' ? MOVES[f.char][f.move] : null;
+    const on = !!m && !globalThis.__still && f.hitlag <= 0 && m.hits.some(h => !h.need && f.t >= h.f0 - 2 && f.t < h.f0); if (!on && !B.on) return; B.on = on; const k = on ? 1.14 : 1;
+    N.weaponR.scale.set(B.w.x * (on ? .92 : 1), B.w.y, B.w.z * (on ? 1.22 : 1)); N.foreR.position.copy(B.f).multiplyScalar(k); N.handR.position.copy(B.h).multiplyScalar(k);
+  }
   setLabel(slot, text) { if (this.label === text) return; this.label = text; drawTag(this.tag.material.map.image, slot, text); this.tag.material.map.needsUpdate = true; }
   // 凍っている間: 体は止まり、大きな氷塊に閉じ込められる。とける前は小刻みに震える
   freeze(f, dt) {

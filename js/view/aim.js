@@ -67,6 +67,9 @@ const at = (K, t, S, hits, face, x, y, part = 0) => {
   at.reach = K[0][4] === undefined ? 0 : smooth(X, K.map(k => k[4]), t);
   return v().set(Math.cos(e) * Math.cos(a) * face, Math.sin(e), Math.cos(e) * Math.sin(a) * face);
 };
+// 腕ののび: 表の .98 では、ひじが 157° までしか開かない（2·asin(.98)）。当てる所では 170° をこえて伸び切るようにする。
+// ひじが曲がったまま振ると、手首だけで振って見える（10の試練 MANABI_3D 16 章）
+const full = r => r <= .9 ? r : .9975 - .0975 * Math.pow(Math.max(0, .98 - r) / .08, 1.6);
 const S = v(), P = v(), T = v(), B = v(), C = v(), pq = Q(), q = Q();
 function turn(o, r) { o.parent.getWorldQuaternion(pq); q.copy(pq).invert().multiply(r).multiply(pq); o.quaternion.premultiply(q); o.updateMatrixWorld(true); }
 const TIP = new THREE.Vector3(0, -.03, 1.12), GRIP = new THREE.Vector3(0, 0, 0);
@@ -80,7 +83,7 @@ export function aimWeapon(n, f, t) {
   // 肩 → ひじ → 手首の順に動き、武器の先は少し遅れてついてくる
   // 振りはじめは腕が刃より大きく先に行き、当たるころに刃が追いつく
   const h0 = hits.length ? hits[0].f0 : 0, lead = !h0 ? 1 : f.char === 'astral' ? 1.9 : 1.4, arm = at(K, K[0].length > 6 ? t : t + lead, S, hits, f.face, f.x, f.y, 1), blade = at(K, t, S, hits, f.face, f.x, f.y), hit = hits.some(h => t >= h.f0 - 2 && t <= h.f1 + 1), len = n.armR.getWorldPosition(v()).distanceTo(n.foreR.getWorldPosition(B)) + n.foreR.getWorldPosition(B).distanceTo(P);
-  T.copy(S).addScaledVector(arm, len * (at.reach || (hit ? .95 : .78))).lerp(P, 1 - w); solveLeg(n.armR, n.foreR, n.handR, T); point(n, blade, w);
+  T.copy(S).addScaledVector(arm, len * full(at.reach || (hit ? .97 : .78))).lerp(P, 1 - w); solveLeg(n.armR, n.foreR, n.handR, T); point(n, blade, w);
 }
 // 杖を立てて持つ（つかみ・投げ・ジャンプなど、杖で攻撃していない間）
 const UP = v(); export function holdUp(n, face, w = 1) { if (n.handR && n.weaponR) point(n, UP.set(-.2 * face, 1, 0).normalize(), w); }

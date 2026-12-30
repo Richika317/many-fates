@@ -5,6 +5,7 @@ import {buildStage, lightStage, LOOKS} from '../view/stageview.js';
 import {FighterView, SLOT_COLOR, STRIDE} from '../view/fighterview.js';
 import {FxView} from '../view/fxview.js';
 import {Hud} from '../view/hud.js';
+import {Impact} from './impact.js';
 import * as au from '../../ra/audio.js';
 import {STAGES} from '../sim/stage.js';
 import {CHARS} from '../sim/chars.js';
@@ -42,6 +43,7 @@ window.__game = {quick() { menu.screen = 'stage'; start(); }, get state() { retu
 
 const overlay = el('div', 'overlay'); overlay.hidden = true; ui.append(overlay);
 const splash = el('div', 'splash'); splash.hidden = true; ui.append(splash);   // 試合前の「誰 対 誰」
+const impact = new Impact(ui, view.renderer.domElement);
 const flash = el('div', 'koflash'); ui.append(flash);                          // 撃墜の瞬間の光
 const wipe = el('div', 'wipe'); ui.append(wipe);                               // 場面を切り替えるときの白い光
 const INTRO = 110, COUNT = 150, SLOW = .25;
@@ -72,7 +74,7 @@ async function start() {
   showStage(cfg.stage); stats = cfg.chars.map(() => ({taken: 0, falls: 0}));
   cpus = players().map((p, i) => p.kind === 'cpu' ? new Cpu(p.lv, (Math.random() * 1e9 | 0) + i) : null);
   state = createMatch({stage: cfg.stage, stocks: cfg.stocks, players: cfg.chars.map(c => ({char: c}))});
-  fx.views = views; fx.clear(); fx.warm(view.renderer, view.camera); view.snap(); hud.start(state, players().map((p, i) => p.kind === 'cpu' ? 'CPU Lv.' + p.lv : i + 1 + 'P')); hud.box.classList.remove('fin');
+  impact.clear(); fx.views = views; fx.clear(); fx.warm(view.renderer, view.camera); view.snap(); hud.start(state, players().map((p, i) => p.kind === 'cpu' ? 'CPU Lv.' + p.lv : i + 1 + 'P')); hud.box.classList.remove('fin');
   // 試合前: 対戦する 2 人とステージ名を見せてから、カウントに入る
   const who = i => cfg.slots[i].kind === 'cpu' ? 'CPU Lv.' + cfg.slots[i].lv : i + 1 + 'P';
   const side = i => `<div class="sp sp${i}" style="--c:${SLOT_COLOR[i]}"><img src="./img/cut_${cfg.chars[i]}.webp" alt=""><div class="spn"><b>${who(i)}</b>${CHARS[cfg.chars[i]].name}</div></div>`;
@@ -83,7 +85,7 @@ async function start() {
   mode = 'count'; countdown = INTRO + COUNT; paused = false; loop.reset();
 }
 function endVictory() { if (victory) victory.end(); victory = null; }
-function toMenu(to = 'chars') { endVictory(); mode = 'menu'; overlay.hidden = true; splash.hidden = true; hud.hide(); for (const v of views) v.hide(); state = null; menu.show(to); music.menu(to); }
+function toMenu(to = 'chars') { endVictory(); impact.clear(); mode = 'menu'; overlay.hidden = true; splash.hidden = true; hud.hide(); for (const v of views) v.hide(); state = null; menu.show(to); music.menu(to); }
 // 決着のあと: 白い光で場面を切り替え、勝った人が勝ちポーズを取る。決まったところで成績を並べる
 const winner = () => { const r = final && result(final); return r && r.type === 'win' ? r.slot : -1; };
 const order = () => [...final.fighters].sort((a, b) => (b.slot === winner()) - (a.slot === winner()) || b.stocks - a.stocks || a.dmg - b.dmg);
@@ -114,6 +116,7 @@ function stepFn() {
     return;
   }
   if (mode === 'end') {
+    impact.tick();
     // 決着のあとも、入力なしのまま 1/4 の速さで計算を進める。止めてしまうと、走っている足だけがその場で回り続ける
     if (--endT <= 0) { celebrate(); return; }
     slowK += SLOW; if (slowK >= 1) { slowK -= 1; before = state; state = step({...state, over: false, res: null, timer: Math.max(2, state.timer)}, state.fighters.map(() => 0)); state = {...state, over: true, res: final.res, timer: final.timer}; fx.consume(state); }
@@ -121,11 +124,12 @@ function stepFn() {
   }
   if (mode !== 'fight' || paused) return;
   if (controls.takeLost() && players().some(p => p.kind === 'human')) { paused = true; showOverlay('<h2>コントローラーが外れました</h2><p>つなぎ直してから再開してください。</p><button data-a="go">再開</button><button data-a="menu">設定に戻る</button>', a => { if (a === 'go') { paused = false; overlay.hidden = true; loop.reset(); } else toMenu(); }); return; }
+  if (impact.tick()) return;   // カットインの間は対戦を止める
   // 人の入力と CPU の入力を、枠ごとに合わせる
   const inp = controls.poll(state.fighters.length, players().map(p => p.kind === 'human'));
   cpus.forEach((c, i) => { if (c) inp[i] = c.think(state, i); });
   before = state; state = step(state, inp);
-  fx.consume(state);
+  fx.consume(state); impact.consume(state, SLOT_COLOR);
   for (const e of state.events) {
     if (e.k === 'hit') { stats[e.slot].taken += e.v; hud.hurt(e.slot, e.v); }
     else if (e.k === 'ko') {
@@ -152,12 +156,12 @@ function renderFn(dt, k = 0) {
   for (const k in stages) if (stages[k].group.visible) stages[k].update(dt);
   if (victory) { victory.update(dt); victory.camera(view.camera, dt); if (!victory.shown && victory.t > SHOW) finish(); }
   else if (state) {
-    if (mode === 'end') dt *= SLOW;
+    if (mode === 'end') dt *= SLOW; else if (impact.hold > 0) dt *= .45;
     for (let i = 0; i < views.length; i++) views[i].sync(between(state.fighters[i], i, k), dt, state, views);
     for (let i = 0; i < views.length; i++) { const f = state.fighters[i], p = f.partner; if (p >= 0 && (f.st === 'hold' || f.st === 'throw') && state.fighters[p].st === 'held') join(views[i], views[p], between(f, i, k), state.fighters[p], state, dt); }
     // 決着の瞬間は、勝った人へゆっくり寄る
     const w = mode === 'end' ? winner() : -1;
-    view.frameCamera(w >= 0 ? [state.fighters[w]] : state.fighters, mode === 'end' ? dt * 1.6 : dt); hud.update(state);
+    view.frameCamera(w >= 0 ? [state.fighters[w]] : impact.pair ? impact.pair.map(i => state.fighters[i]) : state.fighters, mode === 'end' ? dt * 1.6 : impact.pair ? dt * 14 : dt); impact.paint(); hud.update(state);
     const dc = window.__game.cam; if (dc) { view.camera.position.set(dc.x, dc.y + dc.d * .06, dc.d); view.camera.lookAt(dc.x, dc.y, 0); }   // 動作確認用の固定カメラ
   } else menu.camera(view, dt);
   fx.syncProjs(mode === 'menu' || victory ? null : state, performance.now() / 1000);
