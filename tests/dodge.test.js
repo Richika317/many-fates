@@ -83,7 +83,7 @@ test('回避の隙: その場回避は 25F、前後回避は 30F、空中回避�
   assert.equal(DODGE.spot.total, 25); assert.ok(DODGE.rollF.total === 30 && DODGE.rollB.total === 30); assert.ok(DODGE.air.total === 45 && DODGE.airDir.total <= 58);
 });
 test('その場の空中回避は、それまでの勢いを保ったまま動く', () => {
-  const f = spawn(); run(f, A.jumpSquat + 1, JUMP | RIGHT); run(f, 10, JUMP | RIGHT); const vx = f.vx, vy = f.vy; assert.ok(vx > 100);
+  const f = spawn(); run(f, A.jumpSquat + 1, JUMP | RIGHT); run(f, 10, JUMP | RIGHT); const vx = f.vx, vy = f.vy; assert.ok(vx > 80);
   run(f, 1, SHIELD); assert.equal(f.dk, 'air'); assert.equal(f.vx, vx); assert.equal(f.vy, vy - A.gravity);
   run(f, 5, 0); assert.ok(f.vx >= vx - 15, '横の勢いが残る vx=' + f.vx);
 });

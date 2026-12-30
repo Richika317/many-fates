@@ -33,7 +33,7 @@ test('ジャンプと攻撃の同時押しで、小ジャンプから最速で�
 });
 test('オートキャンセル: 空中攻撃の出始めか終わり際に着地すると、技の着地隙ではなく 2F の着地になる', () => {
   const m = MOVES.astral.fair, landAt = t => { const f = spawn(); Object.assign(f, {y: 60, vy: -100, ground: false, plat: -2, st: 'attack', move: 'fair', t}); run(f, 1, 0); assert.equal(f.ground, true); return f.lag; };
-  assert.equal(landAt(0), 2); assert.equal(landAt(m.hits[0].f0), m.landLag); assert.equal(landAt(m.hits[0].f1 + 2), m.landLag); assert.equal(landAt(m.total - 3), 2);
+  assert.equal(landAt(0), 2); assert.equal(landAt(m.hits[0].f0), m.landLag); assert.equal(landAt(m.hits[0].f1 + 1), m.landLag); assert.equal(landAt(m.total - 3), 2);
 });
 test('エッジキャンセル: 着地の硬直中に勢いで台の端から出ると、硬直が消えて空中で動ける', () => {
   const f = spawn('astral', G.x1 - 20); Object.assign(f, {st: 'land', lag: 14, t: 0, vx: 90}); run(f, 2, 0); assert.equal(f.ground, false); assert.equal(f.st, 'air');

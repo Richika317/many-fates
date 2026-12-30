@@ -4,7 +4,7 @@ import {unpack, ATTACK, SPECIAL, JUMP, SHIELD, GRAB, C_LEFT, C_RIGHT, C_UP, C_DO
 import {CHARS} from './chars.js';
 import {MOVES, GRABS} from './moves.js';
 
-const WALK_ACCEL = 14, DASH_ACCEL = 40;
+const WALK_ACCEL = 12, DASH_ACCEL = 34;
 const DASH_INIT = 10;                      // ダッシュの出だしの長さ。この間は反対へすぐ切り返せる   // 地上の加速（単位/フレーム²）
 const AIR_FRICTION = 2;                    // 空中で入力がないときの減速
 const AIR_OVER_DECAY = 3;                  // 空中の最高速を超えているときの減速
@@ -48,7 +48,7 @@ export function bufferInput(f, inp, prevInp) {
   return true;
 }
 const ROLL_SPEED = 110, ROLL_FROM = 4, ROLL_TO = 19;   // 前後回避で進む速さと、進むフレームの範囲
-const AIR_DODGE_SPEED = 300, AIR_DODGE_MOVE = 18;       // 方向つき空中回避の初速と、進むフレーム数（その間は落ちない）
+const AIR_DODGE_SPEED = 260, AIR_DODGE_MOVE = 18;       // 方向つき空中回避の初速と、進むフレーム数（その間は落ちない）
 const AIR_DODGE_LAND_LAG = 10;                          // その場の空中回避中に着地したときの硬直
 const AIR_DIR_LAND_MAX = 20, AIR_DIR_LAND_MIN = 11;     // 方向つき空中回避の着地硬直。出してすぐ着地するほど長い
 const STALE_MAX = 5, STALE_LAG = 2, STALE_HOLD = 240, STALE_STEP = 120;   // 続けて使うと 1 回ごとに隙 +3F・当たらない時間 -1F。時間をおくと戻る

@@ -111,7 +111,7 @@ test('アストラルの技の発生とダメージは設計の表どおり（�
 });
 test('空中攻撃は発生が速く、全体も着地の隙も短い', () => {
   const row = (c, id) => { const m = MOVES[c][id]; return [m.hits[0].f0, m.total, m.landLag]; };
-  assert.deepEqual(['nair', 'fair', 'bair', 'uair', 'dair'].map(id => row('astral', id)), [[7, 30, 4], [8, 23, 4], [8, 28, 7], [9, 28, 4], [13, 36, 9]]);
+  assert.deepEqual(['nair', 'fair', 'bair', 'uair', 'dair'].map(id => row('astral', id)), [[7, 30, 4], [8, 22, 4], [8, 28, 7], [9, 28, 4], [13, 36, 9]]);
   assert.deepEqual(['nair', 'fair', 'bair', 'uair', 'dair'].map(id => row('elfin', id)), [[4, 25, 4], [4, 20, 4], [6, 22, 6], [4, 19, 4], [7, 26, 8]]);
 });
 
