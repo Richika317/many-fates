@@ -10,6 +10,8 @@ import {intangible, warping, GUARD, DASH_INIT} from '../sim/fighter.js';
 import {POSE_OF, EXTRA, segmentAt} from './poses.js';
 import {FootLock, FootPlant} from './footlock.js';
 import {Eyes} from './eyes.js';
+import {makePad, padUpdate} from './revive.js';
+import {REVIVE} from '../sim/match.js';
 const OPEN_EYES = {shut: 0, gx: 0, gy: 0, brow: 0, cheek: 0, lash: 0};   // 痛い顔は絵のまま
 import {ledgeAt, ledgeRoot, ledgeGrip} from './ledge.js';
 import {Blend, blendTime, Step, Heavy} from './human.js';
@@ -65,6 +67,7 @@ export class FighterView {
     if (charId === 'elfin') { v.halo = makeHalo(); scene.add(v.halo); }
     if (charId === 'astral') { v.shield = makeShield(); scene.add(v.shield); }
     v.bubble.visible = false; v.bubble.renderOrder = 5; scene.add(v.bubble); v.bt = 0;
+    v.pad = makePad(SLOT_COLOR[slot]); scene.add(v.pad);
     v.key = ''; v.yaw = slot % 2 ? -YAW : YAW; v.roll = 0; v.last = null; v.flashT = 0;
     scene.add(v.g); return v;
   }
@@ -154,6 +157,7 @@ export class FighterView {
     // 崖: 手や足を台にかける動き。転がって上がるときの後半は、床の前転として見せる
     if (f.st === 'ledge') this.fromL = true; else if (f.st !== 'getup' && !(f.st === 'attack' && f.move === 'getupatk')) this.fromL = false;
     let LG = ledgeAt(f, state, this.fromL); if (LG && LG.roll) { f = LG.f; LG = null; } this.LG = LG;
+    this.padGone = padUpdate(this.pad, f.st === 'revive', f.x / 1000, f.y / 1000, 1 - Math.max(0, f.t - REVIVE.drop) / (REVIVE.max - REVIVE.drop), dt); if (f.st === 'revive') { if (this.was !== 'revive') { this.key = ''; this.last = null; this.roll = 0; this.yaw = f.face * YAW; } f = {...f, st: 'idle', ground: true, inv: 0}; this.was = 'revive'; } else { if (this.was === 'revive') this.jumps = undefined; this.was = f.st; }   // 足場の上では、立って待つ
     const g = this.g; this.by = f.st === 'held' && state && f.partner >= 0 ? state.fighters[f.partner] : null;
     g.visible = this.tag.visible = f.st !== 'dead'; if (!g.visible) { this.key = ''; this.last = null; this.off = null; if (this.blend) this.blend.on = false; this.bubble.visible = false; if (this.shield) this.shield.visible = false; if (this.ice) this.ice.visible = false; return; }
     // 横必殺: 相手のまわりに消えては現れる
@@ -304,5 +308,5 @@ export class FighterView {
   }
   // 手を離れる瞬間の体の場所を覚えておく（join が毎コマ呼ぶ）
   release(f) { const hc = this.h / 2, p = this.g.position; (this.rel || (this.rel = new THREE.Vector3())).set(p.x - Math.sin(this.roll) * hc, p.y - hc + Math.cos(this.roll) * hc, p.z); }
-  hide() { if (this.halo) this.halo.visible = false; this.g.visible = this.tag.visible = this.bubble.visible = false; if (this.shield) this.shield.visible = false; if (this.ice) this.ice.visible = false; }
+  hide() { this.pad.visible = false; this.pad.userData.on = false; this.pad.userData.out = 0; if (this.halo) this.halo.visible = false; this.g.visible = this.tag.visible = this.bubble.visible = false; if (this.shield) this.shield.visible = false; if (this.ice) this.ice.visible = false; }
 }

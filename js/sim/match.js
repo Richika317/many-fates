@@ -4,12 +4,15 @@ import {newFighter, stepMovement, bufferInput, GUARD, LEDGE} from './fighter.js'
 import {resolveHits, resolveGrabs, hitlagFrame, land, touches, hittable} from './combat.js';
 import {MOVES, PROJ} from './moves.js';
 import {CHARS} from './chars.js';
+import {JUMP} from './input.js';
 import {clamp, div} from './fix.js';
 
 export const MATCH_FRAMES = 28800;   // 8 分
 const RESPAWN_WAIT = 60;             // 撃墜から復帰までのフレーム
-const RESPAWN_INV = 300;             // 復帰後の無敵フレーム（最大）
-const RESPAWN_ACT_INV = 6;           // 復帰後に攻撃・ガード・回避・つかみをすると、無敵はここまで縮む
+// 復活（スマブラSP と同じ）: 空中の足場に乗って出る。乗っている間はずっと無敵で、最長 5 秒。何か入力すると足場が消える
+// 降りたあとも 2 秒無敵。足場で待ったぶんだけ短くなり、最短 1 秒。攻撃しても縮まない
+// drop: 上から降りてくる間（操作できない）、gap: 何人も同時に復活したときの足場の間隔
+export const REVIVE = {drop: 30, max: 300, inv: 120, least: 60, gap: 1700, from: 2600};
 
 export function createMatch({stage, stocks, players}) {
   const st = STAGES[stage];
@@ -49,9 +52,16 @@ function knockOut(f, s) {
   f.ground = false; f.plat = -2;
 }
 
-function respawn(f, stage) {
-  f.x = stage.respawn.x; f.y = stage.respawn.y; f.vx = 0; f.vy = 0; f.face = 1;
-  f.st = 'air'; f.t = 0; f.jumps = 1; f.inv = RESPAWN_INV; f.rs = 1;
+function respawn(f, s, stage) {
+  // 先に足場を出している人がいたら、横へずらす: 中央 → 右 → 左 → さらに右
+  let x = stage.respawn.x; for (const d of [0, 1, -1, 2]) { x = stage.respawn.x + d * REVIVE.gap; if (!s.fighters.some(o => o !== f && o.st === 'revive' && Math.abs(o.x - x) < REVIVE.gap)) break; }
+  f.x = x; f.vx = 0; f.vy = 0; f.face = x > stage.respawn.x ? -1 : 1; f.st = 'revive'; f.t = 0; f.jumps = 1; f.inv = 2; reviveY(f, stage);
+}
+function reviveY(f, stage) { const k = REVIVE.drop - f.t; f.y = stage.respawn.y + (k > 0 ? div(REVIVE.from * k * k, REVIVE.drop * REVIVE.drop) : 0); }
+// 足場の上の 1 コマ。降りたら true
+function onRevive(f, inp, stage) {
+  f.t++; f.inv = 2; reviveY(f, stage); if (f.t <= REVIVE.drop || (inp === 0 && f.t <= REVIVE.max)) return false;
+  const t = f.t > REVIVE.max ? REVIVE.max : f.t; f.st = 'air'; f.inv = REVIVE.inv - div((REVIVE.inv - REVIVE.least) * (t - REVIVE.drop), REVIVE.max - REVIVE.drop); f.t = 0; f.jumps = (inp & JUMP) !== 0 ? 2 : 1; f.lastInp = 0; return true;   // 足場からのジャンプは、空中ジャンプの回数に入れない
 }
 
 // 時間切れの勝敗: ストックが多い人 → 同数なら％が低い人 → それも同じなら引き分け
@@ -148,14 +158,14 @@ export function stepMut(s, inputs) {
     const inp = inputs[f.slot] | 0;
     if (f.st === 'dead') {
       f.t++;
-      if (f.stocks > 0 && f.t >= RESPAWN_WAIT) respawn(f, stage);
-    } else if (f.hitlag > 0) { f.hitlag--; bufferInput(f, inp, f.lastInp); hitlagFrame(f, inp, f.lastInp, stage.ground, s.events); }
+      if (f.stocks > 0 && f.t >= RESPAWN_WAIT) respawn(f, s, stage);
+    } else if (f.st === 'revive' && !onRevive(f, inp, stage)) { /* 足場の上で待っている */ }
+    else if (f.hitlag > 0) { f.hitlag--; bufferInput(f, inp, f.lastInp); hitlagFrame(f, inp, f.lastInp, stage.ground, s.events); }
     else {
       stepMovement(f, inp, f.lastInp, stage, s.events);
 // 飛び出しの倍速: 1 コマに最大 5 コマぶん進む。ひるみの長さは rk のぶんだけ縮む
       for (let n = 0; n < 4 && f.rush > 0; n++) { if (f.st !== 'tumble' || f.ground) { f.rush = 0; break; } f.rush--; stepMovement(f, inp, inp, stage, s.events); if (f.rk > 0) f.rk--; else if (f.st === 'tumble') f.hitstun++; }
     }
-    if (f.rs === 1) { if (f.inv === 0) f.rs = 0; else if (f.st === 'attack' || f.st === 'shield' || f.st === 'dodge' || f.st === 'grab') { f.rs = 0; if (f.inv > RESPAWN_ACT_INV) f.inv = RESPAWN_ACT_INV; } }
     if (f.fi > 0) f.fi--;
     f.lastInp = inp;
   }

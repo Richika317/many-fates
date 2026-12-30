@@ -41,9 +41,3 @@ test('つかみ抜け: つかまれた側がボタンを押すと 14F、方向�
   s = go(s, 1, 0, ATTACK); assert.equal(s.fighters[0].lag, lag - 14); s = go(s, 1, 0, ATTACK); assert.equal(s.fighters[0].lag, lag - 14, '押しっぱなしは数えない');
   s = go(s, 1, 0, LEFT); assert.equal(s.fighters[0].lag, lag - 22); s = go(s, 1, 0, RIGHT | JUMP); assert.equal(s.fighters[0].lag, lag - 30, '同時なら方向ぶんだけ');
 });
-test('復帰直後の無敵は最大 300F。攻撃・ガード・回避をすると、その場でほぼ切れる', () => {
-  const dead = () => { let s = duo(); Object.assign(s.fighters[1], {x: 30000, ground: false, plat: -2, st: 'air'}); s = go(s, 1); while (s.fighters[1].st === 'dead') s = go(s, 1); return s; };
-  let s = dead(); assert.equal(s.fighters[1].inv, 300); s = go(s, 20); assert.ok(s.fighters[1].inv > 250);
-  for (const b of [ATTACK, SHIELD, SPECIAL]) { let t = go(dead(), 5); t = go(t, 1, 0, b); assert.ok(t.fighters[1].inv <= 8, String(t.fighters[1].inv)); }
-  let m = go(dead(), 5); m = go(m, 10, 0, LEFT); assert.ok(m.fighters[1].inv > 250, '動くだけなら切れない');
-});

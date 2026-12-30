@@ -1,7 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {STAGES} from '../js/sim/stage.js';
-import {createMatch, step, result} from '../js/sim/match.js';
+import {createMatch, step, result, REVIVE} from '../js/sim/match.js';
+import {LEFT, ATTACK, JUMP} from '../js/sim/input.js';
 const mk = (stocks = 2, n = 2) => createMatch({stage: 'altar', stocks, players: Array.from({length: n}, (_, i) => ({char: i % 2 ? 'elfin' : 'astral'}))});
 const play = (s, n) => { for (let i = 0; i < n; i++) s = step(s, s.fighters.map(() => 0)); return s; };
 const out = f => { f.x = STAGES.altar.blast.x1 + 500; f.ground = false; f.plat = -2; f.st = 'air'; };
@@ -22,12 +23,18 @@ test('上下の撃墜ラインでも撃墜になる', () => {
   let s = mk(3); s.fighters[0].y = STAGES.altar.blast.y1 + 500; s.fighters[0].ground = false; s.fighters[0].st = 'tumble'; s.fighters[0].hitstun = 30; s = play(s, 1); assert.equal(s.fighters[0].stocks, 2);
   let t = mk(3); t.fighters[0].x = STAGES.altar.ground.x1 + 3000; t.fighters[0].y = STAGES.altar.blast.y0 + 100; t.fighters[0].ground = false; t.fighters[0].st = 'air'; t = play(t, 30); assert.equal(t.fighters[0].stocks, 2);
 });
-test('撃墜から 60 フレーム後に上から復帰し、120 フレーム無敵になる', () => {
-  let s = mk(3); out(s.fighters[1]); s = play(s, 1); s = play(s, 59); assert.equal(s.fighters[1].st, 'dead');
-  s = play(s, 1); const f = s.fighters[1];
-  assert.notEqual(f.st, 'dead'); assert.equal(f.x, STAGES.altar.respawn.x); assert.ok(f.y > 5000); assert.equal(f.inv, 300); assert.equal(f.vx, 0);
-  s = play(s, 300); assert.equal(s.fighters[1].ground, true); assert.equal(s.fighters[1].inv, 0);
+// 復活（スマブラSP）: 空中の足場に乗って出る。足場にいる間はずっと無敵で、最長 5 秒。動くと足場が消え、そこから 2 秒（待つほど短く、最短 1 秒）無敵
+const back = n => { let s = mk(3); out(s.fighters[1]); s = play(s, 61); return n ? play(s, n) : s; }, press = (s, b) => step(s, [0, b]);
+test('撃墜から 60 フレーム後に、足場に乗って上から復帰する', () => { let s = mk(3); out(s.fighters[1]); s = play(s, 60); assert.equal(s.fighters[1].st, 'dead'); s = play(s, 1); const f = s.fighters[1]; assert.equal(f.st, 'revive'); assert.equal(f.x, STAGES.altar.respawn.x); assert.ok(f.inv > 0); s = play(s, REVIVE.drop); assert.equal(s.fighters[1].y, STAGES.altar.respawn.y); });
+test('足場の上では、動くまでずっと無敵で落ちない', () => { let s = back(REVIVE.drop); for (let i = REVIVE.drop; i < REVIVE.max - 1; i++) { s = play(s, 1); const f = s.fighters[1]; assert.equal(f.st, 'revive'); assert.ok(f.inv > 0); assert.equal(f.y, STAGES.altar.respawn.y); } });
+test('すぐ降りれば 120 フレーム、限界まで待つと 60 フレームの無敵が残る', () => {
+  let s = press(back(REVIVE.drop), LEFT); assert.equal(s.fighters[1].st, 'air'); assert.ok(s.fighters[1].inv >= 114 && s.fighters[1].inv <= 120, String(s.fighters[1].inv));
+  s = back(REVIVE.max + 1); assert.equal(s.fighters[1].st, 'air'); assert.ok(s.fighters[1].inv >= 59 && s.fighters[1].inv <= 60);
+  const mid = press(back(REVIVE.max >> 1), LEFT).fighters[1].inv; assert.ok(mid > 85 && mid < 95);
 });
+test('降りたあとに攻撃しても、無敵は縮まない', () => { let s = press(back(REVIVE.drop), LEFT); s = press(s, 0); const a = s.fighters[1].inv; s = press(s, ATTACK); assert.equal(s.fighters[1].st, 'attack'); assert.equal(s.fighters[1].inv, a - 1); });
+test('足場からジャンプすると、空中ジャンプがまだ 1 回残る', () => { let s = press(back(REVIVE.drop), JUMP); const f = s.fighters[1]; assert.equal(f.st, 'air'); assert.ok(f.vy > 0); assert.equal(f.jumps, 1); });
+test('2 人が続けて復活しても、足場は重ならない', () => { let s = mk(3, 3); out(s.fighters[1]); out(s.fighters[2]); s = play(s, 70); assert.ok(Math.abs(s.fighters[1].x - s.fighters[2].x) >= 1500); });
 test('2 ストックで 2 回撃墜すると相手の勝ちになる', () => {
   let s = mk(2); out(s.fighters[1]); s = play(s, 61); assert.equal(result(s), null);
   out(s.fighters[1]); s = play(s, 1);

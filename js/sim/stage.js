@@ -8,7 +8,7 @@ export const STAGES = {
     // この外に出ると撃墜
     blast: {x0: -15500, x1: 15500, y0: -7500, y1: 12600},
     spawns: [{x: -3200, y: 0}, {x: 3200, y: 0}, {x: -1100, y: 0}, {x: 1100, y: 0}],
-    respawn: {x: 0, y: 6200},
+    respawn: {x: 0, y: 5300},
   },
   summit: {
     id: 'summit', name: '塔の頂',
@@ -16,6 +16,6 @@ export const STAGES = {
     platforms: [],
     blast: {x0: -16000, x1: 16000, y0: -7500, y1: 12600},
     spawns: [{x: -3400, y: 0}, {x: 3400, y: 0}, {x: -1200, y: 0}, {x: 1200, y: 0}],
-    respawn: {x: 0, y: 6200},
+    respawn: {x: 0, y: 5300},
   },
 };

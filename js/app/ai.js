@@ -4,7 +4,7 @@ import {LEFT, RIGHT, UP, DOWN, ATTACK, SPECIAL, JUMP, SHIELD, GRAB, C_LEFT, C_RI
 import {STAGES} from '../sim/stage.js';
 import {CHARS} from '../sim/chars.js';
 import {LEDGE, TECH} from '../sim/fighter.js';
-import {step, stepMut, clone} from '../sim/match.js';
+import {step, stepMut, clone, REVIVE} from '../sim/match.js';
 import {land} from '../sim/combat.js';
 import {MOVES} from '../sim/moves.js';
 const CTILT = 16384;
@@ -87,12 +87,16 @@ export class Cpu {
     if (!me || me.st === 'dead' || state.over) { this.queue.length = 0; return 0; }
     // ねらう相手: 生きている中でいちばん近い人
     let foe = null, best = 1e12;
-    for (const f of state.fighters) { if (f === me || f.st === 'dead' || f.stocks <= 0) continue; const d = Math.abs(f.x - me.x) + Math.abs(f.y - me.y) * .5; if (d < best) { best = d; foe = f; } }
+    for (const f of state.fighters) { if (f === me || f.st === 'dead' || f.stocks <= 0) continue; const d = Math.abs(f.x - me.x) + Math.abs(f.y - me.y) * .5 + (f.st === 'revive' ? 1e6 : 0); if (d < best) { best = d; foe = f; } }
     if (!foe) return 0;
     const dx = foe.x - me.x, dy = foe.y - me.y, dist = Math.abs(dx), dir = dx >= 0 ? 1 : -1, toward = dir > 0 ? RIGHT : LEFT, away = dir > 0 ? LEFT : RIGHT;
     const mid = (g.x0 + g.x1) / 2, under = me.y < g.y && me.x > g.x0 && me.x < g.x1;   // under: 台の真下にいる。このときは外へ出てから上がる
     const home = (me.x < mid) !== under ? RIGHT : LEFT, off = me.x < g.x0 || me.x > g.x1;
 
+    // 復活の足場: ひと息おいてから、相手のいるほうへ降りる
+    if (me.st === 'revive') { this.queue.length = 0; this.kept = undefined; this.tailN = 0; if (me.t < 2 || this.getOff === undefined) this.getOff = REVIVE.drop + 8 + (this.rnd() * 40 | 0); return me.t >= this.getOff ? toward : 0; }
+    // 相手がまだ足場の上（無敵）: 手を出さず、台のまん中で待つ
+    if (foe.st === 'revive' && me.ground && !this.queue.length && (me.st === 'idle' || me.st === 'walk' || me.st === 'dash' || me.st === 'crouch' || me.st === 'turn')) { this.kept = undefined; this.tailN = 0; return Math.abs(me.x - mid) > 900 ? home : 0; }
     // つかまれている: 強いほどよく暴れて早く抜ける
     if (me.st === 'held') { this.queue.length = 0; this.mash++; if (this.lv >= 9) return this.mash % 2 ? (this.mash % 4 === 1 ? ATTACK : JUMP) : 0; return this.chance(T.tech) && this.mash % 2 ? (this.mash % 4 === 1 ? ATTACK : JUMP) : 0; }
     // 吹っ飛ばされている: 台の内側へ倒して飛ばされにくくし、地面にぶつかる直前に受け身

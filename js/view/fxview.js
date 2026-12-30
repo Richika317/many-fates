@@ -265,6 +265,7 @@ export class FxView {
     }
     // 大きく吹っ飛んでいる人は煙の尾を引き、走り出しは土をける
     if (state) for (const f of state.fighters) {
+      if (this.views[f.slot]?.padGone) { this.views[f.slot].padGone = false; const p = this.views[f.slot].pad.position; this.v.glitter(new THREE.Vector3(p.x, p.y, .3), 22, .9, 'light'); }   // 復活の足場から降りた
       if (f.hitlag > 0 || f.st === 'dead') continue; const sp = Math.hypot(f.vx, f.vy), T = this.trailT, now = state.frame;
 // 強く飛ばされた人は、通った道すじに、途切れない太い煙を残す。煙は体の後ろから、決まった間隔で置く
       const S = this.smoke || (this.smoke = {}), k = f.slot; if (f.st !== 'tumble' || f.hitstun <= 0 || f.hitlag > 0) S[k] = null; else if (!S[k]) S[k] = {x: f.x / 1000, y: f.y / 1000 + .85, on: sp > 215, n: 0};
