@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import {solveLeg} from './footlock.js';
 import {point} from './aim.js';
 import {WIN, winAt} from './winpose.js';
+import {Eyes} from './eyes.js';
 const v = () => new THREE.Vector3(), C = v(), T = v(), P = v(), Q = v(), D = v(), CHEST = .70, smooth = k => k * k * (3 - 2 * k), lerp = THREE.MathUtils.lerp, clamp = THREE.MathUtils.clamp;
 const BACK = [[-1.35, -1.25], [1.35, -1.25], [0, -2.1]];   // 負けた人が立つ所 [x, z]。順位が下の人ほど奥
 export const SHOW = 2.7;                                  // 勝ちポーズを見せてから成績を出すまでの秒
@@ -22,7 +23,7 @@ export class Victory {
   }
   update(dt) {
     this.t += dt; const O = {speed: 0, air: 0, free: false, ground: true, vel: {f: 0, s: 0, u: 0}, turn: 0};
-    for (const w of this.views) { w.rig.update(dt, O); w.g.updateMatrixWorld(true); }
+    for (const w of this.views) { if (w !== this.views[this.win]) this.eye(w, dt, false); w.rig.update(dt, O); w.g.updateMatrixWorld(true); }
     if (this.win >= 0) for (const i of this.back) this.clap(this.views[i], i);
     if (this.win < 0) return;
     const w = this.views[this.win], N = w.k.nodes, W = WIN[w.char], A = winAt(w.char, this.t), g = w.g, h = w.h, tip = () => N.weaponR.localToWorld(v().set(0, 0, 1));
@@ -33,14 +34,16 @@ export class Victory {
     const on = W.cut.some(([a, b]) => this.t >= a && this.t <= b); w.trail.update(on ? 1 : 0, N.weaponR.localToWorld(v().set(0, 0, .25)), tip(), dt);
     for (const [s, n, vol, rate] of W.cue) if (this.t >= s && this.was < s) this.sfx(n, {v: vol, rate});
     for (const [s, k] of W.spark) if (this.t >= s && this.was < s) { const pal = w.char === 'astral' ? 'light' : 'staff', p = k === 'floor' ? P.set(tip().x, .06, .6) : k === 'body' ? P.set(0, .9 * h * .7, .6) : tip(); if (k === 'blade') for (let q = 2; q < 6; q++) this.fx.v.glitter(N.weaponR.localToWorld(v().set(0, 0, q * .2)), 4, .06, pal); this.fx.v.glitter(p, k === 'body' || k === 'floor' ? 26 : 12, k === 'tip' ? .22 : .6, pal); if (k !== 'body') { p.z += .2; this.fx.v.quad('star', pal, p, .45, .45, .4, .26, null, 8); } if (k === 'floor') this.fx.v.quad('ring', pal, P.set(tip().x, .08, .7), .2, .9, 0, .4); }
-    this.was = this.t; if (w.k.mood) w.k.mood(this.t > W.blink[0] && this.t < W.blink[1] || this.t > 3 && this.t % 3.7 > 3.58 ? 'blink' : 'calm');
+    this.was = this.t; this.eye(w, dt, this.t > W.blink[0] && this.t < W.blink[1]);
   }
+  // 目: 決めたところで長めに閉じ、ゆっくり開ける。あとは自然なまばたき
+  eye(w, dt, hold) { if (w.k.mood) w.k.mood('calm'); if (w.k.eyes) w.k.eyes((w.eye || (w.eye = new Eyes())).step(dt, {hold})); }
   // 切り払い → クルッ → 下に刺す。動きは 10の試練 のものをそのまま流し、音と光だけ合わせる
   slash(w, dt, tip) {
     const N = w.k.nodes, t = this.t, was = this.was, at = s => t >= s && was < s; w.g.position.y = 0; w.trail.update(t > .40 && t < .62 ? 1 : 0, N.weaponR.localToWorld(v().set(0, 0, .25)), tip(), dt);
     if (at(.42)) this.sfx('swing', {v: .85, rate: .9}); if (at(.52)) { this.fx.v.glitter(tip(), 16, .3, 'light'); }
     if (at(1.79)) { this.sfx('guard', {v: .5, rate: .75}); const p = tip(); P.set(p.x, .08, p.z); this.fx.v.quad('ring', 'light', P, .2, 1.1, 0, .45); this.fx.v.glitter(P, 22, .5, 'light'); P.y = .3; this.fx.v.quad('star', 'light', P, .5, .5, .4, .28, null, 8); }
-    this.was = t; if (w.k.mood) w.k.mood(t > 1.9 && t < 2.4 || t > 3 && t % 3.7 > 3.58 ? 'blink' : 'calm');
+    this.was = t; this.eye(w, dt, t > 1.9 && t < 2.4);
   }
   // しゃがんだぶん、手の目標も下げる
   dip(N, h) { N.chest.getWorldPosition(Q); const y = Q.y - this.views[this.win].g.position.y; if (this.y0 === undefined) this.y0 = h * CHEST; return Math.max(0, this.y0 - y) * .8; }

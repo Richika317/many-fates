@@ -5,6 +5,7 @@ import * as C2 from './cel2.js';   // 新しいアストラルの塗り(くぼ�
 import {GLTFLoader} from '../lib/GLTFLoader.js';
 import {weave,Cape} from './cape.js';
 import {split,share} from './karui.js';
+import {eyelids} from './me.js';
 import {clone} from '../lib/SkeletonUtils.js';
 const L=new GLTFLoader();L.register(p=>{p.textureLoader=new THREE.TextureLoader(p.options.manager);return{name:'plain_tex'}});
 const ramp=new THREE.DataTexture(new Uint8Array([176,176,205,238,255,255,255,255]),8,1,THREE.RedFormat);ramp.minFilter=ramp.magFilter=THREE.NearestFilter;ramp.needsUpdate=true;
@@ -37,5 +38,5 @@ export async function makeGirl(id,lite=false){light.amb.value.setRGB(.76,.725,.7
   const h=new THREE.Group();h.quaternion.copy(wq.weaponR).invert();nodes.weaponR.add(h);const s=new THREE.Group();s.rotation.set(-Math.PI/2,0,Math.PI/2,'ZYX');s.position.z=d.grip;if(d.flip)wp.rotation.z=Math.PI;if(d.ws)wp.scale.multiplyScalar(d.ws);nodes.slide=s;s.add(wp);const rl=new THREE.Group();rl.add(s);h.add(rl);nodes.roll=rl;nodes.weaponR=h;
   // 戦闘中だけ, きりっとした顔に切り替える
   let fm=null;a.scene.traverse(o=>{if(o.isMesh&&o.material.userData.kind==='face')fm=o.material});
-  let mood=()=>{};if(fm){const F={calm:fm.map,...await faces(d.model)};let on='calm';mood=k=>{if(!F[k])k='calm';if(k!==on){on=k;fm.map=F[k]}}}
-  const slide=nodes.slide,roll=nodes.roll;delete nodes.slide;delete nodes.roll;const out={slide,roll,g0:d.grip,root,nodes,q,shared,mood,grip:d.flip?'staff':'sword'};if(a.scene.userData.cape)out.cape=new Cape(out,a.scene);return out}
+  let mood=()=>{},eyes=null;if(fm){const F={calm:fm.map,...await faces(d.model)};let on='calm';mood=k=>{if(!F[k])k='calm';if(k!==on){on=k;fm.map=F[k]}};eyes=eyelids(fm,id,F.blink)}
+  const slide=nodes.slide,roll=nodes.roll;delete nodes.slide;delete nodes.roll;const out={slide,roll,g0:d.grip,root,nodes,q,shared,mood,eyes,grip:d.flip?'staff':'sword'};if(a.scene.userData.cape)out.cape=new Cape(out,a.scene);return out}

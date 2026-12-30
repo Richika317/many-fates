@@ -9,6 +9,8 @@ import {MOVES, GRABS, THROWS} from '../sim/moves.js';
 import {intangible, warping, GUARD, DASH_INIT} from '../sim/fighter.js';
 import {POSE_OF, EXTRA, segmentAt} from './poses.js';
 import {FootLock, FootPlant} from './footlock.js';
+import {Eyes} from './eyes.js';
+const OPEN_EYES = {shut: 0, gx: 0, gy: 0, brow: 0, cheek: 0, lash: 0};   // 痛い顔は絵のまま
 import {ledgeAt, ledgeRoot, ledgeGrip} from './ledge.js';
 import {Blend, blendTime, Step, Heavy} from './human.js';
 import {Launch, launchKind, flinchKind} from './launch.js';
@@ -278,7 +280,7 @@ export class FighterView {
     this.lastFace = f.face; this.last = {x: f.x, y: f.y};
     this.freeze(f, dt);
     // 表情: 攻撃を受けている間・つかまれている間は、痛そうな顔になる
-    if (this.k.mood) { const h = f.hitstun > 0 && f.st !== 'shield' || /^(held|down|stun|break)$/.test(f.st), b = this.faceT = ((this.faceT || 0) + dt) % 3.4; const big = mv && /smash|uspecial/.test(f.move) && mv.hits.length && f.t >= mv.hits[0].f0 - 3 && f.t <= mv.hits[mv.hits.length - 1].f1 + 12; this.k.mood(h ? 'hurt' : big ? 'shout' : b > 3.28 ? 'blink' : 'battle'); }   // 戦っている間はきりっとした顔、大技では叫ぶ
+    if (this.k.mood) { const h = f.hitstun > 0 && f.st !== 'shield' || /^(held|down|stun|break)$/.test(f.st), o = state && state.fighters.filter(q => q !== f && q.slot !== f.slot && q.st !== 'dead').sort((p, q) => Math.hypot(p.x - f.x, p.y - f.y) - Math.hypot(q.x - f.x, q.y - f.y))[0]; const big = mv && /smash|uspecial/.test(f.move) && mv.hits.length && f.t >= mv.hits[0].f0 - 3 && f.t <= mv.hits[mv.hits.length - 1].f1 + 12; this.k.mood(h ? 'hurt' : big ? 'shout' : 'battle'); if (this.k.eyes) this.k.eyes(h ? OPEN_EYES : (this.eye || (this.eye = new Eyes())).step(frozen ? 0 : dt, {look: o ? (f.y - o.y) / 2600 : 0})); }   // 戦っている間はきりっとした顔、大技では叫ぶ
     if (gone) g.visible = false; if (warping(f)) g.visible = this.tag.visible = false;   // ワープ中は姿を消す
     // 無敵中は点滅、被弾時は白く光る
     this.flashT = Math.max(0, this.flashT - dt);
