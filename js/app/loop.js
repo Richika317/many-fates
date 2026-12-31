@@ -18,6 +18,8 @@ export function makeLoop({stepFn, renderFn, now}) {
       for (let i = 0; i < r.n; i++) stepFn();
       renderFn(elapsed / 1000, carry / FRAME_MS);
     },
+    // 描かずに計算だけ進める（通信対戦で、タブが裏に回っている間）
+    run() { const t = now(), elapsed = last === null ? 0 : t - last; last = t; const r = framesToRun(elapsed, carry); carry = r.carry; for (let i = 0; i < r.n; i++) stepFn(); },
     reset() { last = null; carry = 0; },
   };
 }

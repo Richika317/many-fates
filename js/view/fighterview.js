@@ -16,6 +16,7 @@ import {FootLock, FootPlant} from './footlock.js';
 import {Eyes} from './eyes.js';
 import {makePad, padUpdate} from './revive.js';
 import {REVIVE} from '../sim/match.js';
+import {shieldAt} from '../sim/combat.js';
 const OPEN_EYES = {shut: 0, gx: 0, gy: 0, brow: 0, cheek: 0, lash: 0};   // 痛い顔は絵のまま
 import {ledgeAt, ledgeRoot, ledgeGrip} from './ledge.js';
 import {Blend, blendTime, Step, Heavy} from './human.js';
@@ -35,12 +36,14 @@ const YAW = 1.2;                                  // 横向きから少しだけ
 export const SLOT_COLOR = ['#ff5a5a', '#4f8dff', '#ffc93c', '#4fd07a'];
 
 // 進む速さ → 足の回転の速さ。足が床をすべりにくい値を tools/ugoki.mjs で測って決める
+const LQ = new THREE.Quaternion(), LR = new THREE.Quaternion(), LV = new THREE.Vector3();
 const PLANT = {idle: 1, crouch: 1, shield: 1, shieldoff: 1, land: 1, hold: 1, grab: 1, throw: 1, stun: 1, break: 1, jumpsquat: 1, turn: 1};
 export const STRIDE = {astral: {dash: .06, walk: .143, walkMax: 13.6}, elfin: {dash: .07, walk: .146, walkMax: 13.8}};
 // 頭の上の札（「1P」や「CPU」）を描く
 function drawTag(c, slot, text) {
   const g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height);
-  g.font = `900 ${text.length > 2 ? 34 : 40}px system-ui,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 8; g.strokeStyle = '#1a1830'; g.strokeText(text, 64, 34); g.fillStyle = SLOT_COLOR[slot]; g.fillText(text, 64, 34);
+  let px = text.length > 2 ? 34 : 40; g.font = `900 ${px}px system-ui,sans-serif`; while (px > 12 && g.measureText(text).width > 116) g.font = `900 ${--px}px system-ui,sans-serif`;   // 長い名前は、枠に収まるまで小さくする
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 8; g.strokeStyle = '#1a1830'; g.strokeText(text, 64, 34); g.fillStyle = SLOT_COLOR[slot]; g.fillText(text, 64, 34);
 }
 function tag(slot) {
   const c = document.createElement('canvas'); c.width = 128; c.height = 64; drawTag(c, slot, (slot + 1) + 'P');
@@ -184,7 +187,7 @@ export class FighterView {
     // 横必殺: 相手のまわりに消えては現れる
     let gone = false; if (flashing(f)) { const q = flashPos(f); gone = q.hide; if (this.fi !== q.i) { this.fi = q.i; if (q.i) { this.yaw = q.face * YAW; this.last = {x: q.x, y: q.y}; if (this.plant) this.plant = null; this.step = null; } } f = {...f, x: q.x, y: q.y, face: q.face, ground: q.ground}; } else this.fi = 0;
     const b = this.bubble, on = f.st === 'shield'; b.visible = on;
-    if (on) { const r = this.h * (.3 + .32 * f.sh / GUARD.max), u = b.material.uniforms; this.bt += dt; b.scale.setScalar(r); b.position.set(f.x / 1000, f.y / 1000 + this.h * .5, 0); u.t.value = this.bt; u.hit.value = f.hitstun > 0 || f.hitlag > 0 ? .8 : 0; u.low.value = f.sh < GUARD.max * .25 ? 1 : 0; }
+    if (on) { const r = this.h * (.3 + .32 * f.sh / GUARD.max), u = b.material.uniforms; this.bt += dt; b.scale.setScalar(r); { const [sx, sy] = shieldAt(f), e = 1 - Math.exp(-dt * 30); this.bx = this.wasOn ? this.bx + (sx - f.x - this.bx) * e : sx - f.x; this.by2 = this.wasOn ? this.by2 + (sy - f.y - this.by2) * e : sy - f.y; b.position.set((f.x + this.bx) / 1000, (f.y + this.by2) / 1000, 0); } u.t.value = this.bt; u.hit.value = f.hitstun > 0 || f.hitlag > 0 ? .8 : 0; u.low.value = f.sh < GUARD.max * .25 ? 1 : 0; } this.wasOn = on;
     const reach = f.st === 'attack' && /^jab/.test(f.move) && f.move + f.t !== this.lastAt; this.lastAt = f.move + f.t;   /* 弱は速いので、当たる姿勢まで進めてから止める */ const frozen = f.hitlag > 0 && !reach, adt = frozen ? 0 : dt; if (!frozen) this.lastLag = 0;
     if (this.landT > 0) this.landT -= adt;
     if (!this.idler) this.idler = new Idler(f.slot); this.fid = this.idler.update(f.st === 'idle' && !LG && f.tt !== 1 && Math.abs(f.vx) < 4 && !(this.landT > 0), adt, f.char);
@@ -301,6 +304,9 @@ export class FighterView {
     if (this.launch) this.launch.limbs(N, f, adt, (this.lt0 = (this.lt0 || 0) + adt), ramp('ln', this.launch.on && !frozen, 10));
     gripTwo(N, ramp('tw2', f.st === 'attack' && f.char === 'elfin' && (f.move === 'dair' && f.t < 20 || f.move === 'dsmash' && f.t < 49) || f.char === 'astral' && f.st === 'attack' && (f.move === 'fsmash' && f.t < 50 || f.move === 'dsmash' && f.t < 46 || f.move === 'usmash' && f.t < 21 || f.move === 'ftilt' && f.t < 14 || f.move === 'dash' && f.t < 17 || f.move === 'uspecial' && (f.t < 13 || f.t > 27) && f.t < 58 || f.move === 'sspecial' && f.t < 13), 8));
     layWeapon(N, ramp('lw', f.st === 'down' && f.t > 3, 9)); if (LG) ledgeGrip(N, LG); else if (f.ground) clearFloor(N, f.char, f.y / 1000);
+    // 盾を傾けると、上半身もそちらへ少し寄る
+    { const e = 1 - Math.exp(-dt * 14), sh = f.st === 'shield'; this.lx = (this.lx || 0) + ((sh ? f.gx / 1000 : 0) - (this.lx || 0)) * e; this.ly = (this.ly || 0) + ((sh ? f.gy / 1000 : 0) - (this.ly || 0)) * e;
+      if (Math.abs(this.lx) + Math.abs(this.ly) > .01) for (const [k, m] of [['chest', .16], ['head', .12]]) { const n = N[k]; if (!n) continue; n.parent.getWorldQuaternion(LQ).invert(); n.quaternion.premultiply(LR.setFromAxisAngle(LV.set(0, 0, 1).applyQuaternion(LQ), (this.ly * f.face - this.lx) * m)); n.updateWorldMatrix(false, true); } }
     if (this.shield) this.holdShield(f, ds, adt, N);
     // 歩き・走りの間は、着いた足を床に止める
     if (!this.feet) this.feet = new FootLock(this.k.nodes);

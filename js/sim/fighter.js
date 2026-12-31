@@ -28,6 +28,7 @@ export const DODGE = {
 // ガード: 体を包むバリア。max 耐久の上限、drain 出している間に毎フレーム減る量、regen 出していない間に毎フレーム戻る量、
 // dmgMul 受けた技のダメージ × この値だけ耐久が減る、minHold 最低限出るフレーム、release 解くときの隙、
 // pop 割れたときに打ち上がる速さ、stun 割れて着地したあと動けないフレーム、after 動けるようになったときの耐久
+const TILT_STEP = 250;   // 盾は 4F で傾ききる
 export const GUARD = {max: 5000, drain: 15, regen: 8, dmgMul: 119, minHold: 3, release: 11, just: 5, pop: 300, stun: 360, stunMin: 90, mash: 4, after: 3750};
 // 崖つかまり: lock つかまってから動けないフレーム、noInv 無敵のない最初のフレーム数、max 着地せずにつかめる回数、
 // 無敵は原作の式: 空中にいた時間 a（最大 300F）と ％ p（最大 120）で 60a/300 + 44 − 44p/120 + 19F。着地せずにつかみ直したら無敵なし。
@@ -58,6 +59,7 @@ const AIR_DODGE_SPEED = 260, AIR_DODGE_MOVE = 18;       // 方向つき空中回
 const AIR_DODGE_LAND_LAG = 10;                          // その場の空中回避中に着地したときの硬直
 const AIR_DIR_LAND_MAX = 20, AIR_DIR_LAND_MIN = 11;     // 方向つき空中回避の着地硬直。出してすぐ着地するほど長い
 // 続けて使うと 1 回ごとに全体が 6％（最大 30％）+1F 長くなり、無敵の始まりが最大 3F 遅れる（終わりは同じ）。回避を 1 秒使わなければ全部戻る（原作）
+const AIR_STALE = [1000, 933, 867, 800, 733, 667];   // 方向つき空中回避は、連発すると進む距離が縮む（原作の倍率）
 const STALE_MAX = 5, STALE_CUT = 6, STALE_LATE = 3, STALE_HOLD = 60;
 const tired = (n, s, cut = STALE_CUT) => s ? div(n * (100 + cut * s), 100) + 1 : n;   // 前転 6％・後ろ 10％ ずつ（原作）
 // 今、攻撃が当たらない状態か
@@ -69,7 +71,7 @@ export function newFighter(slot, charId, spawn, stocks) {
   return {slot, char: charId, x: spawn.x, y: spawn.y, vx: 0, vy: 0, rush: 0, rk: 0, fi: 0, tip: 0, rise: 0, face: spawn.x > 0 ? -1 : 1, ground: true, plat: -1,
     st: 'idle', t: 0, jumps: 1, dmg: 0, stocks, inv: 0, hitlag: 0, hitstun: 0, move: '', hitIds: [], gauge: 0,
     dropT: 0, lag: 0, ff: false, charge: 0, chold: 0, tapX: 99, tapY: 99, tapD: 0,
-    dk: '', di0: 0, di1: 0, ddx: 0, ddy: 0, airDodged: false, stale: 0, staleT: 0, dcan: 0, dmx: 0, sh: GUARD.max, q: [], shot: false, noUp: false, help: 0, partner: -1, pc: 0, sj: false, lc: 0, lgT: 0, tkT: 0, tkL: 0, bi: 0, bt: 0, bx: 99, by: 99, fr: 0, rs: 0, la: 0, ls: 0, sdT: 0, ae: 0, airT: 0, fa: 0, out: 0, star: 0, tum: 0, lk: 0, tt: 0, gi: 0, lt: 0, sjq: 0, lastInp: 0};
+    dk: '', di0: 0, di1: 0, ddx: 0, ddy: 0, airDodged: false, stale: 0, staleT: 0, dcan: 0, dmx: 0, sh: GUARD.max, q: [], shot: false, noUp: false, help: 0, partner: -1, pc: 0, sj: false, lc: 0, lgT: 0, tkT: 0, tkL: 0, bi: 0, bt: 0, bx: 99, by: 99, fr: 0, rs: 0, la: 0, ls: 0, sdT: 0, ae: 0, airT: 0, fa: 0, out: 0, star: 0, tum: 0, lk: 0, tt: 0, gi: 0, lt: 0, sjq: 0, gx: 0, gy: 0, adk: 1000, lastInp: 0};
 }
 
 // 今立っている面（地面か床）
@@ -203,8 +205,9 @@ function pickDodge(f, I, P) {
   if (!I.shield) return '';
   const fresh = !P.shield;
   if (!f.ground) return fresh && !f.airDodged ? (I.x !== 0 || I.y !== 0 ? 'airDir' : 'air') : '';
-  if (I.x !== 0 && (fresh || I.x !== P.x)) return I.x === f.face ? 'rollF' : 'rollB';
-  if (I.y < 0 && (fresh || P.y >= 0)) return 'spot';
+  if (I.special || I.soft || (I.grab && P.grab)) return '';   // 必殺技かつかみを押しながら、またはゆっくり倒したときは、回避せずに盾を傾ける（原作）
+  if (I.x !== 0 && (fresh || I.x !== P.x || P.soft)) return I.x === f.face ? 'rollF' : 'rollB';
+  if (I.y < 0 && (fresh || P.y >= 0 || P.soft)) return 'spot';
   return '';
 }
 
@@ -214,6 +217,7 @@ function startDodge(f, kind, I, ev) {
   // 空中回避は続けて使っても隙は増えない
   f.lag = airborne ? (kind === 'air' ? A.n : I.y > 0 ? (I.x ? A.du : A.u) : I.y < 0 ? (I.x ? A.dd : A.d) : A.s) : tired(d.total, s, d.cut);
   f.di0 = d.i0 + div((d.late || STALE_LATE) * s, STALE_MAX); f.di1 = d.i1 - div((d.less || 0) * s, STALE_MAX); f.dcan = kind === 'spot' ? tired(d.cancel, s) : 0;
+  f.adk = kind === 'airDir' ? AIR_STALE[s] : 1000;
   f.stale = s < STALE_MAX ? s + 1 : STALE_MAX; f.staleT = f.lag + STALE_HOLD;
   f.ddx = I.x; f.ddy = I.y; f.dmx = 0;
   if (airborne) f.airDodged = true;
@@ -323,6 +327,7 @@ function move(f, inp, prevInp, stage, ev, use) {
   if (f.st === 'ledge') { ledgeControl(f, I, P, c, stage); return; }
   if (f.st === 'getup') { getupStep(f, stage); return; }
   if (f.st === 'held') { f.vx = 0; f.vy = 0; return; }   // つかまれている間は動けない（位置はつかんだ側に合わせる）
+  if (f.st !== 'shield') { f.gx = 0; f.gy = 0; }
   if (f.st !== 'shield' && f.st !== 'break' && f.st !== 'stun' && f.sh < GUARD.max) f.sh = f.sh + GUARD.regen > GUARD.max ? GUARD.max : f.sh + GUARD.regen;
   if (I.x !== 0 && I.x !== P.x) f.tapD = I.x;
   f.tapX = I.x !== 0 && I.x !== P.x ? 0 : f.tapX < 99 ? f.tapX + 1 : 99;
@@ -366,6 +371,7 @@ function move(f, inp, prevInp, stage, ev, use) {
       if (f.t >= f.lag) { f.st = 'idle'; f.t = 0; f.lag = 0; f.sh = GUARD.after; }
     } else if (f.st === 'shield') {
       f.vx = approach(f.vx, 0, c.friction);
+      { const k = I.x !== 0 && I.y !== 0 ? 707 : 1000; f.gx = approach(f.gx, I.x * k, TILT_STEP); f.gy = approach(f.gy, I.y * k, TILT_STEP); }   // 盾を傾ける
       if (f.hitstun > 0) f.hitstun--;   // 攻撃を受けた直後は、解くことも動くこともできない
       else {
         const dg = pickDodge(f, I, P), oos = pickMove(f, inp, prevInp);
@@ -423,7 +429,7 @@ function move(f, inp, prevInp, stage, ev, use) {
       if (f.dk === 'airDir' && f.t <= AIR_DODGE_MOVE) {
         // 入れた方向へ進み、だんだん遅くなる。斜めは縦横を縮めて速さをそろえる。この間は落ちない
         // 速さは少しずつ落ちるが、最後まで 4 割は残る（進み終わったあとも勢いで流れる）
-        const sp = div(AIR_DODGE_SPEED * (4 * AIR_DODGE_MOVE + 6 * (AIR_DODGE_MOVE - f.t + 1)), 10 * AIR_DODGE_MOVE), k = f.ddx !== 0 && f.ddy !== 0 ? 724 : 1024;
+        const sp = div(div(AIR_DODGE_SPEED * f.adk * (4 * AIR_DODGE_MOVE + 6 * (AIR_DODGE_MOVE - f.t + 1)), 10 * AIR_DODGE_MOVE), 1000), k = f.ddx !== 0 && f.ddy !== 0 ? 724 : 1024;
         f.vx = div(f.ddx * sp * k, 1024) + f.dmx; f.vy = div(f.ddy * sp * k, 1024); noGravity = true;
       } else f.vx = approach(f.vx, 0, AIR_FRICTION);
       if (f.t >= f.lag) { f.st = 'air'; f.t = 0; f.dk = ''; f.lag = 0; }

@@ -130,7 +130,9 @@ export class FxView {
   // 溜めている途中で攻撃を受けたときなどは、音を止める
   dropHolds(state) { for (const k in this.holds || {}) { const f = state && state.fighters[k]; if (!f || f.st !== 'attack' || !f.charge) { this.holds[k].stop(); delete this.holds[k]; } } }
     special(f, now) {
-    const T = this.trailT, key = 'sp' + f.slot; const at = f.move + f.t + (f.move === 'uspecial' && f.t === 40 && !f.ground ? now : ''); if (T[key] === at) return; T[key] = at;   // ヒットストップで止まっていても、同じコマでは 1 回だけ
+    const T = this.trailT, key = 'sp' + f.slot, LP = this.spT || (this.spT = {}), p = LP[f.slot]; if (f.t > 0 && f.t <= 400) { const same = p && p.m === f.move && f.t >= p.t; if (p && p.m === f.move && f.t > 1 && f.t < p.t && p.t - f.t <= 9) return;   // 通信対戦の巻き戻しで少し戻っただけなら、もう一度は出さない
+      LP[f.slot] = {m: f.move, t: f.t}; const from = same ? p.t + 1 : 1; if (f.t > from && f.t - from <= 9) for (let t = from; t < f.t; t++) this.special({...f, t}, now); LP[f.slot] = {m: f.move, t: f.t}; }   // 飛ばしたコマの音と光を、まとめて出す
+    const at = f.move + f.t + (f.move === 'uspecial' && f.t === 40 && !f.ground ? now : ''); if (T[key] === at) return; T[key] = at;   // ヒットストップで止まっていても、同じコマでは 1 回だけ
     const V = THREE.Vector3, x = f.x / 1000, y = f.y / 1000, F = f.face, v = this.v, foot = new V(x, y, 0);
     if (f.move === 'sspecial') {
       const H = MOVES.astral.sspecial.hits, i = f.t === 17 ? 0 : H.findIndex((h, k) => k && f.t === h.f0), q = flashPos(f), qx = q.x / 1000, qy = q.y / 1000, d = q.face, C = new V(x + F * .9, y + .95, .5), last = H.length - 1;

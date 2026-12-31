@@ -45,7 +45,10 @@ const FREEZE = 90;   // 凍っている長さ
 function roll(state, v) { let x = (state.frame * 7919 + v.dmg * 104729 + (v.x + 20000) * 31 + state.pid * 1299709) >>> 0; x = Math.imul(x ^ (x >>> 15), 2246822519) >>> 0; x = Math.imul(x ^ (x >>> 13), 3266489917) >>> 0; return ((x ^ (x >>> 16)) >>> 0) % 100; }
 // ガード漏れ（原作）: 盾は削れるほど小さくなり、はみ出た頭や足には攻撃が当たる。(x, y, r) = 攻撃の円。盾の円に触れていなければ漏れる
 export const shieldR = v => div(CHARS[v.char].height * (300 + div(320 * v.sh, GUARD.max)), 1000);
-export function pokes(v, x, y, r) { if (v.st !== 'shield') return false; const dx = x - v.x, dy = y - (v.y + (CHARS[v.char].height >> 1)), R = shieldR(v) + r; return dx * dx + dy * dy > R * R; }
+// 盾の中心。倒したほうへ、背の高さの TILT / 1000 だけ動く（原作の映像で、満タンの盾の半径の 4 分の 1）
+export const TILT = 155;
+export const shieldAt = v => { const h = CHARS[v.char].height; return [v.x + div(div(h * TILT, 1000) * v.gx, 1000), v.y + (h >> 1) + div(div(h * TILT, 1000) * v.gy, 1000)]; };
+export function pokes(v, x, y, r) { if (v.st !== 'shield') return false; const [cx, cy] = shieldAt(v), dx = x - cx, dy = y - cy, R = shieldR(v) + r; return dx * dx + dy * dy > R * R; }
 const LOCK = {kb: 55, max: 3};   // ダウン連: 倒れている相手に弱い攻撃を当てると、3 回まで、倒れたまま固まる
 // ダメージを受ける。2 人だけの試合では 1.2 倍（原作の 1on1）
 function hurt(state, v, dmg) { const d = v.dmg + (state.duel ? div(dmg * 12, 10) : dmg); v.dmg = d > MAX_DMG ? MAX_DMG : d; }
@@ -175,7 +178,7 @@ export function clashShot(state, p, d, others) {
 export const hittable = v => v.st !== 'dead' && v.inv === 0 && !intangible(v);
 
 // つかみ関係を解く。つかんだ側は少し隙ができ、つかまれた側は軽く浮いて離れる
-function release(a, v) {
+export function release(a, v) {
   a.partner = -1; v.partner = -1;
   // つかみ抜け: 両方に同じ長さの硬直。放されたほうは、しばらくつかまれない
   if (v.st === 'held') { v.st = 'hitstun'; v.t = 0; v.hitstun = a.st === 'hold' ? GRABS.releaseLag : 12; v.vx = a.face * 70; v.vy = 0; v.gi = GRABS.immune; if (!v.ground) { v.vy = 110; v.jumps = 1; } }

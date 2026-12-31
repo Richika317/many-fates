@@ -13,11 +13,12 @@ const KEYS = `<table class="keys">
   <tr><td>必殺技</td><td>K。方向なし・横・上・下で4種類</td><td>下のボタン</td></tr>
   <tr><td>スマッシュ</td><td>矢印キー。方向と J の同時押しでも</td><td>右スティック、はじいて攻撃</td></tr>
   <tr><td>ガード・回避</td><td>L。押しながら左右・下で回避</td><td>ガードのボタンと左スティック</td></tr>
+  <tr><td>盾を傾ける</td><td>L を押したまま K か左Shift を足して、方向</td><td>ガード中にスティックをゆっくり倒す。下のボタンを足せば速く倒してもよい</td></tr>
   <tr><td>床を降りる・急降下</td><td>S</td><td>スティック下</td></tr></table>`;
 const NOTE = {altar: '足場が3枚。上を取り合う、読み合いの多いステージ', summit: '足場のない平らな床。まっすぐ向き合って戦うステージ'};
 const FACE = {astral: 46, elfin: 53};   // 立ち絵の中で、顔のまん中がある位置（左から %）
 
-export function createMenu({ui, cfg, controls, profiles, useProfiles, players, au, music, view, stages, showStage, showOverlay, hideOverlay, onStart}) {
+export function createMenu({ui, cfg, controls, profiles, useProfiles, players, au, music, view, stages, showStage, showOverlay, hideOverlay, onStart, online}) {
   const box = document.createElement('div'); ui.append(box);
   let screen = 'title', active = 0, shots = null, T = 0, padWas = {}, padAt = 0, picked = -1;
   const who = (p, i) => p.kind === 'cpu' ? 'CPU' : i + 1 + 'P', M = {};
@@ -28,7 +29,7 @@ export function createMenu({ui, cfg, controls, profiles, useProfiles, players, a
     title: () => `<div class="logo"><h1><span>メニー</span><span>フェイツ</span></h1><p>宿命の塔の頂で、決着を。</p></div><button class="start" data-go="home">はじめる</button>`,
     home: () => `<div class="modes">
         <button class="mode m1" data-go="chars" style="--c:#c8283c"><i><img src="./img/cut_elfin.webp" alt="" class="b"><img src="./img/cut_astral.webp" alt=""></i><b>対戦</b><small>1台で2〜4人。CPUだけの観戦もできます</small></button>
-        <button class="mode m2" disabled style="--c:#2b59b8"><b>オンライン</b><small>準備中です</small></button>
+        <button class="mode m2" data-go="online" style="--c:#2b59b8"><b>オンライン</b><small>はなれた人と2〜4人で</small></button>
         <button class="mode m3" data-cfg="0" style="--c:#e0a021"><b>操作設定</b><small>キーとボタンの割り当て</small></button>
         <button class="mode m4" data-help="1" style="--c:#2f8f63"><b>あそびかた</b><small>操作と基本のルール</small></button></div>
       <button class="back float" data-go="title">もどる</button><button class="back float snd" data-vol="1">音量</button>`,
@@ -46,6 +47,7 @@ export function createMenu({ui, cfg, controls, profiles, useProfiles, players, a
         <div class="roster">${Object.keys(CHARS).map(c => `<button class="tile ${P[active].char === c ? 'on' : ''}" data-pick="${c}" style="--c:${SLOT_COLOR[active]}"><img src="./img/fc_${c}.webp" alt=""><b>${CHARS[c].name}</b></button>`).join('')}</div>
         <button class="go" data-go="stage">ステージへ</button></footer>`;
     },
+    ...online.draw,
     stage: () => top('chars', 'ステージを選ぶ', players().map((p, i) => `<span class="chip" style="--c:${SLOT_COLOR[i]}"><img src="./img/fc_${p.char}.webp" alt=""><b>${who(p, i)}</b></span>`).join(''))
       + `<div class="sname"><h3>${STAGES[cfg.stage].name}</h3><p>${NOTE[cfg.stage] || ''}</p></div>
       <footer class="base st"><div class="cards">${Object.keys(STAGES).map(id => `<button class="scard ${cfg.stage === id ? 'on' : ''}" data-stage="${id}"><canvas width="480" height="270" data-shot="${id}"></canvas><b>${STAGES[id].name}</b></button>`).join('')}</div><button class="go" data-go="fight">対戦開始</button></footer>`,
@@ -76,9 +78,9 @@ export function createMenu({ui, cfg, controls, profiles, useProfiles, players, a
     box.className = `menu scr-${screen}${enter ? ' enter' : ''}`; box.innerHTML = DRAW[screen]();
     if (screen === 'stage') { const S = shoot(); for (const c of box.querySelectorAll('[data-shot]')) c.getContext('2d').drawImage(S[c.dataset.shot], 0, 0); }
     if (screen === 'chars') threads(); picked = -1;
-    if (f) { const b = [...box.querySelectorAll('button,select')].find(e => sig(e) === f); if (b) b.focus({preventScroll: true}); }
+    if (f) { const b = [...box.querySelectorAll('button,select,input')].find(e => sig(e) === f); if (b) b.focus({preventScroll: true}); }
   }
-  const FIRST = {title: '.start', home: '.m1', chars: '.tile.on', stage: '.scard.on'};
+  const FIRST = {online: '[data-net="make"]', room: '.tile.on', title: '.start', home: '.m1', chars: '.tile.on', stage: '.scard.on'};
   function go(to, focus = false) {
     if (to === 'fight') { onStart(); return; }
     screen = to; T = 0; if (to !== 'title') { au.init(); au.sfx('step', {v: .5}); music.menu(to); } draw(true); if (focus) box.querySelector(FIRST[to])?.focus();
@@ -90,6 +92,7 @@ export function createMenu({ui, cfg, controls, profiles, useProfiles, players, a
   }
   function act(b) {
     const d = b.dataset;
+    if (d.net) return online.act(d.net);
     if (d.go) return go(d.go, keyed);
     if (d.help) return showOverlay(`<div class="help"><h3>あそびかた</h3><p>攻撃を当てて％をためるほど、相手は遠くへ飛びます。画面の外まで飛ばすと撃墜です。先にストックがなくなった人の負け、8分たったら残りのストックが多い人の勝ちです。</p>${KEYS}<button data-a="x">とじる</button></div>`, () => { hideOverlay(); box.querySelector('.m4')?.focus(); });
     if (d.vol) return volume();
@@ -109,16 +112,18 @@ export function createMenu({ui, cfg, controls, profiles, useProfiles, players, a
   const over = () => ui.querySelector('.overlay:not([hidden])'), root = () => over() || box;
   // 上下左右: 押した向きにいちばん近いボタンへ移る
   function move(dx, dy) {
-    const box = root(), L = [...box.querySelectorAll('button:not(:disabled),select')], c = document.activeElement; keyed = true;
+    const box = root(), L = [...box.querySelectorAll('button:not(:disabled),select,input')], c = document.activeElement; keyed = true;
     if (!box.contains(c) || !L.includes(c)) { (over() ? L[0] : box.querySelector(FIRST[screen]) || L[0])?.focus(); return; }
     const r = e => { const q = e.getBoundingClientRect(); return [q.left + q.width / 2, q.top + q.height / 2, q.width / 2, q.height / 2]; }, a = r(c); let best = null, bs = 1e9;
     for (const e of L) { if (e === c) continue; const q = r(e), x = q[0] - a[0], y = q[1] - a[1], f = x * dx + y * dy; if (f < 4) continue; const s = Math.max(0, Math.abs(x * dy + y * dx) - (dx ? q[3] : q[2]) * .6); if (s > f * 2.5) continue; const v = f + s * 2.2; if (v < bs) { bs = v; best = e; } }
     if (best) { best.focus({preventScroll: true}); au.sfx('step', {v: .25}); if (best.dataset.stage && screen === 'stage' && best.dataset.stage !== cfg.stage) act(best); }
   }
-  const back = () => { const b = box.querySelector('.back'); if (b) go(b.dataset.go, true); };
+  const back = () => { const b = box.querySelector('.back'); if (b) { keyed = true; act(b); } };
+  box.addEventListener('input', e => { if (e.target.dataset.in) online.input(e.target); });
   const live = () => (over() || !box.hidden) && !ui.querySelector('.kc');
   addEventListener('keydown', e => {
-    if (!live()) return; const D = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]}[e.code];
+    if (!live()) return; if (e.target.tagName === 'INPUT' && box.contains(e.target)) { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); online.enterKey(e.target); } if (!/^(ArrowUp|ArrowDown|Escape)$/.test(e.code)) return; }
+    const D = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]}[e.code];
     if (screen === 'title' && !over()) { if (!e.repeat && !/^(Shift|Control|Alt|Meta|Tab)/.test(e.key) && document.activeElement !== box.querySelector('.start')) { e.preventDefault(); go('home', true); } return; }
     if (D && !(e.target.tagName === 'SELECT' && D[1])) { e.preventDefault(); move(...D); } else if (!over() && (e.code === 'Escape' || e.code === 'Backspace')) { e.preventDefault(); back(); }
   });
@@ -132,8 +137,8 @@ export function createMenu({ui, cfg, controls, profiles, useProfiles, players, a
   }
   addEventListener('gamepadconnected', () => { if (!box.hidden) draw(); }); addEventListener('resize', () => { if (!box.hidden) threads(); });
   document.fonts?.ready.then(() => threads());
-  Object.assign(M, {pad,
-    get screen() { return screen; }, set screen(s) { screen = s; }, hide() { box.hidden = true; }, show(to) { box.hidden = false; screen = to; T = 0; draw(true); },
+  Object.assign(M, {pad, go, redraw() { if (!box.hidden) draw(); },
+    hide() { box.hidden = true; }, show(to) { box.hidden = false; screen = to; T = 0; draw(true); },
     // 後ろの3D: タイトルとステージ選択では、ステージのまわりをゆっくり動く
     camera(v, dt) {
       T += dt; const t = performance.now() / 1000, c = v.camera;
@@ -141,5 +146,6 @@ export function createMenu({ui, cfg, controls, profiles, useProfiles, players, a
       else { const k = 1 - Math.exp(-T * 1.6), a = Math.sin(t * .16) * .2; c.position.set(Math.sin(a) * 30, 6.5 - 1.6 * k + Math.sin(t * .2) * .3, (36 - 7 * k) * Math.cos(a)); c.lookAt(0, 1.0, 0); }
     },
   });
-  draw(true); return M;
+  Object.defineProperty(M, 'screen', {get: () => screen, set: s => { screen = s; }});   // Object.assign では、取り出した時の値で固まってしまう
+  online.menu = M; if (online.invited) screen = 'online'; draw(true); return M;
 }

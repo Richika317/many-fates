@@ -33,7 +33,7 @@ test('サドンデス: 同点の人だけが 1 ストック・300％ で始ま�
 import {land, pokes} from '../js/sim/combat.js';
 import {SHIELD, RIGHT, ATTACK} from '../js/sim/input.js';
 test('ガード漏れ: 盾が満タンなら足元も守れる。小さくなると、はみ出た足に当たる', () => {
-  const v = {char: 'astral', x: 0, y: 0, st: 'shield', sh: 5000}; assert.equal(pokes(v, -250, 60, 40), false); v.sh = 900; assert.equal(pokes(v, -250, 60, 40), true); assert.equal(pokes(v, -250, 850, 40), false); assert.equal(pokes({...v, st: 'idle'}, 0, 0, 0), false);
+  const v = {char: 'astral', x: 0, y: 0, st: 'shield', sh: 5000, gx: 0, gy: 0}; assert.equal(pokes(v, -250, 60, 40), false); v.sh = 900; assert.equal(pokes(v, -250, 60, 40), true); assert.equal(pokes(v, -250, 850, 40), false); assert.equal(pokes({...v, st: 'idle'}, 0, 0, 0), false);
 });
 test('吹っ飛びのあと何もしないと、転がったまま落ちてダウンする。スティックを入れると立て直す', () => {
   const go = inp => { let s = mk({x: 5000}, {x: 0, y: 5000, vy: 0, ground: false, plat: -2, st: 'tumble', hitstun: 4}); for (let i = 0; i < 200; i++) { s = step(s, [0, i > 8 && i < 12 ? inp : 0]); const f = s.fighters[1]; if (f.ground) return f.st; } return ''; };
