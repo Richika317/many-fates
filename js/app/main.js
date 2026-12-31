@@ -7,7 +7,6 @@ import {FxView} from '../view/fxview.js';
 import {Hud} from '../view/hud.js';
 import * as au from '../../ra/audio.js';
 import {setFine} from '../../ra/cape.js';
-import {hair as HAIR} from '../../ra/girl.js';
 import {STAGES} from '../sim/stage.js';
 import {CHARS} from '../sim/chars.js';
 import {createMatch, step, result, suddenDeath} from '../sim/match.js';
@@ -40,8 +39,6 @@ const useProfiles = () => controls.setProfiles([0, 1, 2, 3].map(i => profiles.ge
 useProfiles();
 const music = createMusic(au, safeStorage);
 let sudden = false, next = null;
-// 髪の作り: 'old' = 前からの髪、'new' = 毛束を曲線で描き直した髪。選んだほうを覚えておく
-const hair = {get: () => HAIR.mode, set(v) { HAIR.mode = v === 'new' ? 'new' : 'old'; try { safeStorage.setItem('mf.hair', HAIR.mode); } catch {} }}; hair.set(new URLSearchParams(location.search).get('hair') || safeStorage.getItem('mf.hair'));
 let state = null, views = [], mode = 'menu', countdown = 0, paused = false, endT = 0, stats = [], slowK = 0, final = null, victory = null;
 const cache = new Map();   // スロットとキャラごとに、読み込んだ見た目を使い回す
 window.__game = {quick() { menu.screen = 'stage'; start(); }, get state() { return state; }, set state(s) { state = s; }, get mode() { return mode; }, cfg, controls, profiles};   // 動作確認用
@@ -53,7 +50,7 @@ const wipe = el('div', 'wipe'); ui.append(wipe);                               /
 const INTRO = 110, COUNT = 150, SLOW = .25;
 function showOverlay(html, onClick) { overlay.innerHTML = html; overlay.hidden = false; overlay.onclick = e => { const b = e.target.closest('button'); if (b && onClick) onClick(b.dataset.a); }; if (mode !== 'count') overlay.querySelector('button')?.focus(); }
 
-const menu = createMenu({ui, cfg, controls, profiles, useProfiles, players, au, music, view, stages, hair, showStage, showOverlay, hideOverlay: () => { overlay.hidden = true; }, onStart: () => start()});
+const menu = createMenu({ui, cfg, controls, profiles, useProfiles, players, au, music, view, stages, showStage, showOverlay, hideOverlay: () => { overlay.hidden = true; }, onStart: () => start()});
 overlay.remove(); ui.append(overlay);
 
 // ---- 試合 ----
@@ -65,7 +62,7 @@ async function start() {
     for (const v of views) v.hide();
     views = [];
     for (let i = 0; i < cfg.count; i++) {
-      const key = i + ':' + cfg.chars[i] + ':' + HAIR.mode;
+      const key = i + ':' + cfg.chars[i];
       if (!cache.has(key)) cache.set(key, await FighterView.create(view.scene, cfg.chars[i], i));
       views.push(cache.get(key)); cache.get(key).setLabel(i, cfg.slots[i].kind === 'cpu' ? 'CPU' : i + 1 + 'P');
     }
