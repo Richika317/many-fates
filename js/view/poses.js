@@ -1,3 +1,4 @@
+import {hingeAll} from './spine.js';
 import {SETS} from '../../ra/motion.js';
 import {LAUNCH_POSE} from './launch.js';
 import {GRAPPLE_POSE} from './grapple.js';
@@ -411,6 +412,9 @@ for (const c of ['astral', 'elfin']) EXTRA[c].clapP = {hips: [0, 0, 0], chest: [
 for (const c of ['astral', 'elfin']) { const K = WIN[c].body; const {M, ...end} = K[K.length - 1][1]; EXTRA[c].win = {...end, K: chain(K, 1)}; }
 // アストラルのもう 1 つの勝ち: 切り払い → クルッ → 下に刺す（10の試練 から。ra/cut2.js）
 EXTRA.astral.winB = winClip(SETS.astral.winS);
+
+// 深くかがむ形は腰から折る（spine.js）。10の試練 から写した弱 4 段と勝ち、丸まって転がる動きはそのまま
+for (const c of ['astral', 'elfin']) hingeAll(EXTRA[c], /^(jab|win|clap|roll|tech|rise|spring|kip|push|help)/);
 
 // 経過フレーム t が入る区間の番号（最後を過ぎたら最後の区間）
 export function segmentAt(segs, t) {

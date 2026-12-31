@@ -12,6 +12,7 @@ import {Gait} from './gait.js';
 import {FLIP, AIR_AIM, flipAt} from './jump.js';
 import {Idler, aimStand} from './stand.js';
 import {Recover, aimSpot} from './recover.js';
+import {Gaze, gazeAt} from './gaze.js';
 import {loopClock, CROUCH_AIM, holdFoot, aimEdge, makeStars, starsUpdate} from './edge.js';
 import {FootLock, FootPlant} from './footlock.js';
 import {Eyes} from './eyes.js';
@@ -37,7 +38,7 @@ const YAW = 1.2;                                  // 横向きから少しだけ
 export const SLOT_COLOR = ['#ff5a5a', '#4f8dff', '#ffc93c', '#4fd07a'];
 
 // 進む速さ → 足の回転の速さ。足が床をすべりにくい値を tools/ugoki.mjs で測って決める
-const LQ = new THREE.Quaternion(), LR = new THREE.Quaternion(), LV = new THREE.Vector3();
+const GT = new THREE.Vector3(), LQ = new THREE.Quaternion(), LR = new THREE.Quaternion(), LV = new THREE.Vector3();
 const PLANT = {idle: 1, crouch: 1, shield: 1, shieldoff: 1, land: 1, hold: 1, grab: 1, throw: 1, stun: 1, break: 1, jumpsquat: 1, turn: 1};
 export const STRIDE = {astral: {dash: .06, walk: .143, walkMax: 13.6}, elfin: {dash: .07, walk: .146, walkMax: 13.8}};
 // 頭の上の札（「1P」や「CPU」）を描く
@@ -323,7 +324,8 @@ export class FighterView {
     this.lastFace = f.face; this.last = {x: f.x, y: f.y};
     this.freeze(f, dt);
     // 表情: 攻撃を受けている間・つかまれている間は、痛そうな顔になる
-    if (this.k.mood) { const h = f.hitstun > 0 && f.st !== 'shield' || /^(held|down|stun|break)$/.test(f.st), o = state && state.fighters.filter(q => q !== f && q.slot !== f.slot && q.st !== 'dead').sort((p, q) => Math.hypot(p.x - f.x, p.y - f.y) - Math.hypot(q.x - f.x, q.y - f.y))[0]; const big = mv && /smash|uspecial/.test(f.move) && mv.hits.length && f.t >= mv.hits[0].f0 - 3 && f.t <= mv.hits[mv.hits.length - 1].f1 + 12; this.k.mood(h ? 'hurt' : big ? 'shout' : 'battle'); if (this.k.eyes) this.k.eyes(h ? OPEN_EYES : (this.eye || (this.eye = new Eyes())).step(frozen ? 0 : dt, {look: o ? (f.y - o.y) / 2600 : 0})); }   // 戦っている間はきりっとした顔、大技では叫ぶ
+    if (this.k.mood) { const h = f.hitstun > 0 && f.st !== 'shield' || /^(held|down|stun|break)$/.test(f.st), o = state && state.fighters.filter(q => q !== f && q.slot !== f.slot && q.st !== 'dead').sort((p, q) => Math.hypot(p.x - f.x, p.y - f.y) - Math.hypot(q.x - f.x, q.y - f.y))[0]; const big = mv && /smash|uspecial/.test(f.move) && mv.hits.length && f.t >= mv.hits[0].f0 - 3 && f.t <= mv.hits[mv.hits.length - 1].f1 + 12; this.k.mood(h ? 'hurt' : big ? 'shout' : 'battle'); if (this.k.eyes) { const G = this.gaze || (this.gaze = new Gaze()), see = !h && !LG && !this.body && !!o && /^(idle|walk|crouch|shield|shieldoff|air|land)$/.test(f.st) && this.key !== 'teeter' && Math.hypot(o.x - f.x, o.y - f.y) < 9000, z = gazeAt(G, this.k, o ? GT.set(o.x / 1000, (o.y + CHARS[o.char].height * .82) / 1000, .35) : null, see, frozen ? 0 : dt);   // 目が先、頭があと
+      this.k.eyes(h ? OPEN_EYES : (this.eye || (this.eye = new Eyes())).step(frozen ? 0 : dt, {look: see ? -z.eyeY : o ? (f.y - o.y) / 2600 : 0, lookX: see ? z.eyeX : 0})); } }   // 戦っている間はきりっとした顔、大技では叫ぶ
     if (gone) g.visible = false; if (warping(f)) g.visible = this.tag.visible = false;   // ワープ中は姿を消す
     // 無敵中は点滅、被弾時は白く光る
     this.flashT = Math.max(0, this.flashT - dt);
