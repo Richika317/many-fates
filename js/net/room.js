@@ -21,7 +21,7 @@ export class Room {
   emit(k, ...a) { if (this.on[k]) this.on[k](...a); }
   wire(l) { l.got = this.now(); l.rtt = 0; l.onmsg = m => { if (this.over || l.dead || !m || typeof m !== 'object') return; l.got = this.now(); if (m.t === 'pi') { l.send({t: 'po', at: m.at}); return; } if (m.t === 'po') { const d = this.now() - m.at; if (d >= 0 && d < 9999) l.rtt = l.rtt ? l.rtt * .7 + d * .3 : d; return; } this.host ? this.hear(l, m) : this.listen(m); this.emit('msg'); }; l.onclose = () => { if (!l.dead) this.lost(l); }; }
   // ---- ホスト ----
-  add(link) { this.wire(link); link.slot = -1; this.links.push(link); }
+  add(link) { if (this.links.includes(link)) return; this.wire(link); link.slot = -1; this.links.push(link); }
   refuse(l, why) { l.send({t: 'no', why}); l.dead = true; this.links = this.links.filter(x => x !== l); setTimeout(() => l.close(), 400); }
   hear(l, m) {
     if (m.t === 'bye') return this.lost(l);

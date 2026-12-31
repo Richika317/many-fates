@@ -18,7 +18,7 @@ export async function openRoom(onlink) {
     const code = newCode(), p = new Peer(HEAD + code, opts());
     const r = await new Promise(ok => { const t = setTimeout(() => ok('net'), 15000); p.on('open', () => { clearTimeout(t); ok(''); }); p.on('error', e => { clearTimeout(t); ok(e.type === 'unavailable-id' ? 'taken' : why(e)); }); });
     if (r === 'taken') { p.destroy(); continue; } if (r) { p.destroy(); throw r; }
-    p.on('connection', c => c.on('open', () => onlink(wrap(c))));
+    const met = new Set(); p.on('connection', c => c.on('open', () => { if (met.has(c.peer)) return; met.add(c.peer); onlink(wrap(c)); }));   // 「つながった」の知らせは 2 回来ることがある。同じ人を 2 人と数えない
     p.on('disconnected', () => { setTimeout(() => { if (!p.destroyed && p.disconnected) p.reconnect(); }, 1500); });   // 中継所と切れても、つながっている人どうしは続けられる
     return {code, close: () => p.destroy()};
   }
