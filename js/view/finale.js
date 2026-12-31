@@ -22,9 +22,9 @@ void main(){vec2 q=vec2((p.x-o.x)*asp,p.y-o.y);float r=length(q),g=atan(q.y,q.x)
   }
   // e: 決まってからの秒。at: 勝った人の胸の位置。人のすぐ後ろに、画面いっぱいの板を立てる
   update(e, cam, at, dt) {
-    const m = this.o, U = m.material.uniforms; m.visible = e >= 0 && e < BURST; if (!m.visible) return;
+    const m = this.o, U = m.material.uniforms; m.visible = e >= 0 && e < BURST || (this.n = (this.n || 0) + 1) < 4; if (!m.visible) return;   // はじめの 3 コマは透明で描いておく（決まる瞬間に、準備で引っかからないように）
     F.set(0, 0, -1).applyQuaternion(cam.quaternion); const d = F.dot(at.clone().sub(cam.position)) + .80, H = Math.tan(cam.fov * Math.PI / 360) * d * 1.06; m.position.copy(cam.position).addScaledVector(F, d); m.quaternion.copy(cam.quaternion); m.scale.set(H * cam.aspect, H, 1);
-    const q = at.clone().project(cam); U.o.value.set(q.x / 1.06, q.y / 1.06); U.asp.value = cam.aspect; U.t.value += dt; U.a.value = Math.min(1, (BURST - e) / .14);
+    const q = at.clone().project(cam); U.o.value.set(q.x / 1.06, q.y / 1.06); U.asp.value = cam.aspect; U.t.value += dt; U.a.value = e < 0 ? 0 : Math.min(1, (BURST - e) / .14);
   }
   end() { this.scene.remove(this.o); this.o.geometry.dispose(); this.o.material.dispose(); }
 }
