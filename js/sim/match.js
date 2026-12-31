@@ -7,7 +7,9 @@ import {CHARS} from './chars.js';
 import {JUMP, QUIT} from './input.js';
 import {clamp, div} from './fix.js';
 
-export const MATCH_FRAMES = 28800;   // 8 分
+export const MATCH_FRAMES = 28800, NO_LIMIT = 1e9;   // 8 分。NO_LIMIT = 制限時間なし
+export const STOCKS = [1, 2, 3, 4, 5], TIMES = [3, 5, 8, 0];   // 選べる決まり（時間は分。0 = なし）
+export const okStocks = v => STOCKS.includes(v) ? v : 3, okTime = v => TIMES.includes(v) ? v : 8;
 const RESPAWN_WAIT = 60;             // 撃墜から復帰までのフレーム
 export const STAR_WAIT = 130;        // 星になる撃墜は約 2 秒かかる
 // 踏み台ジャンプ: 相手の頭のすぐ上でジャンプを押す。after 攻撃のあと使えないフレーム、stun 踏まれた側が動けないフレーム
@@ -19,9 +21,9 @@ const NOSTOMP = {dead: 1, revive: 1, ledge: 1, held: 1, hold: 1, throw: 1, getup
 export const REVIVE = {drop: 30, max: 300, inv: 120, least: 60, gap: 1700, from: 2600};
 
 // duel: 2 人だけの試合。受けるダメージが 1.2 倍（原作の 1on1 と同じ。吹っ飛びやガードには影響しない）
-export function createMatch({stage, stocks, players, duel = false}) {
+export function createMatch({stage, stocks, players, duel = false, time = 8}) {
   const st = STAGES[stage];
-  return {frame: 0, timer: MATCH_FRAMES, stageId: stage, duel, over: false, res: null, events: [], projs: [], pid: 0,
+  return {frame: 0, timer: time === 0 ? NO_LIMIT : time * 3600, stageId: stage, duel, over: false, res: null, events: [], projs: [], pid: 0,
     fighters: players.map((p, i) => newFighter(i, p.char, st.spawns[i], stocks))};
 }
 
@@ -218,7 +220,7 @@ export function stepMut(s, inputs) {
   resolveGrabs(s, inputs, prev);
   stepProjectiles(s, b);
   for (const f of s.fighters) if (f.st !== 'dead' && (f.x < b.x0 || f.x > b.x1 || f.y < b.y0 || (f.y > b.y1 && (f.st === 'hitstun' || f.st === 'tumble')))) knockOut(f, s);   // 上は、吹っ飛ばされている間だけ撃墜
-  s.timer--;
+  if (s.timer < NO_LIMIT) s.timer--;
   if (s.fighters.length > 1) {
     const alive = s.fighters.filter(f => f.stocks > 0);
     if (alive.length === 1) s.res = {type: 'win', slot: alive[0].slot};

@@ -36,3 +36,10 @@ for (const n of [2, 4]) test(`部屋: ${n}人の試合が、全員同じにな�
 test('部屋: 試合中に抜けると、2人なら残った人の勝ち', () => { const w = new World({loss: 0}), h = w.host(), a = w.join(h); w.step(100); h.start(); w.step(60); const {P} = match(w, [h, a], 1500, (T, P) => { if (T === 300) { a.leave(); P[1].dead = true; } }); assert.deepEqual(P[0].res, {type: 'win', slot: 0}); });
 test('部屋: 3人のとき1人が切れても、残りの2人で続き、同じ試合のまま', () => { const w = new World(), h = w.host(), a = w.join(h), b = w.join(h); w.step(200); h.start(); w.step(60); const {P} = match(w, [h, a, b], 1500, (T, P) => { if (T === 300) { const d = P.find(p => p.r === a); a.leave(); d.dead = true; } }); const A = P[0], B = P[2], m = Math.min(A.hs.length, B.hs.length); assert.ok(m > 600 || A.res); assert.deepEqual(A.hs.slice(0, m), B.hs.slice(0, m)); });
 test('計算の指紋: 何度調べても同じ', () => { const a = simId(); assert.ok(a > 0); assert.equal(simId(), a); });
+test('部屋を作った人が決めた制限時間とストックが、参加した人にも届く。おかしな値は直す', () => {
+  const r = new Room({host: true, name: 'a', char: 'astral', sim: 1, now: () => 0}); r.set({stocks: 5, time: 3}); assert.equal(r.info.stocks, 5); assert.equal(r.info.time, 3);
+  r.set({time: 0}); assert.equal(r.info.time, 0); r.set({stocks: 99}); assert.equal(r.info.stocks, 3);
+  const g = new Room({host: false, name: 'b', char: 'elfin', sim: 1, now: () => 0, link: {send() {}, close() {}}});
+  g.link.onmsg({t: 'room', q: 1, you: 1, info: {...r.info, stocks: 4, time: 5, players: [{name: 'a', char: 'astral'}, {name: 'b', char: 'elfin'}]}}); assert.equal(g.info.stocks, 4); assert.equal(g.info.time, 5);
+  g.link.onmsg({t: 'room', q: 2, you: 1, info: {...r.info, stocks: -3, time: 77, players: [{name: 'a', char: 'astral'}, {name: 'b', char: 'elfin'}]}}); assert.equal(g.info.stocks, 3); assert.equal(g.info.time, 8);
+});

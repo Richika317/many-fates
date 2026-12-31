@@ -30,7 +30,7 @@ const fx = new FxView(view.scene);
 const size = () => { const s = view.resize(); fx.resize(s.h, s.pr); }; addEventListener('resize', size); size();
 
 // 参加する人数（2〜4）と、枠ごとの設定。kind: human = 人が操作 / cpu = コンピューター、lv: CPU の強さ 1〜9
-const cfg = {count: 2, slots: [{kind: 'human', char: 'astral', lv: 3}, {kind: 'cpu', char: 'elfin', lv: 3}, {kind: 'cpu', char: 'astral', lv: 3}, {kind: 'cpu', char: 'elfin', lv: 3}], stocks: 3, stage: 'altar',
+const cfg = {count: 2, slots: [{kind: 'human', char: 'astral', lv: 3}, {kind: 'cpu', char: 'elfin', lv: 3}, {kind: 'cpu', char: 'astral', lv: 3}, {kind: 'cpu', char: 'elfin', lv: 3}], stocks: 3, time: 8, stage: 'altar',
   get chars() { return this.slots.slice(0, this.count).map(s => s.char); }, set chars(list) { list.forEach((c, i) => { this.slots[i].char = c; }); }};
 const players = () => cfg.slots.slice(0, cfg.count);
 let cpus = [];
@@ -55,9 +55,9 @@ function showOverlay(html, onClick) { overlay.innerHTML = html; overlay.hidden =
 // 通信対戦。net: 部屋にいて試合をしている間だけ入る {room, play}。keep: 部屋に入る前の、1 台用の設定
 let net = null, keep = null;
 const online = createOnline({storage: safeStorage, view, showStage, au,
-  onStart: room => { const I = room.info; if (!keep) keep = {count: cfg.count, slots: cfg.slots.map(s => ({...s})), stocks: cfg.stocks, stage: cfg.stage}; cfg.count = I.players.length; cfg.stocks = I.stocks; cfg.stage = I.stage; I.players.forEach((p, i) => { cfg.slots[i] = {kind: 'net', char: p.char, name: p.name, lv: 3}; }); net = {room, g: I.g, play: null}; start(); },
+  onStart: room => { const I = room.info; if (!keep) keep = {count: cfg.count, slots: cfg.slots.map(s => ({...s})), stocks: cfg.stocks, time: cfg.time, stage: cfg.stage}; cfg.count = I.players.length; cfg.stocks = I.stocks; cfg.time = I.time; cfg.stage = I.stage; I.players.forEach((p, i) => { cfg.slots[i] = {kind: 'net', char: p.char, name: p.name, lv: 3}; }); net = {room, g: I.g, play: null}; start(); },
   onLobby: () => { if (net) { net = null; toMenu('room'); } restore(); }, onEnd: () => { const was = !!net; net = null; restore(); if (was || menu.screen === 'room') toMenu('online'); else menu.redraw(); }});
-function restore() { if (!keep) return; cfg.slots.splice(0, 4, ...keep.slots); cfg.count = keep.count; cfg.stocks = keep.stocks; cfg.stage = keep.stage; keep = null; }
+function restore() { if (!keep) return; cfg.slots.splice(0, 4, ...keep.slots); cfg.count = keep.count; cfg.stocks = keep.stocks; cfg.time = keep.time; cfg.stage = keep.stage; keep = null; }
 // 枠の呼び名。通信対戦では、その人の名前（記号は取り除いてある）
 const nameOf = i => cfg.slots[i].kind === 'cpu' ? 'CPU Lv.' + cfg.slots[i].lv : cfg.slots[i].kind === 'net' && cfg.slots[i].name !== 'ななし' ? cfg.slots[i].name : i + 1 + 'P';
 const netbar = el('div', 'netbar', '<span></span><button>やめる</button>'), netwait = el('div', 'netwait', '通信を待っています…'); netbar.hidden = netwait.hidden = true; ui.append(netbar, netwait);
@@ -94,7 +94,7 @@ async function start() {
   overlay.hidden = true;
   showStage(cfg.stage); stats = cfg.chars.map(() => ({taken: 0, falls: 0}));
   cpus = players().map((p, i) => p.kind === 'cpu' ? new CpuLine(p.lv, (Math.random() * 1e9 | 0) + i, i, !MANUAL) : null);
-  state = createMatch({stage: cfg.stage, stocks: cfg.stocks, players: cfg.chars.map(c => ({char: c})), duel: cfg.chars.length === 2});
+  state = createMatch({stage: cfg.stage, stocks: cfg.stocks, time: cfg.time, players: cfg.chars.map(c => ({char: c})), duel: cfg.chars.length === 2});
   if (N) N.play = N.room.begin(0, state); before = null;
   setFine(cfg.chars.length > 2);   // 3 人以上のときは布の計算を軽くする
   fx.views = views; fx.clear(); fx.warm(view); view.snap(); hud.start(state, players().map((p, i) => nameOf(i))); hud.box.classList.remove('fin');

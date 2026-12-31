@@ -133,7 +133,10 @@
 .rbtn{display:flex;gap:10px;flex-wrap:wrap}.overlay .rbtn button{min-width:0;margin:0!important;padding:14px 22px}
 .res.draw .rbg{left:-8vh;opacity:.86}.res.draw .rmain{inset:0 20vw}
 
-@media (max-width:1000px){.opts .dim,.opts>span:not(.chip){display:none}.msg{width:26vw}.msg small{display:none}}
+/* オンラインの部屋: 決まりが 3 つ並ぶので、細くつめる */
+.top .back{white-space:nowrap}.top:has([data-net^='time']) .seg button{min-width:34px;padding:.5em .62em}.top:has([data-net^='time']) h2{gap:10px;white-space:nowrap}
+@media (max-width:1180px){.top:has([data-net^='time']) .opts>span{display:none}}
+@media (max-width:1000px){.top:has([data-net^='time']) h2{flex-direction:column;align-items:flex-start;gap:1px}.top:has([data-net^='time']) .copy{padding:.25em .8em}.top:has([data-net^='time']) .seg button{min-width:26px;padding:.5em .45em}.opts{gap:7px}.opts .seg{margin-right:7px}.opts .seg button{min-width:32px;padding:.5em .6em}.top:has([data-k]) h2{display:none}.opts .dim{display:none}.back{padding:0 28px 0 18px;white-space:nowrap}.msg{width:26vw}.msg small{display:none}}
 @media (prefers-reduced-motion:reduce){.menu *,.res *{animation:none!important;transition:none!important}}
 
 /* 決着の文字は上へ寄せて、勝った人をかくさない */

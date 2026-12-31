@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import {SLOT_COLOR} from '../view/fighterview.js';
 import {STAGES} from '../sim/stage.js';
+import {STOCKS, TIMES} from '../sim/match.js';
 import {CHARS} from '../sim/chars.js';
 import {openKeyConfig} from './keyconfig.js';
 
@@ -22,7 +23,7 @@ export function createMenu({ui, cfg, controls, profiles, useProfiles, players, a
   const box = document.createElement('div'); ui.append(box);
   let screen = 'title', active = 0, shots = null, T = 0, padWas = {}, padAt = 0, picked = -1;
   const who = (p, i) => p.kind === 'cpu' ? 'CPU' : i + 1 + 'P', M = {};
-  const seg = (k, vals, unit) => `<div class="seg" role="group">${vals.map(v => `<button data-k="${k}" data-v="${v}" class="${cfg[k] === v ? 'on' : ''}">${v}${unit}</button>`).join('')}</div>`;
+  const seg = (k, vals, unit) => `<div class="seg" role="group">${vals.map(v => `<button data-k="${k}" data-v="${v}" class="${cfg[k] === v ? 'on' : ''}">${k === 'time' && !v ? 'なし' : v + unit}</button>`).join('')}</div>`;
   const top = (back, title, right = '') => `<header class="top"><button class="back" data-go="${back}">もどる</button><h2>${title}</h2><div class="opts">${right}</div></header>`;
 
   const DRAW = {
@@ -41,7 +42,7 @@ export function createMenu({ui, cfg, controls, profiles, useProfiles, players, a
           <div class="ctl"><div class="seg"><button data-kind="${i}:human" class="${p.kind === 'human' ? 'on' : ''}">人</button><button data-kind="${i}:cpu" class="${p.kind === 'cpu' ? 'on' : ''}">CPU</button></div>
           ${p.kind === 'cpu' ? `<div class="lv" aria-label="CPUのつよさ"><span>つよさ <b>${p.lv}</b></span><div>${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button data-lvset="${i}:${n}" class="${n <= p.lv ? 'on' : ''}" aria-label="つよさ ${n}"></button>`).join('')}</div></div>`
             : `<div class="cfg"><select data-prof="${i}" aria-label="使う操作設定">${profiles.names().map(n => `<option ${n === profiles.selected(i) ? 'selected' : ''}>${n}</option>`).join('')}</select><button data-cfg="${i}">変更</button></div>`}</div></div></div></section>`;
-      return top('home', 'ファイターを選ぶ', `<span>人数</span>${seg('count', [2, 3, 4], '人')}<span>ストック</span>${seg('stocks', [2, 3], '')}<span class="dim">制限時間 8分</span>`)
+      return top('home', 'ファイターを選ぶ', `<span>人数</span>${seg('count', [2, 3, 4], '人')}<span>ストック</span>${seg('stocks', STOCKS, '')}<span>時間</span>${seg('time', TIMES, '分')}`)
         + `<div class="lanes n${cfg.count}">${P.map(lane).join('')}</div><svg class="threads" aria-hidden="true"></svg>
         <footer class="base"><p class="msg" style="--c:${SLOT_COLOR[active]}"><b>${who(P[active], active)}</b>のファイターを選んでください${hum === 0 ? '<small>全員CPUなので観戦になります</small>' : hum > 1 && need > 0 ? `<small>コントローラーがあと${need}台必要です</small>` : ''}</p>
         <div class="roster">${Object.keys(CHARS).map(c => `<button class="tile ${P[active].char === c ? 'on' : ''}" data-pick="${c}" style="--c:${SLOT_COLOR[active]}"><img src="./img/fc_${c}.webp" alt=""><b>${CHARS[c].name}</b></button>`).join('')}</div>

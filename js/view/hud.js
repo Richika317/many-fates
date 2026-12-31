@@ -6,7 +6,7 @@ import {SLOT_COLOR} from './fighterview.js';
 
 const P = new THREE.Vector3();
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
-export const clock = timer => { const s = Math.ceil(Math.max(0, timer) / 60); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+export const clock = timer => { if (timer >= 1e9) return ''; const s = Math.ceil(Math.max(0, timer) / 60); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 // ％が高いほど白 → 黄 → 赤 → 暗い赤
 export const dmgColor = d => { const p = d / 10; return p < 40 ? '#ffffff' : p < 80 ? '#ffe27a' : p < 120 ? '#ff9a4a' : p < 170 ? '#ff5a4a' : '#d0203a'; };
 
