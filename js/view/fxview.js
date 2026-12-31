@@ -83,7 +83,7 @@ export class FxView {
     }
     else if (e.k === 'freeze') { p.y += .8; this.v.quad('ring', 'ice', p, 1, 1, 0, .34); for (let i = 0; i < 16; i++) this.v.spark(p, Math.random() * 6.3, 4 + Math.random() * 7, 'ice'); au.sfx('frost', {v: .9}); }
     else if (e.k === 'thaw') { this.v.quad('star', 'ice', p, .8, .8, .3, .2, null, 8); for (let i = 0; i < 22; i++) this.v.spark(p, Math.random() * 6.3, 4 + Math.random() * 9, 'ice'); this.fx.shards?.({x: p.x, y: p.y - .8, z: 0}, {n: 12, r: .5, h: 1.4, s: 1, v: 5, life: .7}); au.sfx('shatter', {v: .8}); }
-    else if (e.k === 'burst') { this.v.quad('ring', 'staff', p, 1.4, 1.4, 0, .36); this.v.dust(new THREE.Vector3(p.x, p.y - .9, 0), 10, {v: 6, size: .4}); }
+    else if (e.k === 'burst') { this.v.quad('ring', 'staff', p, 2.2, 2.2, 0, .42); this.v.quad('lines', 'staff', p, 2.4, 2.4, 0, .24); this.v.dust(new THREE.Vector3(p.x, p.y - .9, 0), 18, {v: 9, size: .5}); this.shake = Math.max(this.shake, .4); }
     else if (e.k === 'counter') { this.v.impact(p, Math.PI / 2, .8, 'light'); this.shake = Math.max(this.shake, .4); au.sfx('jguard', {v: .9}); }
     else if (e.k === 'sdi') { const X = Math.floor(e.v / 3) - 1, Y = e.v % 3 - 1, o = new THREE.Vector3(p.x - X * .6, p.y - Y * .6, .5); this.v.streak(o, p.clone().setZ(.5), 'guard', .16, .2); this.v.quad('ring', 'guard', p, .25, .7, 0, .16); au.sfx('dodge', {v: .3, rate: 1.7}); }   // ずらし: 動いたぶんだけ水色の筋が走る
     else if (e.k === 'di') { const f = state.fighters[e.slot], a = Math.atan2(f.vy, f.vx), o = new THREE.Vector3(p.x, p.y, .5); this.v.streak(o, o.clone().add(new THREE.Vector3(Math.cos(a) * 1.7, Math.sin(a) * 1.7, 0)), 'guard', .10, .3); this.v.quad('ring', 'guard', p, .5, 1.1, 0, .22); }   // ベク変: 変えた後の飛ぶ向きへ水色の筋

@@ -112,5 +112,5 @@ export const PROJ = {
   // freeze: 凍る確率（％）。
   icebolt: {vx: 200, life: 48, r: 400, y: 1000, off: 850, dmg: 70, angle: 48, kb: 34, kbg: 60, freeze: 10},
   // stay: 当たっても消えない。multi: gap フレームごとに当て、相手を自分と一緒に運ぶ。end: 消えるときの一撃
-  tornado: {vx: 80, life: 72, r: 800, y: 900, off: 1100, dmg: 14, angle: 70, kb: 20, kbg: 0, stay: true, multi: {gap: 7, stun: 12}, end: {dmg: 60, angle: 52, kb: 66, kbg: 74}},
+  tornado: {vx: 80, life: 72, r: 800, y: 900, off: 1100, dmg: 14, angle: 70, kb: 20, kbg: 0, stay: true, multi: {gap: 7, stun: 12}, end: {dmg: 90, angle: 48, kb: 80, kbg: 80, hl: 150}},
 };

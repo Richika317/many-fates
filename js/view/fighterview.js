@@ -8,6 +8,8 @@ import {CHARS} from '../sim/chars.js';
 import {MOVES, GRABS, THROWS} from '../sim/moves.js';
 import {intangible, warping, GUARD, DASH_INIT} from '../sim/fighter.js';
 import {POSE_OF, EXTRA, segmentAt} from './poses.js';
+import {Gait} from './gait.js';
+import {Idler, aimStand} from './stand.js';
 import {loopClock, CROUCH_AIM, holdFoot, aimEdge, makeStars, starsUpdate} from './edge.js';
 import {FootLock, FootPlant} from './footlock.js';
 import {Eyes} from './eyes.js';
@@ -115,11 +117,12 @@ export class FighterView {
     const air = !f.ground;
     if (f.st === 'hitstun' || f.st === 'tumble') return this.hurt(f);
     if (f.st === 'idle' && f.tt === 1) return {key: 'teeter', seg: {pose: 'teeterK', rate: 99}};   // 崖ぎわでよろける
-    if (f.st === 'walk') { return {key: 'walk', seg: {pose: 'jogP', rate: 14}}; }
+    if (f.st === 'walk') { return {key: 'walk', seg: {pose: 'walkS', rate: 14}}; }
     if (f.st === 'idle' && Math.abs(f.vx) > 45 && f.vx * f.face > 0 || f.st === 'turn') return {key: 'brake', seg: {pose: 'brakeP', rate: 30}};
     if (f.st === 'jumpsquat') return {key: 'squat', seg: {pose: 'crouchJ', rate: 75}};
     if (f.st === 'air') { const v = f.vy, p = f.help ? 'helpP' : this.twirl > .15 ? 'twirlP' : f.ff ? 'diveP' : v > 70 ? 'riseP' : v > -50 ? 'crestP' : 'fallP'; return {key: p, seg: {pose: p, rate: p === 'helpP' ? 10 : p === 'riseP' ? 75 : p === 'twirlP' ? 24 : p === 'diveP' ? 16 : 8}}; }   // 上昇の形は一瞬で決まり、あとはゆっくり変わる
     if (f.st === 'dash' && f.t < DASH_INIT) return {key: 'step:' + f.face, seg: {pose: 'stepK', rate: 99}};
+    if (f.st === 'idle' && this.fid) return {key: this.fid, seg: {pose: this.fid, rate: 99}};   // 立っている間の仕草
     const pose = f.st === 'jumpsquat' ? 'land' : f.st === 'land' ? 'land' : f.st === 'turn' ? 'stop' : f.st === 'dash' ? 'run' : air ? (f.vy > 0 ? 'jump' : 'fall') : 'idle';
     return {key: pose, seg: {pose, rate: pose === 'land' ? 26 : 12}};
   }
@@ -182,6 +185,7 @@ export class FighterView {
     if (on) { const r = this.h * (.3 + .32 * f.sh / GUARD.max), u = b.material.uniforms; this.bt += dt; b.scale.setScalar(r); b.position.set(f.x / 1000, f.y / 1000 + this.h * .5, 0); u.t.value = this.bt; u.hit.value = f.hitstun > 0 || f.hitlag > 0 ? .8 : 0; u.low.value = f.sh < GUARD.max * .25 ? 1 : 0; }
     const reach = f.st === 'attack' && /^jab/.test(f.move) && f.move + f.t !== this.lastAt; this.lastAt = f.move + f.t;   /* 弱は速いので、当たる姿勢まで進めてから止める */ const frozen = f.hitlag > 0 && !reach, adt = frozen ? 0 : dt; if (!frozen) this.lastLag = 0;
     if (this.landT > 0) this.landT -= adt;
+    if (!this.idler) this.idler = new Idler(f.slot); this.fid = this.idler.update(f.st === 'idle' && !LG && f.tt !== 1 && Math.abs(f.vx) < 4 && !(this.landT > 0), adt, f.char);
     const {key, seg} = this.choose(f);
     if (key !== this.key) {
       if (!this.blend) this.blend = new Blend(this.k.nodes); if (this.key) this.blend.start(blendTime(f, key)); this.key = key; this.rig.pose(seg.pose, seg.rate || 12);
@@ -254,7 +258,7 @@ export class FighterView {
     if (this.off) { g.position.x += this.off.x; g.position.y += this.off.y; g.position.z += this.off.z; }
     this.tag.position.set(f.x / 1000, f.y / 1000 + this.h + .5, .2);
     // 歩きは小さな歩幅、ダッシュは全力の走り。足の回転を進む速さに合わせる
-    const S = STRIDE[f.char], sp = f.st === 'dash' ? Math.abs(f.vx) * S.dash : Math.min(S.walkMax, Math.abs(f.vx) * S.walk), step = f.st === 'dash' && f.t < DASH_INIT, free = (f.st === 'idle' || f.st === 'walk' || f.st === 'dash') && !step;
+    const S = STRIDE[f.char], sp = f.st === 'dash' ? Math.abs(f.vx) * S.dash : Math.min(S.walkMax, Math.abs(f.vx) * S.walk), step = f.st === 'dash' && f.t < DASH_INIT, free = (f.st === 'idle' || f.st === 'dash') && !step;
     if (step) this.rig.ph = Math.PI * 1.02;   // 走り出しの最後に着く左足から、走りの 1 歩目につなぐ
     const p = this.last || {x: f.x, y: f.y}, i = adt > 0 ? 1 / adt / 1000 : 0, c = THREE.MathUtils.clamp;
     const opt = {speed: free ? sp : 0, air: f.ground ? 0 : -f.vy * .06, free, ground: (LG ? LG.u > .7 : f.ground) && !this.body,
@@ -286,6 +290,7 @@ export class FighterView {
     if (!vic && this.rw > 0 && this.gripP) { this.gripP.x += f.face * adt * 1.2 * (f.st === 'throw' ? 1 : 0); reachL(N, this.gripP, this.rw * this.rw); }
     const gid = f.st === 'throw' ? f.dk.slice(1) : f.st === 'hold' ? f.pc > 0 ? 'pummel' : 'hold' : f.st === 'grab' ? 'grab' : ''; if (gid) weaponDir(f.char, gid, gid === 'grab' ? grabClock(f) : gid === 'pummel' ? GRABS[f.char].pummelGap - f.pc : f.st === 'throw' ? throwClock(f.char, gid, f.t) : f.t, gid === 'b' && f.partner < 0 ? f.face : f.face * (gid === 'b' ? 1 - 2 * turnAt('b', throwClock(f.char, 'b', f.t)) : 1), this.wd || (this.wd = new THREE.Vector3()));
     if (ramp('gd', !!gid, 7) > 0) point(N, this.wd, this.gd * this.gd * (3 - 2 * this.gd)); dangle(N, f.face, ramp('dg', !!a, 12));
+    aimStand(N, f.char, 'idle', f.face, ramp('iw', this.key === 'idle' || this.key === this.fid, 7)); aimStand(N, f.char, 'walk', f.face, ramp('ww', this.key === 'walk', 9));
     if (ramp('cw', this.key === 'crouch', 9) > 0) { const q = CROUCH_AIM[f.char]; point(N, (this.cd || (this.cd = new THREE.Vector3())).set(q[0] * f.face, q[1], q[2] * f.face).normalize(), this.cw * this.cw * (3 - 2 * this.cw)); }
     // もがく: つかまれている間は脚をばたつかせる
     if (a && a.st === 'hold') { const q = state.frame * .33, s = Math.sin(q) * .34, e = Math.sin(q - .9) * .4; for (const [k, d] of [['legR', s], ['legL', -s], ['shinR', Math.max(0, e)], ['shinL', Math.max(0, -e)]]) if (N[k]) N[k].rotateX(d); }
@@ -296,9 +301,10 @@ export class FighterView {
     if (this.shield) this.holdShield(f, ds, adt, N);
     // 歩き・走りの間は、着いた足を床に止める
     if (!this.feet) this.feet = new FootLock(this.k.nodes);
-    if (f.ground && !step && (f.st === 'dash' || f.st === 'walk') && this.lastFace === f.face) this.feet.update(f.y / 1000, f.face, adt > 0); else this.feet.reset();
+    if (f.ground && !step && f.st === 'dash' && this.lastFace === f.face) this.feet.update(f.y / 1000, f.face, adt > 0); else this.feet.reset();
     const own = syn && (syn.plant === false || syn.hop && this.k.root.position.y > .01), PL = !LG && !hop && !own && this.key !== 'teeter' && f.ground && !this.body && Math.abs(this.roll) < .05 && !this.off && (f.st === 'attack' || PLANT[f.st]) && !(f.st === 'idle' && this.landT > .2 && Math.abs(f.vx) > 60); if (!this.plant) this.plant = new FootPlant(N, this.k.base && this.k.base.ft); const lift = f.char === 'astral' && f.st === 'attack' && (f.move === 'fsmash' && f.t >= 18 && f.t < 27 || f.move === 'dsmash' && f.t >= 17 && f.t < 26); this.plant.free = lift ? 'L' : '';   // 振りかぶりで前足を高く上げる
     this.plant.update(f.y / 1000, f.face, PL, adt || (frozen ? 0 : dt));
+    if (!this.gait) this.gait = new Gait(N, this.k.base && this.k.base.ft); if (!LG) this.stepped = this.gait.update(f.y / 1000, f.face, this.key === 'walk' && f.ground && !frozen, this.last && this.lastFace === f.face ? (f.x - this.last.x) / 1000 * f.face : 0, Math.abs(f.vx), adt);
     this.tw1 = Math.max(0, Math.min(1, (this.tw1 || 0) + (this.key === 'teeter' ? 8 : -12) * dt)); if (this.key === 'teeter') { holdFoot(N, f, this.tw1); aimEdge(N, this.rig, f, this.tw1); }
     starsUpdate(this.stars, f.st === 'stun', N, f.face, frozen ? 0 : dt);
     if (!this.step) this.step = new Step(N); if (!frozen) this.step.update(f.y / 1000, PL && !lift && f.st === 'attack' && f.t > 1, adt); this.blend.keep(frozen || !adt || blendTime(f, this.key) === 0 ? 0 : .62 * Math.min(3, adt * 60), f.st === 'attack');

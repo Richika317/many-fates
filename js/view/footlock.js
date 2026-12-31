@@ -5,7 +5,7 @@ const NEAR = .035, HEEL = .2, OUT = 9;   // 着いたとみなす高さ、かか
 const v = () => new THREE.Vector3(), Q = () => new THREE.Quaternion();
 const H = v(), K = v(), A = v(), T = v(), a = v(), b = v(), ax = v(), q = Q(), pq = Q(), fq = Q(), Z = new THREE.Vector3(0, 0, 1);
 // 骨 o を、世界の向きで r だけ回す
-function turn(o, r) { o.parent.getWorldQuaternion(pq); q.copy(pq).invert().multiply(r).multiply(pq); o.quaternion.premultiply(q); o.updateMatrixWorld(true); }
+export function turn(o, r) { o.parent.getWorldQuaternion(pq); q.copy(pq).invert().multiply(r).multiply(pq); o.quaternion.premultiply(q); o.updateMatrixWorld(true); }
 // 2 本の骨（もも・すね）を曲げ直して、足首を t へ持っていく
 export function solveLeg(leg, shin, foot, t) {
   leg.getWorldPosition(H); shin.getWorldPosition(K); foot.getWorldPosition(A);

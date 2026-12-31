@@ -9,6 +9,7 @@ import {CUT, KSP, winClip} from '../../ra/cut2.js';
 import {STAFF4} from '../../ra/staff4.js';
 import {LEDGE_POSE} from './ledge.js';
 import {EDGE_POSE, CROUCH_POSE} from './edge.js';
+import {STAND, FIDGET_POSE, WALK_POSE} from './stand.js';
 // 技ごとのポーズの並び。対戦の計算が出した「どの技の何フレーム目か」から、見た目のポーズを選ぶ
 // 書式は 10の試練 と同じ: 関節ごとに [x, y, z]（度）。x: + で前へ倒れる / 腕と脚は - で前へ上がる、
 // fore は - で曲がる、shin は + で曲がる、z は横へ開く。Y: 体の上下、T: 武器を回す速さ
@@ -208,10 +209,8 @@ for (const c of ['astral', 'elfin']) {
   E.hurtD = hurtOf({...lg, hips: [30, 0, 0], chest: [44, 0, 0], head: [40, 0, 0], armR: [-30, 0, -40], foreR: [-40, 0, 0], armL: [-30, 0, 40], foreL: [-40, 0, 0]}, {...lg, hips: [38, 0, 0], chest: [48, 0, 0], head: [10, 0, 0], armR: [-100, 0, -40], foreR: [-30, 0, 0], armL: [-100, 0, 40], foreL: [-30, 0, 0]});
   // 吹っ飛び中: 力が抜け、手足がばらばらに流れる
   E.tumbleP = {hips: [-14, 10, 0], chest: [-22, 12, 6], head: [-24, 14, 10], armR: [-120, 0, -34], foreR: [-24, 0, 0], armL: [-76, 0, 50], foreL: [-60, 0, 0], legR: [-50, 0, -10], shinR: [64, 0, 0], legL: [8, 0, 12], shinL: [22, 0, 0]};
-  // 構え（待機）: 半身でひざをゆるめ、いつでも動ける姿勢。わきは閉じ、顔は相手へ向ける。bob: ひざで軽く弾む大きさ
-  E.idle = staff
-    ? {bob: 1.9, hips: [4, -20, 0], chest: [6, -10, 0], head: [-8, 26, 0], legR: [14, 0, -9], shinR: [28, 0, 0], legL: [-30, 0, 9], shinL: [36, 0, 0], armL: [-30, 0, 6], foreL: [-66, 0, 0]}
-    : {bob: 2.5, hips: [9, -26, 0], chest: [11, -14, 0], head: [-16, 36, 0], legR: [20, 0, -11], shinR: [34, 0, 0], legL: [-42, 0, 11], shinL: [48, 0, 0], armR: [-16, 0, -14], foreR: [-58, 0, 0], handR: [44, 0, 0], armL: [-34, 0, 4], foreL: [-78, 0, 0]};
+  // 待機は stand.js（本家のマルスとパルテナ）
+  E.idle = STAND[c];
   // 歩き: 構えをほどいて、上体を少し前へ
   E.walkP = staff
     ? {hips: [5, 0, 0], chest: [6, 0, 0], head: [-9, 0, 0], legR: [-4, 0, -4], shinR: [8, 0, 0], legL: [-4, 0, 4], shinL: [8, 0, 0], armL: [2, 0, 12], foreL: [-36, 0, 0]}
@@ -345,7 +344,7 @@ for (const c of ['astral', 'elfin']) {
     const hold = p(-10, -20, -14, L(8, 12, -18, 26)), hit = p(38, 34, -42, L(-34, 112, -98, 104)); E.dsmashK = {sync: 1, K: [[F(c * .5), p(10, 8, -16, L(-10, 40, -36, 52))], [F(c), hold], [F(a - 5), p(-12, -24, -18, L(12, 8, -22, 30))], [F(a), hit], [F(a + 4), {...hit, hips: [42, -8, 0], chest: [36, -8, 0]}], [F(a + 18), hit], [F(T - 5), p(14, 12, -20, L(-14, 54, -44, 58))], [F(T + 1), rest]]}; }
   // 剣の先に刺さって運ばれる体: 腹で「く」の字に折れ、手足は下へ垂れる
   E.tipP = {hips: [26, 0, 0], chest: [40, 6, 4], head: [24, 6, 8], armR: [-36, 0, -22], foreR: [-20, 0, 0], armL: [-46, 0, 18], foreL: [-16, 0, 0], legR: [-16, 0, -7], shinR: [34, 0, 0], legL: [4, 0, 9], shinL: [44, 0, 0]};
-  Object.assign(E, bodyClips(staff), LEDGE_POSE, EDGE_POSE(c), CROUCH_POSE(c), GRAPPLE_POSE(c), LAUNCH_POSE);
+  Object.assign(E, bodyClips(staff), LEDGE_POSE, EDGE_POSE(c), CROUCH_POSE(c), FIDGET_POSE(c), WALK_POSE(c), GRAPPLE_POSE(c), LAUNCH_POSE);
   // 止めの間も体は流れ続ける: 同じ姿勢が続くコマは、振ってきた向きへ少し行き過ぎてから戻す（完全な静止をなくす）
   const LM = {fore: [-150, 5], shin: [-3, 140], leg: [-125, 35], hand: [-80, 110], head: [-50, 50], chest: [-35, 60]};
   for (const k in E) {
