@@ -19,7 +19,7 @@ import {Profiles} from './profiles.js';
 import {createMenu} from './menu.js';
 import {createMusic} from './music.js';
 import {createOnline} from './online.js';
-import {Victory, SHOW} from '../view/victory.js';
+import {Victory} from '../view/victory.js';
 
 const $ = id => document.getElementById(id), ui = $('ui');
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
@@ -48,6 +48,7 @@ window.__game = {get net() { return net; }, get online() { return online; }, qui
 const overlay = el('div', 'overlay'); overlay.hidden = true; ui.append(overlay);
 const splash = el('div', 'splash'); splash.hidden = true; ui.append(splash);   // 試合前の「誰 対 誰」
 const flash = el('div', 'koflash'); ui.append(flash);                          // 撃墜の瞬間の光
+const bigname = el('div', 'bigname'); bigname.hidden = true; ui.append(bigname);   // 勝ちポーズが決まった瞬間に出る名前
 const wipe = el('div', 'wipe'); ui.append(wipe);                               // 場面を切り替えるときの白い光
 const INTRO = 110, COUNT = 150, SLOW = .25;
 function showOverlay(html, onClick) { overlay.innerHTML = html; overlay.hidden = false; overlay.onclick = e => { const b = e.target.closest('button'); if (b && onClick) onClick(b.dataset.a); }; if (mode !== 'count') overlay.querySelector('button')?.focus(); }
@@ -107,7 +108,7 @@ async function start() {
   hud.box.classList.add('pre'); au.sfx('ready', {v: .7});
   sudden = false; mode = 'count'; countdown = INTRO + COUNT; paused = false; loop.reset();
 }
-function endVictory() { if (victory) victory.end(); victory = null; }
+function endVictory() { bigname.hidden = true; if (victory) victory.end(); victory = null; }
 function toMenu(to = 'chars') { endVictory(); netbar.hidden = netwait.hidden = true; mode = 'menu'; overlay.hidden = true; splash.hidden = true; hud.hide(); for (const v of views) v.hide(); state = null; menu.show(to); music.menu(to); }
 // 決着のあと: 白い光で場面を切り替え、勝った人が勝ちポーズを取る。決まったところで成績を並べる
 const winner = () => { const r = final && result(final); return r && r.type === 'win' ? r.slot : -1; };
@@ -115,11 +116,11 @@ const order = () => [...final.fighters].sort((a, b) => (b.slot === winner()) - (
 function celebrate() {
   wipe.classList.remove('on'); void wipe.offsetWidth; wipe.classList.add('on');
   hud.say(''); hud.hide(); fx.clear(); mode = 'result'; netbar.hidden = netwait.hidden = true; if (net) overlay.hidden = true; setFine(false);
-  victory = new Victory(views, order().map(f => f.slot), winner(), {fx, sfx: (n, o) => au.sfx(n, o)}); if (winner() >= 0) music.win(); else music.menu('chars');
-  if (winner() < 0) finish();
+  victory = new Victory(views, order().map(f => f.slot), winner(), {fx, sfx: (n, o) => au.sfx(n, o), color: SLOT_COLOR[Math.max(0, winner())]}); if (winner() >= 0) music.win(); else music.menu('chars');
+  if (winner() < 0) finish(); else { const f = final.fighters[winner()]; victory.onhit = () => { bigname.textContent = CHARS[f.char].name; bigname.style.setProperty('--c', SLOT_COLOR[f.slot]); bigname.hidden = false; }; }
 }
 function finish() {
-  const win = winner(), state = final, why = state.timer <= 0 ? 'タイムアップ' : 'ゲームセット', list = order(), rank = f => win < 0 ? '-' : list.indexOf(f) + 1; victory.shown = true;
+  const win = winner(), state = final, why = state.timer <= 0 ? 'タイムアップ' : 'ゲームセット', list = order(), rank = f => win < 0 ? '-' : list.indexOf(f) + 1; victory.shown = true; bigname.hidden = true;
   const row = f => `<div class="rrow ${f.slot === win ? 'win' : ''}" style="--c:${SLOT_COLOR[f.slot]}"><span class="rk">${rank(f)}</span><img src="./img/fc_${f.char}.webp" alt=""><div class="rn"><b>${nameOf(f.slot)}</b>${CHARS[f.char].name}</div>
       <dl><dt>残りストック</dt><dd>${f.stocks}</dd><dt>撃墜された回数</dt><dd>${stats[f.slot].falls}</dd><dt>受けたダメージ</dt><dd>${(stats[f.slot].taken / 10).toFixed(1)}%</dd></dl></div>`;
   showOverlay(`<div class="res ${win < 0 ? 'draw' : ''}" style="--c:${win >= 0 ? SLOT_COLOR[win] : '#f3d58a'}"><div class="rbg"></div>
@@ -197,7 +198,7 @@ function renderFn(dt, k = 0) {
   if (mode === 'end') k = slowK; else if (ema > 13.5 || mode !== 'fight') k = 0;
   dt = Math.min(dt, .05); menu.pad();
   for (const k in stages) if (stages[k].group.visible) stages[k].update(dt);
-  if (victory) { victory.update(dt); victory.camera(view.camera, dt); if (!victory.shown && victory.t > SHOW) finish(); }
+  if (victory) { victory.update(dt); victory.camera(view.camera, dt); if (!victory.shown && victory.t > victory.show) finish(); }
   else if (state) {
     if (mode === 'end') dt *= SLOW;
     for (let i = 0; i < views.length; i++) { views[i].cam = view.camera; views[i].sync(between(state.fighters[i], i, k), dt, state, views); }

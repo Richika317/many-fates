@@ -4,17 +4,18 @@ import {solveLeg} from './footlock.js';
 import {point} from './aim.js';
 import {WIN, winAt} from './winpose.js';
 import {Eyes} from './eyes.js';
+import {Finale, BURST} from './finale.js';
 const v = () => new THREE.Vector3(), C = v(), T = v(), P = v(), Q = v(), D = v(), CHEST = .70, smooth = k => k * k * (3 - 2 * k), lerp = THREE.MathUtils.lerp, clamp = THREE.MathUtils.clamp;
 const BACK = [[-1.35, -1.25], [1.35, -1.25], [0, -2.1]];   // 負けた人が立つ所 [x, z]。順位が下の人ほど奥
-export const SHOW = 2.7;                                  // 勝ちポーズを見せてから成績を出すまでの秒
 
 let turn = Math.random() * 2 | 0;                         // アストラルの勝ちポーズは 2 種類を交互に使う
 export class Victory {
   // views: 全員の見た目、order: 順位の順に並べた枠の番号、win: 勝った枠（引き分けは -1）
-  constructor(views, order, win, {fx, sfx}) {
+  constructor(views, order, win, {fx, sfx, color = '#ff5a5a'}) {
     this.t = 0; this.win = win; this.views = views; this.fx = fx; this.sfx = sfx; this.was = -1;
     this.back = order.filter(i => i !== win); this.back.forEach((i, n) => { this.set(views[i], ...(win < 0 ? [(n - (this.back.length - 1) / 2) * 1.3, 0] : BACK[n]), win < 0 ? 'idle' : 'clapP'); });
-    if (win >= 0) { this.alt = views[win].char === 'astral' && (globalThis.__win ?? turn++) % 2 === 0; this.set(views[win], 0, .5, this.alt ? 'winB' : 'win'); }
+    if (win >= 0) { this.alt = views[win].char === 'astral' && (globalThis.__win ?? turn++) % 2 === 0; this.set(views[win], 0, .5, this.alt ? 'winB' : 'win'); this.hit = this.alt ? 1.92 : WIN[views[win].char].done + .10; this.final = new Finale(fx.scene || views[win].g.parent, color); }
+    this.show = win >= 0 ? this.hit + BURST - .08 : 0;   // 成績を出すまでの秒: 集中線が消えるところ
   }
   set(w, x, z, pose) {
     w.hide(); w.g.visible = true; w.g.position.set(x, 0, z); w.g.rotation.set(0, z < 0 ? -x * .22 : 0, 0); w.roll = 0; w.key = ''; w.body = null; w.off = null; for (const q of w.trail.p) q[6] = 0;
@@ -22,7 +23,8 @@ export class Victory {
     if (z < 0 && w.k.nodes.weaponR) w.k.nodes.weaponR.visible = false;   // 拍手する人は武器をしまう
   }
   update(dt) {
-    this.t += dt; const O = {speed: 0, air: 0, free: false, ground: true, vel: {f: 0, s: 0, u: 0}, turn: 0};
+    const w0 = this.t; this.t += dt; if (this.final && this.t >= this.hit && w0 < this.hit) { this.sfx('impact', {v: .55, rate: .95}); this.onhit && this.onhit(); }
+    const O = {speed: 0, air: 0, free: false, ground: true, vel: {f: 0, s: 0, u: 0}, turn: 0};
     for (const w of this.views) { if (w !== this.views[this.win]) this.eye(w, dt, false); w.rig.update(dt, O); w.g.updateMatrixWorld(true); }
     if (this.win >= 0) for (const i of this.back) this.clap(this.views[i], i);
     if (this.win < 0) return;
@@ -43,7 +45,7 @@ export class Victory {
     const N = w.k.nodes, t = this.t, was = this.was, at = s => t >= s && was < s; w.g.position.y = 0; w.trail.update(t > .40 && t < .62 ? 1 : 0, N.weaponR.localToWorld(v().set(0, 0, .25)), tip(), dt);
     if (at(.42)) this.sfx('swing', {v: .85, rate: .9}); if (at(.52)) { this.fx.v.glitter(tip(), 16, .3, 'light'); }
     if (at(1.79)) { this.sfx('guard', {v: .5, rate: .75}); const p = tip(); P.set(p.x, .08, p.z); this.fx.v.quad('ring', 'light', P, .2, 1.1, 0, .45); this.fx.v.glitter(P, 22, .5, 'light'); P.y = .3; this.fx.v.quad('star', 'light', P, .5, .5, .4, .28, null, 8); }
-    this.was = t; this.eye(w, dt, t > 1.9 && t < 2.4);
+    this.was = t; this.eye(w, dt, t > 1.35 && t < 1.62);
   }
   // しゃがんだぶん、手の目標も下げる
   dip(N, h) { N.chest.getWorldPosition(Q); const y = Q.y - this.views[this.win].g.position.y; if (this.y0 === undefined) this.y0 = h * CHEST; return Math.max(0, this.y0 - y) * .8; }
@@ -53,11 +55,13 @@ export class Victory {
     N.chest.getWorldPosition(C); const h = w.h;
     for (const [S, d] of [['R', -1], ['L', 1]]) { N['hand' + S].getWorldPosition(Q); T.set(C.x + d * gap * Math.cos(face) + Math.sin(face) * .27, C.y + h * .015, C.z + .27 * Math.cos(face) - d * gap * Math.sin(face)); solveLeg(N['arm' + S], N['fore' + S], N['hand' + S], T.lerp(Q, 1 - smooth(e))); }
   }
-  // カメラ: 剣を振る間は少し引き、決めたところで寄る。成績が出たら勝者を画面の左へ
+  // カメラ: 動いている間は全身を写し、決まる瞬間に 4 コマほどで胸から上へ寄る。成績は右に出るので、勝者は画面の左
   camera(cam, dt) {
-    const k = smooth(clamp((this.t - .5) / 1.3, 0, 1)), wide = cam.aspect > 1, side = smooth(clamp((this.t - SHOW + .1) / .6, 0, 1)), solo = this.win >= 0, d = solo ? lerp(6.2, 4.5, k) : 8;
-    const shift = wide ? side * d * (this.alt ? .325 : .27) * Math.min(1.78, cam.aspect) / 1.78 : 0, a = lerp(-.28, .06, k);
-    cam.position.set(Math.sin(a) * d + shift, lerp(.75, 1.0, k), Math.cos(a) * d + .5); cam.lookAt(shift, lerp(.95, .88, k), .5);
+    const solo = this.win >= 0, wide = cam.aspect > 1; if (!solo) { cam.position.set(-Math.sin(.28) * 8, .75, Math.cos(.28) * 8 + .5); cam.lookAt(0, .95, .5); return; }
+    const w = this.views[this.win], h = w.h, k = smooth(clamp((this.t - .3) / 1.5, 0, 1)), z = smooth(clamp((this.t - this.hit + .09) / .14, 0, 1)), e = Math.max(0, this.t - this.hit), tan = Math.tan(cam.fov * Math.PI / 360);
+    const near = h * (wide ? .84 : 1.15) / (2 * tan) * (1 - .035 * Math.min(1, e / BURST)), d = lerp(lerp(5.6, 4.6, k), near, z), a = lerp(lerp(-.30, .04, k), w.char === 'elfin' ? .10 : .16, z), half = tan * d * cam.aspect;
+    const shift = wide ? lerp(0, half * .44, z) : 0, y = lerp(.90, h * (wide ? .765 : .50), z); cam.position.set(Math.sin(a) * d + shift, lerp(lerp(.70, .95, k), h * .62, z), Math.cos(a) * d + .5); cam.lookAt(shift, y, .5);
+    if (this.final) { w.k.nodes.chest.getWorldPosition(C); cam.updateMatrixWorld(true); this.final.update(this.t - this.hit, cam, C, dt); }
   }
-  end() { for (const w of this.views) { if (w.k.nodes.weaponR) w.k.nodes.weaponR.visible = true; w.g.rotation.set(0, 0, 0); w.rig.pose('idle', 99); w.key = ''; w.last = null; w.yaw = w.slot % 2 ? -1.2 : 1.2; } }
+  end() { if (this.final) this.final.end(); for (const w of this.views) { if (w.k.nodes.weaponR) w.k.nodes.weaponR.visible = true; w.g.rotation.set(0, 0, 0); w.rig.pose('idle', 99); w.key = ''; w.last = null; w.yaw = w.slot % 2 ? -1.2 : 1.2; } }
 }
