@@ -190,7 +190,7 @@ export class FighterView {
     if (f.st === 'ledge') this.fromL = true; else if (f.st !== 'getup' && !(f.st === 'attack' && f.move === 'getupatk')) this.fromL = false;
     let LG = ledgeAt(f, state, this.fromL); if (LG && LG.roll) { f = LG.f; LG = null; } this.LG = LG;
     this.padGone = padUpdate(this.pad, f.st === 'revive', f.x / 1000, f.y / 1000, 1 - Math.max(0, f.t - REVIVE.drop) / (REVIVE.max - REVIVE.drop), dt); if (f.st === 'revive') { if (this.was !== 'revive') { this.key = ''; this.last = null; this.roll = 0; this.yaw = f.face * YAW; } f = {...f, st: 'idle', ground: true, inv: 0}; this.was = 'revive'; } else { if (this.was === 'revive') this.jumps = undefined; this.was = f.st; }   // 足場の上では、立って待つ
-    if (this.ent < 0) f = {...f, st: 'dead', star: 0}; const EN = this.ent >= 0 && this.ent < LAST;   // ent: 試合前の登場。null = 登場していない、負 = まだ現れていない
+    if (this.ent < 0) f = {...f, st: 'dead', star: 0}; const EN = this.ent >= 0 && this.ent < LAST;   // ent: 試合前の登場。undefined = 登場していない（null は 0 以上と判定されるので使わない）、負 = まだ現れていない
     const g = this.g; this.by = f.st === 'held' && state && f.partner >= 0 ? state.fighters[f.partner] : null;
     if (f.st === 'dead' && f.star && f.t < STAR_FLY && f.stocks > 0) { this.starFly(f, dt); return; } this.sky = null;
     g.visible = this.tag.visible = f.st !== 'dead'; if (!g.visible) { this.key = ''; this.last = null; this.off = null; if (this.blend) this.blend.on = false; this.bubble.visible = false; if (this.shield) this.shield.visible = false; if (this.ice) this.ice.visible = false; return; }

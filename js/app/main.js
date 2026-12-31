@@ -158,13 +158,13 @@ function stepFn() {
     countdown--;
     if (countdown > COUNT + ENTRY) return;   // まだ「誰 対 誰」を見せている
     if (!splash.hidden && !splash.classList.contains('out')) { splash.classList.add('out'); setTimeout(() => { splash.hidden = true; }, 350); }
-    const e = COUNT + ENTRY - countdown; if (!sudden && e >= 0) views.forEach((v, i) => { if (v.ent === null) return; v.ent = e - enterAt(i, views.length); if (v.ent === 0) { const f = state.fighters[i]; fx.v.arrive(new THREE.Vector3(f.x / 1000, f.y / 1000, 0)); au.sfx('cast', {v: .7, rate: 1.15}); } });
+    const e = COUNT + ENTRY - countdown; if (!sudden && e >= 0) views.forEach((v, i) => { if (v.ent === undefined) return; v.ent = e - enterAt(i, views.length); if (v.ent === 0) { const f = state.fighters[i]; fx.v.arrive(new THREE.Vector3(f.x / 1000, f.y / 1000, 0)); au.sfx('cast', {v: .7, rate: 1.15}); } });
     if (countdown > COUNT) return;   // 登場
     hud.box.classList.remove('pre');
     const n = Math.ceil((countdown - 24) / 32);
     if (countdown > 24) { if (hud.shown !== n) { hud.shown = n; hud.say(String(n), 'num'); au.sfx('ready', {v: .5}); } }
     else if (hud.shown !== 0) { hud.shown = 0; hud.say('GO!', 'call'); au.sfx('ready', {v: .8, rate: 1.4}); }
-    if (countdown <= 0) { mode = 'fight'; for (const v of views) v.ent = null; hud.shown = -1; setTimeout(() => { if (mode === 'fight') hud.say(''); }, 500); }
+    if (countdown <= 0) { mode = 'fight'; for (const v of views) v.ent = undefined; hud.shown = -1; setTimeout(() => { if (mode === 'fight') hud.say(''); }, 500); }
     return;
   }
   if (mode === 'sudden') {
