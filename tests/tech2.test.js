@@ -53,16 +53,16 @@ test('押し合い: 地上では体が重ならない。回避中はすり抜け
   let a = duo(900); Object.assign(a.fighters[1], {y: 2500, ground: false, plat: -2, st: 'air', vy: 200}); a = go(a, 12, RIGHT | RUN); assert.ok(a.fighters[0].x > 900, '空中の相手の下はくぐれる');
 });
 test('つかみ抜け: 時間切れで放すと、両方に同じ 29F の硬直。その後 60F はつかめない', () => {
-  let s = go(duo(), 1, GRAB); s = go(s, GRABS.stand.f1 + 1); s = go(s, s.fighters[0].lag + 1); const [a, v] = s.fighters;
+  let s = go(duo(), 1, GRAB); s = go(s, GRABS.astral.stand.f1 + 1); s = go(s, s.fighters[0].lag + 1); const [a, v] = s.fighters;
   assert.equal(GRABS.releaseLag, 29); assert.equal(a.st, 'land'); assert.equal(a.lag - a.t, v.hitstun); assert.ok(v.gi > 0 && v.gi <= 60);
   let t = go(s, 30); Object.assign(t.fighters[0], {x: 0, st: 'idle', t: 0, lag: 0, vx: 0}); Object.assign(t.fighters[1], {x: 900, y: 0, ground: true, plat: -1, st: 'idle', vx: 0, vy: 0, hitstun: 0});
   t = go(t, 1, GRAB); t = go(t, 12); assert.notEqual(t.fighters[1].st, 'held', '60F たつまではつかめない');
   let u = go(s, 70); Object.assign(u.fighters[0], {x: 0, st: 'idle', t: 0, lag: 0, vx: 0}); Object.assign(u.fighters[1], {x: 900, y: 0, ground: true, plat: -1, st: 'idle', vx: 0, vy: 0, hitstun: 0});
   u = go(u, 1, GRAB); u = go(u, 12); assert.equal(u.fighters[1].st, 'held');
 });
-test('投げられたあとも 60F はつかめない', () => { let s = go(duo(), 1, GRAB); s = go(s, GRABS.stand.f1 + 1); s = go(s, 8); s = go(s, 1, RIGHT); s = go(s, THROWS.f.at); assert.equal(s.fighters[1].gi, 60); });
+test('投げられたあとも 60F はつかめない', () => { let s = go(duo(), 1, GRAB); s = go(s, GRABS.astral.stand.f1 + 1); s = go(s, 8); s = go(s, 1, RIGHT); s = go(s, THROWS.astral.f.at); assert.equal(s.fighters[1].gi, 60); });
 test('つかみ相殺: 同時につかみ合うと、どちらもつかめず 1％ ずつ受けて弾かれる', () => {
-  let s = duo(900); s = go(s, 1, GRAB, GRAB); s = go(s, GRABS.stand.f1 + 1); const [a, b] = s.fighters;
+  let s = duo(900); s = go(s, 1, 0, 0); s.fighters[1].char = 'astral'; s = go(s, 1, GRAB, GRAB); s = go(s, GRABS.astral.stand.f1 + 1); const [a, b] = s.fighters;
   assert.equal(a.dmg, 10); assert.equal(b.dmg, 10); assert.notEqual(a.st, 'hold'); assert.notEqual(b.st, 'hold'); assert.notEqual(a.st, 'held'); assert.notEqual(b.st, 'held'); assert.ok(a.vx < 0 && b.vx > 0);
 });
 test('崖奪い: 相手がつかまっている崖をあとからつかむと、相手は弾き出されて 25F 動けない。一度奪われた相手からは、着地か被弾まで奪えない', () => {

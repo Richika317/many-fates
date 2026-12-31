@@ -34,12 +34,12 @@ test('撃墜用の技: 台の中央から、決めた％のあたりで撃墜で
   for (const c in want) for (const id in want[c]) { const k = koAt(c, id === 'usmash' ? MOVES[c][id].hits.filter(h => !h.need).pop() : MOVES[c][id].hits[0]), [lo, hi] = want[c][id]; assert.ok(k >= lo && k <= hi, `${c}.${id}: ${k}%（目標 ${lo}〜${hi}）`); }
   assert.ok(MOVES.astral.fsmash.total >= 45, '強い技は隙も大きい');
 });
-test('投げ: 下投げと上投げはコンボ用（先に動ける・撃墜しない）、後ろ投げは撃墜用', () => {
+test('投げ: 下投げはコンボ用（先に動ける・撃墜しない）。上投げはアストラル、後ろ投げはエルフィンのほうが強い', () => {
   const adv = (dir, pct) => { let s = createMatch({stage: 'summit', stocks: 2, players: [{char: 'astral'}, {char: 'elfin'}]}); s.fighters[0].x = 0; s.fighters[0].face = 1; s.fighters[1].x = 900; s.fighters[1].dmg = pct * 10;
-    s = step(s, [GRAB, 0]); for (let i = 0; i < GRABS.stand.f1 + 8; i++) s = step(s, [0, 0]); s = step(s, [dir, 0]); let fa = -1, fv = -1, out = false;
+    s = step(s, [GRAB, 0]); for (let i = 0; i < GRABS.astral.stand.f1 + 8; i++) s = step(s, [0, 0]); s = step(s, [dir, 0]); let fa = -1, fv = -1, out = false;
     for (let i = 1; i < 200 && (fa < 0 || fv < 0); i++) { s = step(s, [0, 0]); const [a, v] = s.fighters; if (v.st !== 'held') out = true; if (fa < 0 && a.st === 'idle') fa = i; if (out && fv < 0 && v.st !== 'hitstun' && v.st !== 'tumble' && v.st !== 'land' && v.st !== 'down' && v.st !== 'tech') fv = i; } return fv - fa; };
-  for (const p of [0, 30]) { assert.ok(adv(DOWN, p) >= 8, '下投げ @' + p + '%: ' + adv(DOWN, p)); assert.ok(adv(4, p) >= 6, '上投げ @' + p + '%: ' + adv(4, p)); }
-  assert.ok(koAt('astral', THROWS.d) >= 300); const b = koAt('astral', THROWS.b); assert.ok(b >= 60 && b <= 100, '後ろ投げ ' + b + '%'); assert.ok(koAt('astral', THROWS.f) >= 100);
+  for (const p of [0, 30]) assert.ok(adv(DOWN, p) >= 8, '下投げ @' + p + '%: ' + adv(DOWN, p));
+  const k = (c, id) => koAt(c, THROWS[c][id]); assert.ok(k('astral', 'd') >= 300); assert.ok(k('astral', 'u') >= 145 && k('astral', 'u') <= 175, '上投げ ' + k('astral', 'u')); assert.ok(k('elfin', 'u') > k('astral', 'u') + 60); assert.ok(k('elfin', 'b') < k('astral', 'b') - 10); assert.ok(k('elfin', 'f') >= 180 && k('astral', 'f') >= 180);
 });
 test('弱い攻撃でひるんだまま着地しても、ひるみは残りの時間だけ続く（着地で消えない）', () => {
   let s = createMatch({stage: 'summit', stocks: 2, players: [{char: 'elfin'}, {char: 'astral'}]});

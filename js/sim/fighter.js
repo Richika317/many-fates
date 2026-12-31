@@ -354,7 +354,7 @@ function move(f, inp, prevInp, stage, ev, use) {
       if (f.t >= f.lag) { f.st = 'idle'; f.t = 0; f.dk = ''; f.lag = 0; }
     } else if (f.st === 'grab') {
       f.vx = approach(f.vx, 0, f.dk === 'stand' ? c.friction * 2 : c.friction);
-      if (f.t >= GRABS[f.dk || 'stand'].total) { f.st = 'idle'; f.t = 0; f.dk = ''; }
+      if (f.t >= GRABS[f.char][f.dk || 'stand'].total) { f.st = 'idle'; f.t = 0; f.dk = ''; }
     } else if (f.st === 'hold') {
       f.vx = approach(f.vx, 0, c.friction * 3);
     } else if (f.st === 'frozen') { f.vx = approach(f.vx, 0, 4); thaw(f, (inp & ~prevInp & EDGE) !== 0, ev);

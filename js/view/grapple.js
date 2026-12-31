@@ -29,10 +29,18 @@ export const PATH = {
 };
 const at = (K, t, e) => smooth(K.map(k => k[0]), K.map(k => k[e]), t);
 export function gripAt(char, st, id, t, pc = 0, frame = 0) {
-  if (st === 'throw') { const K = PATH[char][id]; return [1, 2, 3, 4].map(e => at(K, t, e)); }
+  if (st === 'throw') { const K = PATH[char][id], q = throwClock(char, id, t); return [1, 2, 3, 4].map(e => at(K, q, e)); }
   // つかんでいる間: もがくので少し揺れる。つかみ攻撃のときは、ぐっと引き寄せる
-  const e = GRABS.pummelGap - pc, k = pc > 0 ? Math.max(0, Math.min(1, e / 2, (12 - e) / 7)) : 0, s = Math.sin(frame * .33), q = Math.exp(-t * .16);
+  const e = GRABS[char].pummelGap - pc, k = pc > 0 ? Math.max(0, Math.min(1, e / 2, (12 - e) / 7)) : 0, s = Math.sin(frame * .33), q = Math.exp(-t * .16);
   return [HOLD[0] - .13 * k + .008 * s, HOLD[1] - .05 * k + .03 * Math.sin(Math.min(1, t / 10) * Math.PI) + .010 * Math.sin(frame * .21), HOLD[2], HOLD[3] - 15 * k + 2.4 * s + 12 * q * Math.sin(t * .45)];
+}
+// 対戦の計算のコマ → 動きのコマ。手を離すまでは、離すコマがぴったり合うように伸び縮みさせる。
+// 離したあとは、ふつうの速さで振り抜いて（follow まで）、長い技はその形のまま残り、最後の数コマで構えへ戻る（原作の上投げと同じ）
+const REL = {f: [15, 20, 39], b: [16, 22, 43], u: [13, 18, 25], d: [16, 20, 27]};
+export function throwClock(char, id, t) {
+  const T = THROWS[char][id], [r, fo, end] = REL[id]; if (t <= T.at) return t / T.at * r;
+  const e = t - T.at, n = T.total - T.at, m = end - r; if (n <= m) return r + e / n * m;
+  const a = fo - r, back = end - fo, wait = n - a - back; return e <= a ? r + e : e <= a + wait ? fo + (e - a) / wait * .6 : fo + .6 + (e - a - wait) / back * (back - .6);
 }
 // 投げる人の体の向き: 0 = 相手のほう、1 = 真後ろ（カメラの側を通って振り向く）
 const TURN = {b: [[0, 0], [4, .10], [8, .42], [12, .78], [16, 1]], d: [[0, 0], [4, .10], [10, .16], [16, .24], [21, .20], [27, 0]]};
@@ -74,7 +82,7 @@ export const GRAPPLE_POSE = c => ({grabK: {K: clip(c, 'grab')}, holdP: {K: clip(
 // 武器の向き
 export function weaponDir(c, id, t, face, out) { const K = BODY[c][id].filter(k => k.length > 1); return out.set(at(K.map(k => [k[0], k[7][0]]), t, 1) * face, at(K.map(k => [k[0], k[7][1]]), t, 1), at(K.map(k => [k[0], k[7][2]]), t, 1)).normalize(); }
 // つかみの出し方（その場・ダッシュ・振り向き・ガード）で発生が違うぶん、動きの時計を合わせる
-export function grabClock(f) { const g = GRABS[f.dk || 'stand']; return f.t <= g.f0 ? f.t / g.f0 * 6 : 6 + (f.t - g.f0) / (g.total - g.f0) * 27; }
+export function grabClock(f) { const g = GRABS[f.char][f.dk || 'stand']; return f.t <= g.f0 ? f.t / g.f0 * 6 : 6 + (f.t - g.f0) / (g.total - g.f0) * 27; }
 
 // 襟元の場所（首のつけ根の前）
 export function collar(n, face, out) { n.up.getWorldPosition(out); n.head.getWorldPosition(C); return out.lerp(C, .30).addScaledVector(W.set(face, 0, 0), .07); }
@@ -94,7 +102,7 @@ export function join(av, vv, fa, fv, state, dt) {
   // 手を襟元へ
   collar(m, fv.face, A); av.gripP = (av.gripP || v()).copy(A); if (av.halo) { m.chest.getWorldPosition(av.halo.position); av.halo.rotation.z = vv.roll; } reach(n, 'L', A, Math.min(1, av.rw * 1.5));
   // つかまれた側は、その手首を必死につかむ
-  if (fa.st === 'hold' || fa.t < THROWS[id].at * .6) { n.foreL.getWorldPosition(A); n.handL.getWorldPosition(B); A.lerp(B, .62); A.y -= .03; reach(m, 'L', A, fa.st === 'hold' ? Math.min(1, fa.t / 8) : 1 - fa.t / (THROWS[id].at * .6)); }
+  if (fa.st === 'hold' || fa.t < THROWS[fa.char][id].at * .6) { n.foreL.getWorldPosition(A); n.handL.getWorldPosition(B); A.lerp(B, .62); A.y -= .03; reach(m, 'L', A, fa.st === 'hold' ? Math.min(1, fa.t / 8) : 1 - fa.t / (THROWS[fa.char][id].at * .6)); }
 }
 function reach(n, S, p, w) { if (w <= 0) return; const h = n['hand' + S]; h.getWorldPosition(B); W.copy(p).lerp(B, 1 - w); solveLeg(n['arm' + S], n['fore' + S], h, W); h.updateMatrixWorld(true); }
 // つかまれた人の武器は、力の抜けた手からだらりと下がる

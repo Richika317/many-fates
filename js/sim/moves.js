@@ -86,13 +86,25 @@ export const MOVES = {
 // stay: 当たっても消えず、同じ相手には 1 回だけ当たる
 // つかみ: 出し方ごとに、f0〜f1 フレーム目に前方 reach までの相手をつかむ。total 空振りの全体フレーム。offset つかんだ相手を置く距離、
 // hold つかんでいられる基本フレーム（相手の％ 1％ ごとに +1.7F）、pummel つかみ攻撃のダメージ、pummelGap その間隔、throwLag 投げたあとの隙
-export const GRABS = {stand: {f0: 7, f1: 8, total: 37}, dash: {f0: 10, f1: 11, total: 45}, pivot: {f0: 11, f1: 12, total: 40}, shield: {f0: 11, f1: 12, total: 41}, reach: 1080, offset: 800, hold: 90, pummel: 13, pummelGap: 14, throwLag: 22, releaseLag: 29, immune: 60, clashDmg: 10, mashStick: 8, mashButton: 14};
-// 投げ（前・後ろ・上・下）。角度は投げる向きを基準にする。at: 相手が手を離れるフレーム、total: 投げの動き全体
+// 発生・全体・つかみ攻撃はキャラごと: アストラル = マルス、エルフィン = ルフレ（動きの元にした原作のキャラと同じ値）。ガードからは +4F
+export const GRABS = {
+  astral: {stand: {f0: 6, f1: 7, total: 34}, dash: {f0: 9, f1: 10, total: 42}, pivot: {f0: 10, f1: 11, total: 37}, shield: {f0: 10, f1: 11, total: 38}, pummel: 13, pummelGap: 19},
+  elfin: {stand: {f0: 7, f1: 8, total: 39}, dash: {f0: 10, f1: 11, total: 47}, pivot: {f0: 11, f1: 12, total: 42}, shield: {f0: 11, f1: 12, total: 43}, pummel: 15, pummelGap: 21},
+  reach: 1080, offset: 800, hold: 90, releaseLag: 29, immune: 60, clashDmg: 10, mashStick: 8, mashButton: 14};
+// 投げ（前・後ろ・上・下）。角度は投げる向きを基準にする。at: 相手が手を離れるフレーム、total: 投げの動き全体。値は原作のマルスとルフレ
 export const THROWS = {
-  f: {dmg: 80, angle: 34, kb: 70, kbg: 27, at: 15, total: 39},    // 前: 前へ低く遠く突き放す（つながらない）
-  b: {dmg: 100, angle: 36, kb: 74, kbg: 45, at: 16, total: 43},   // 後ろ: 後ろへ強く飛ばす。撃墜用（つながらない）
-  u: {dmg: 70, angle: 90, kb: 52, kbg: 52, at: 13, total: 25},    // 上: 真上へ浮かせて、上空中などで追いかける
-  d: {dmg: 60, angle: 63, kb: 71, kbg: 8, at: 16, total: 27},    // 下: 斜め上へ浮かせて、空中前などにつなぐ
+  astral: {
+    f: {dmg: 40, angle: 50, kb: 100, kbg: 50, at: 15, total: 31},   // 前: ひじ打ち。すぐ動ける。場外へ出す用
+    b: {dmg: 40, angle: 40, kb: 80, kbg: 60, at: 16, total: 44},    // 後ろ: 足をかけて背後へ。場外へ出す用
+    u: {dmg: 50, angle: 87, kb: 70, kbg: 102, at: 13, total: 44},   // 上: いちばん強く飛ぶ。高い％で撃墜
+    d: {dmg: 60, angle: 63, kb: 71, kbg: 8, at: 16, total: 27},     // 下: コンボの始まり。注文の「下投げ → 空中前 → 空中前 → 上必殺」がつながるように、前からの値のまま
+  },
+  elfin: {
+    f: {dmg: 80, angle: 45, kb: 95, kbg: 25, at: 16, total: 31},    // 前: 手のひらで押し出す。％が高くてもあまり伸びない
+    b: {dmg: 110, angle: 52, kb: 85, kbg: 60, at: 25, total: 44},   // 後ろ: ためが長いが、いちばん強い。崖ぎわの撃墜用
+    u: {dmg: 90, angle: 87, kb: 100, kbg: 30, at: 15, total: 47},   // 上: 高く浮かせる。つながらない
+    d: {dmg: 60, angle: 85, kb: 50, kbg: 108, at: 16, total: 37},   // 下: 叩きつけて真上へ。コンボの始まり
+  },
 };
 export const PROJ = {
   ember: {vx: 170, life: 42, r: 240, y: 1000, off: 750, dmg: 42, angle: 50, kb: 24, kbg: 40},

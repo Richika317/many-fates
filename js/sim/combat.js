@@ -194,7 +194,7 @@ export function resolveGrabs(state, inputs, prev) {
   }
   const want = new Map();
   for (const a of fs) {
-    const gk = GRABS[a.dk || 'stand'];
+    const gk = GRABS[a.char][a.dk || 'stand'];
     if (a.st !== 'grab' || a.hitlag > 0 || a.t < gk.f0 || a.t > gk.f1) continue;
     let best = null, bd = 0;
     for (const v of fs) {
@@ -230,10 +230,10 @@ export function resolveGrabs(state, inputs, prev) {
     if ((x !== 0 || y !== 0) && a.t >= 2 && (fresh || a.t >= 14)) {
       const id = y > 0 ? 'u' : y < 0 ? 'd' : x === a.face ? 'f' : 'b';
       // 投げの動きに入る。相手が手を離れるのは THROWS[id].at フレーム目（後ろ投げはその瞬間に振り向く）
-      a.st = 'throw'; a.t = 0; a.dk = 't' + id; a.lag = THROWS[id].total;
+      a.st = 'throw'; a.t = 0; a.dk = 't' + id; a.lag = THROWS[a.char][id].total;
     } else if ((inp & 16) && !(old & 16) && a.pc === 0) {
-      hurt(state, v, GRABS.pummel); a.pc = GRABS.pummelGap;
-      state.events.push({k: 'hit', slot: v.slot, x: v.x, y: v.y + 1000, v: GRABS.pummel});
+      hurt(state, v, GRABS[a.char].pummel); a.pc = GRABS[a.char].pummelGap;
+      state.events.push({k: 'hit', slot: v.slot, x: v.x, y: v.y + 1000, v: GRABS[a.char].pummel});
     } else if (a.t >= a.lag) release(a, v);
   }
   stepThrows(state);
@@ -276,7 +276,7 @@ function stepThrows(state) {
   const fs = state.fighters;
   for (const a of fs) {
     if (a.st !== 'throw' || a.partner < 0) continue;
-    const v = fs[a.partner], id = a.dk.slice(1), T = THROWS[id];
+    const v = fs[a.partner], id = a.dk.slice(1), T = THROWS[a.char][id];
     v.x = a.x + a.face * GRABS.offset; v.y = a.y; v.ground = a.ground; v.plat = a.plat; v.face = -a.face; v.vx = 0; v.vy = 0;
     if (a.hitlag > 0 || a.t < T.at) continue;
     if (id === 'b') { a.face = -a.face; v.x = a.x + a.face * GRABS.offset; }

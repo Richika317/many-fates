@@ -37,7 +37,7 @@ test('上必殺技は、昇り始めてから崖をつかめる（出がかり�
   assert.equal(at(MOVES.astral.uspecial.move.f0 + 2), 'ledge'); assert.equal(at(3), 'attack');
 });
 test('つかみ抜け: つかまれた側がボタンを押すと 14F、方向を入れ直すと 8F、つかまれる時間が縮む（1 フレームに 1 回、同時なら方向ぶん）', () => {
-  let s = go(duo(), 1, GRAB); s = go(s, GRABS.stand.f1 + 1); const lag = s.fighters[0].lag; assert.equal(s.fighters[1].st, 'held');
+  let s = go(duo(), 1, GRAB); s = go(s, GRABS.astral.stand.f1 + 1); const lag = s.fighters[0].lag; assert.equal(s.fighters[1].st, 'held');
   s = go(s, 1, 0, ATTACK); assert.equal(s.fighters[0].lag, lag - 14); s = go(s, 1, 0, ATTACK); assert.equal(s.fighters[0].lag, lag - 14, '押しっぱなしは数えない');
   s = go(s, 1, 0, LEFT); assert.equal(s.fighters[0].lag, lag - 22); s = go(s, 1, 0, RIGHT | JUMP); assert.equal(s.fighters[0].lag, lag - 30, '同時なら方向ぶんだけ');
 });

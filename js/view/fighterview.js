@@ -8,7 +8,7 @@ import {CHARS} from '../sim/chars.js';
 import {MOVES, GRABS, THROWS} from '../sim/moves.js';
 import {intangible, warping, GUARD, DASH_INIT} from '../sim/fighter.js';
 import {POSE_OF, EXTRA, segmentAt} from './poses.js';
-import {loopClock, holdFoot, aimEdge, makeStars, starsUpdate} from './edge.js';
+import {loopClock, CROUCH_AIM, holdFoot, aimEdge, makeStars, starsUpdate} from './edge.js';
 import {FootLock, FootPlant} from './footlock.js';
 import {Eyes} from './eyes.js';
 import {makePad, padUpdate} from './revive.js';
@@ -24,7 +24,7 @@ import {flashing, flashPos} from './flash.js';
 import {usmashLift} from './heavy.js';
 import {iceBlock} from '../../ra/ice.js';
 import {bodyMove, track, lowest, center} from './body.js';
-import {gripAt, turnAt, weaponDir, grabClock, dangle, makeHalo, haloUpdate} from './grapple.js';
+import {gripAt, turnAt, weaponDir, grabClock, throwClock, dangle, makeHalo, haloUpdate} from './grapple.js';
 const UPRIGHT = {air: 1, jumpsquat: 1, ledge: 1, getup: 1, land: 1};   // エルフィンが杖を立てて持つ状態
 
 const MODEL_H = {astral: 1.574, elfin: 1.611};   // モデルの元の身長
@@ -89,7 +89,7 @@ export class FighterView {
     if (f.st === 'down' && this.key.slice(0, 5) !== 'body:') { const up = this.pitchOf(f); this.prone = up > 0; } else if (f.st !== 'down' && f.st !== 'tech') this.prone = false;
     if (f.st === 'tech' && f.t <= 1 && (f.dk === 'techS')) this.prone = false;
     const bm = bodyMove(f, this.prone); if (bm) return {key: 'body:' + bm + (f.st === 'dodge' ? ':' + f.dk : ''), seg: {pose: bm, rate: 99, body: this.rig.set[bm]}};
-    if (f.st === 'crouch') return {key: 'crouch', seg: {pose: 'lowW', rate: 22}};
+    if (f.st === 'crouch') return {key: 'crouch', seg: {pose: 'crouchK', rate: 99}};
     if (f.st === 'shield') return {key: f.hitstun > 0 ? 'shieldHit' : 'shield', seg: {pose: f.hitstun > 0 ? 'guardHit' : 'guardP', rate: f.hitstun > 0 ? 44 : 30}};
     if (f.st === 'break') return {key: 'break', seg: {pose: 'hurt', rate: 30}};
     if (f.tip) return {key: 'tipped', seg: {pose: 'tipP', rate: 40}};
@@ -97,7 +97,7 @@ export class FighterView {
     if (f.st === 'stun') return {key: 'stun', seg: {pose: 'dizzyK', rate: 99}};
     if (f.st === 'dodge') { const pose = {spot: 'dodgeS', rollF: 'dodgeF', rollB: 'dodgeB', air: 'dodge', airDir: 'dodge'}[f.dk] || 'dodge'; return {key: 'dodge:' + f.dk, seg: {pose, rate: 34}}; }
     if (f.st === 'grab') { return {key: 'grab', seg: {pose: 'grabK', rate: 99}}; }
-    if (f.st === 'hold') return f.pc > 0 ? {key: 'pummel:' + (f.t - (GRABS.pummelGap - f.pc)), seg: {pose: 'pummelK', rate: 99}} : {key: 'hold', seg: {pose: 'holdP', rate: 99}};
+    if (f.st === 'hold') return f.pc > 0 ? {key: 'pummel:' + (f.t - (GRABS[f.char].pummelGap - f.pc)), seg: {pose: 'pummelK', rate: 99}} : {key: 'hold', seg: {pose: 'holdP', rate: 99}};
     if (f.st === 'throw') { const id = f.dk.slice(1) || 'f'; return {key: 'throw:' + id, seg: {pose: {f: 'throwF', b: 'throwB', u: 'throwU', d: 'throwD'}[id], rate: 99}}; }
     if (f.st === 'ledge') return {key: 'ledge', seg: {pose: 'hang', rate: 30}};
     if (f.st === 'getup') return {key: 'getup', seg: {pose: 'climbK', rate: 99, clipAt: .28, sync: {f0: f.lag >> 1, total: f.lag}}};
@@ -204,7 +204,7 @@ export class FighterView {
     const want = (f.st === 'dodge' && f.dk === 'rollF' && f.t > f.lag * .7 ? -f.face : f.face) * YAW + (seg.back ? Math.PI * f.face : 0);
     this.yaw += (want - this.yaw) * (1 - Math.exp(-adt * 22));
     // 投げ: 体ごと振り向く。後ろ投げは手を離した瞬間に向きが入れかわるので、その前後がつながるようにする
-    if (f.st === 'throw') { const id = f.dk.slice(1), T = THROWS[id], u = turnAt(id, f.t); this.yaw = id === 'b' && f.t >= T.at && f.partner < 0 ? f.face * YAW : f.face * YAW * (1 - 2 * u); }
+    if (f.st === 'throw') { const id = f.dk.slice(1), T = THROWS[f.char][id], u = turnAt(id, throwClock(f.char, id, f.t)); this.yaw = id === 'b' && f.t >= T.at && f.partner < 0 ? f.face * YAW : f.face * YAW * (1 - 2 * u); }
     // 2 段ジャンプ: くるんと横に 1 回転する
     if (this.jumps !== undefined && f.jumps < this.jumps && f.st === 'air') this.twirl = 1;
     this.jumps = LG ? undefined : f.jumps; if (f.st !== 'air') this.twirl = 0;   // 崖からのジャンプでは回らない
@@ -263,11 +263,11 @@ export class FighterView {
     let rdt = f.st === 'frozen' && f.t > 3 ? 0 : adt; if (frozen) { if (this.snap > 0) { rdt = Math.min(dt, this.snap); this.snap -= dt; } else rdt = f.st === 'attack' ? dt * .05 : 0; }
     // 体ごと回る動きは、対戦の計算のコマに関節をぴったり合わせる
     if (this.body && this.rig.clip && !frozen) { this.rig.clip.t = Math.min(this.rig.clip.end, bodyT / 60); this.rig.cs = 1e-6; }
-    const edge = this.key === 'teeter' || this.key === 'stun'; if (edge) { loopClock(this.rig, seg.pose); opt.look = null; }
+    const edge = this.key === 'teeter' || this.key === 'stun'; if (edge) { loopClock(this.rig, seg.pose); opt.look = null; } else if (this.key === 'crouch') loopClock(this.rig, seg.pose);
     if (LG && this.rig.clip && !frozen) { this.rig.clip.t = Math.min(this.rig.clip.end, LG.u); this.rig.cs = 1e-6; }
     if (step && this.rig.clip && !frozen) { this.rig.clip.t = Math.min(this.rig.clip.end, f.t / 60); this.rig.cs = 1e-6; }
     const syn = !LG && f.st === 'attack' && this.rig.clip && this.rig.set[seg.pose]; if (syn && syn.sync && !frozen) { this.rig.clip.t = Math.min(this.rig.clip.end, Math.max(0, f.t - (syn.from || 0)) / 60); this.rig.cs = 1e-6; if (syn.raw) opt.look = 0; }   // 体がどれだけ回っても顔は相手のほうへ
-    if (this.rig.clip && !frozen && (f.st === 'grab' || f.st === 'throw' || f.st === 'hold')) { this.rig.clip.t = Math.min(this.rig.clip.end, (f.st === 'grab' ? grabClock(f) : f.st === 'hold' && f.pc > 0 ? GRABS.pummelGap - f.pc : f.t) / 60); this.rig.cs = 1e-6; }
+    if (this.rig.clip && !frozen && (f.st === 'grab' || f.st === 'throw' || f.st === 'hold')) { this.rig.clip.t = Math.min(this.rig.clip.end, (f.st === 'grab' ? grabClock(f) : f.st === 'hold' && f.pc > 0 ? GRABS[f.char].pummelGap - f.pc : f.st === 'throw' ? throwClock(f.char, f.dk.slice(1), f.t) : f.t) / 60); this.rig.cs = 1e-6; }
     // 振っている間は武器の先に光の跡を引く。速い振りでも跡がなめらかになるよう、1 フレームを細かく刻む
     const mv = f.st === 'attack' && !LG ? MOVES[f.char][f.move] : null, swing = !!mv && (mv.hits.some(h => f.t >= h.f0 - (/^u/.test(f.move) ? 6 : 3) && f.t <= h.f1 + 2) || (!!mv.shoot && mv.shoot.kind !== 'ember' && f.t >= mv.shoot.f - 4 && f.t <= mv.shoot.f + 4));
     const w = this.k.nodes.weaponR, tip = () => [w.localToWorld(new THREE.Vector3(0, 0, .25)), w.localToWorld(new THREE.Vector3(0, -.03, 1.12))];
@@ -284,11 +284,12 @@ export class FighterView {
     // つかんだ手: 相手がいる間は join が襟元へ合わせる。離したあとは、伸ばした腕を振り抜いて戻す
     const vic = f.partner >= 0 && (f.st === 'hold' || f.st === 'throw') && views && views[f.partner]; this.rw = c((this.rw || 0) + (vic ? 10 : -7) * adt, 0, 1);
     if (!vic && this.rw > 0 && this.gripP) { this.gripP.x += f.face * adt * 1.2 * (f.st === 'throw' ? 1 : 0); reachL(N, this.gripP, this.rw * this.rw); }
-    const gid = f.st === 'throw' ? f.dk.slice(1) : f.st === 'hold' ? f.pc > 0 ? 'pummel' : 'hold' : f.st === 'grab' ? 'grab' : ''; if (gid) weaponDir(f.char, gid, gid === 'grab' ? grabClock(f) : gid === 'pummel' ? GRABS.pummelGap - f.pc : f.t, gid === 'b' && f.partner < 0 ? f.face : f.face * (gid === 'b' ? 1 - 2 * turnAt('b', f.t) : 1), this.wd || (this.wd = new THREE.Vector3()));
+    const gid = f.st === 'throw' ? f.dk.slice(1) : f.st === 'hold' ? f.pc > 0 ? 'pummel' : 'hold' : f.st === 'grab' ? 'grab' : ''; if (gid) weaponDir(f.char, gid, gid === 'grab' ? grabClock(f) : gid === 'pummel' ? GRABS[f.char].pummelGap - f.pc : f.st === 'throw' ? throwClock(f.char, gid, f.t) : f.t, gid === 'b' && f.partner < 0 ? f.face : f.face * (gid === 'b' ? 1 - 2 * turnAt('b', throwClock(f.char, 'b', f.t)) : 1), this.wd || (this.wd = new THREE.Vector3()));
     if (ramp('gd', !!gid, 7) > 0) point(N, this.wd, this.gd * this.gd * (3 - 2 * this.gd)); dangle(N, f.face, ramp('dg', !!a, 12));
+    if (ramp('cw', this.key === 'crouch', 9) > 0) { const q = CROUCH_AIM[f.char]; point(N, (this.cd || (this.cd = new THREE.Vector3())).set(q[0] * f.face, q[1], q[2] * f.face).normalize(), this.cw * this.cw * (3 - 2 * this.cw)); }
     // もがく: つかまれている間は脚をばたつかせる
     if (a && a.st === 'hold') { const q = state.frame * .33, s = Math.sin(q) * .34, e = Math.sin(q - .9) * .4; for (const [k, d] of [['legR', s], ['legL', -s], ['shinR', Math.max(0, e)], ['shinL', Math.max(0, -e)]]) if (N[k]) N[k].rotateX(d); }
-    if (this.halo) { haloUpdate(this.halo, !!vic, frozen ? 0 : dt, f.st === 'hold' && f.pc > 0 ? Math.max(0, 1 - (GRABS.pummelGap - f.pc) / 7) : 0); }
+    if (this.halo) { haloUpdate(this.halo, !!vic, frozen ? 0 : dt, f.st === 'hold' && f.pc > 0 ? Math.max(0, 1 - (GRABS[f.char].pummelGap - f.pc) / 7) : 0); }
     if (this.launch) this.launch.limbs(N, f, adt, (this.lt0 = (this.lt0 || 0) + adt), ramp('ln', this.launch.on && !frozen, 10));
     gripTwo(N, ramp('tw2', f.st === 'attack' && f.char === 'elfin' && (f.move === 'dair' && f.t < 20 || f.move === 'dsmash' && f.t < 49) || f.char === 'astral' && f.st === 'attack' && (f.move === 'fsmash' && f.t < 50 || f.move === 'dsmash' && f.t < 46 || f.move === 'usmash' && f.t < 21 || f.move === 'ftilt' && f.t < 14 || f.move === 'dash' && f.t < 17 || f.move === 'uspecial' && (f.t < 13 || f.t > 27) && f.t < 58 || f.move === 'sspecial' && f.t < 13), 8));
     layWeapon(N, ramp('lw', f.st === 'down' && f.t > 3, 9)); if (LG) ledgeGrip(N, LG); else if (f.ground) clearFloor(N, f.char, f.y / 1000);

@@ -10,7 +10,7 @@ test('下投げ → 空中前 → 空中前 → 上必殺: 0〜50％で、ひる
   const G = STAGES.altar.ground;
   for (const pct of [0, 20, 50]) {
     let s0 = createMatch({stage: 'altar', stocks: 2, players: [{char: 'astral'}, {char: 'elfin'}]}); Object.assign(s0.fighters[0], {x: 3200, face: 1}); Object.assign(s0.fighters[1], {x: 4100, dmg: pct * 10});
-    s0 = step(s0, [GRAB, 0]); for (let i = 0; i < GRABS.stand.f1 + 8; i++) s0 = step(s0, [0, 0]); s0 = step(s0, [D, 0]); for (let i = 0; i < 120 && s0.fighters[0].st !== 'idle'; i++) s0 = step(s0, [0, 0]);
+    s0 = step(s0, [GRAB, 0]); for (let i = 0; i < GRABS.astral.stand.f1 + 8; i++) s0 = step(s0, [0, 0]); s0 = step(s0, [D, 0]); for (let i = 0; i < 120 && s0.fighters[0].st !== 'idle'; i++) s0 = step(s0, [0, 0]);
     // 決まった入力を試し、当たったところの状態を返す
     const go = (s, f, want) => { const d = s.fighters[1].dmg; for (let i = 0; i < 46; i++) { if (!stun(s.fighters[1])) return null; s = step(s, [f(i, s.fighters[0]), 0]); if (s.fighters[1].dmg > d) return s.fighters[0].move === want ? s : null; } return null; };
     const land = (w, k, h) => (i, a) => i < w ? (a.ground ? R | RUN : R | (a.vy < 0 && !a.ff && !(a.lastInp & D) ? D : 0)) : i < w + h ? J | R : i === w + k ? CR | R : R;

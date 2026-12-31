@@ -69,3 +69,15 @@ export function starsUpdate(g, on, n, face, dt) {
   g.rotation.set(.40, 0, -.10 * face); g.arc.scale.setScalar(R / .86); g.arc.material.uniforms.t.value = -g.t; g.arc.material.uniforms.a.value = g.w;
   g.stars.forEach((s, i) => { const a = g.t + i * 2.0944; s.position.set(Math.cos(a) * R, 0, -Math.sin(-a) * R); s.rotation.set(0, 0, Math.sin(g.t * 1.3 + i) * .35); s.scale.setScalar(.115 * g.w); });
 }
+
+// しゃがみ。本家の映像（全キャラのしゃがみをまとめたもの）のマルスとルフレから写した形
+//   アストラル = マルス: 左足を前に着いてひざを胸の高さに、右ひざは床の近くまで落とす。剣は後ろ手に低く下げ、左手はひざの先へ軽く出す
+//   エルフィン = ルフレ: ひざを胸につけて背中を丸め、顔は前の床を見る。杖は体の前で低く寝かせ、左ひじを後ろへ高く引く
+// どちらも、ゆっくりした呼吸でわずかに上下する
+const crouchPose = c => { const p = b => c === 'astral'
+    ? J([12 + b, -26, 0], [30 + b * 1.4, -20, 0], [-28 - b * 1.2, 40, 0], [48 + b, 0, -20], [-14, 0, 0], [-62 - b, 0, 20], [-18 + b, 0, 0], -114, 104, -30, 112, 40)
+    : J([24 + b, -14, 0], [30 + b * 1.4, -8, 0], [-26 - b, 14, 0], [-14 + b, 0, -8], [-22, 0, 0], [52 + b, 0, 34], [-96, 0, 0], -118, 128, -62, 126, 20);
+  const c0 = loop(.12, 1.9, [[0, p(0)], [.45, p(2.6)], [.7, p(1.8)]]); delete c0.plant; return c0; };
+export const CROUCH_POSE = c => ({crouchK: crouchPose(c)});
+// しゃがんでいる間の武器の向き [前へ, 上へ, 奥行き]
+export const CROUCH_AIM = {astral: [.34, -.90, .28], elfin: [.96, -.12, .24]};
