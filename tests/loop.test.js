@@ -10,3 +10,4 @@ test('ループは進めた回数だけ stepFn を呼び、毎回 renderFn を 1
   loop.tick(); t += 50; loop.tick(); assert.equal(steps, 3); assert.equal(renders, 2);
   t += 5000; loop.tick(); assert.equal(steps, 8, '一度に進めるのは 5 まで');
 });
+test('裏に回っている間は、1 回で 1 秒ぶんまで取り戻す', async () => { const {makeLoop: mk} = await import('../js/app/loop.js'); let t = 0, n = 0, d = 0; const l = mk({stepFn: () => n++, renderFn: () => d++, now: () => t}); l.run(); t = 1000; l.run(); assert.ok(n >= 59 && n <= 60, String(n)); t = 9000; l.run(); assert.ok(n <= 120); assert.equal(d, 0); });
