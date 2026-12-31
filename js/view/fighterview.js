@@ -24,7 +24,8 @@ import {isSplat, splatAt, placeSplat} from './splat.js';
 import {ledgeAt, ledgeRoot, ledgeGrip} from './ledge.js';
 import {Blend, blendTime, Step, Heavy} from './human.js';
 import {Launch, launchKind, flinchKind} from './launch.js';
-import {point, aimWeapon, holdUp, stance, reachL, clearFloor, layWeapon, gripTwo, STANCE} from './aim.js';
+import {ENTER_AIM, LAST, enterLift, enterGlow} from './enter.js';
+import {aimKeys, point, aimWeapon, holdUp, stance, reachL, clearFloor, layWeapon, gripTwo, STANCE} from './aim.js';
 import {slashMat, tintTrail, ENCHANT, fatten} from './vfx.js';
 import {makeShield} from './shield.js';
 import {flashing, flashPos} from './flash.js';
@@ -89,6 +90,7 @@ export class FighterView {
   flash(k = 1) { this.flashT = .07; this.flashK = k; }
   // 状態からポーズを選ぶ。key が変わったときだけポーズを切り替える
   choose(f) {
+    if (this.ent >= 0 && this.ent < LAST) return {key: 'enter', seg: {pose: 'enterK', rate: 99}};
     if (this.LG) return this.LG.u === 0 && f.st === 'ledge' ? {key: 'ledge', seg: {pose: 'hang', rate: 26}} : {key: 'getup', seg: {pose: 'climbK', rate: 99}};
     if (f.st === 'attack' && f.move) {
       const segs = POSE_OF[f.char][f.move], i = segmentAt(segs, f.t);
@@ -188,6 +190,7 @@ export class FighterView {
     if (f.st === 'ledge') this.fromL = true; else if (f.st !== 'getup' && !(f.st === 'attack' && f.move === 'getupatk')) this.fromL = false;
     let LG = ledgeAt(f, state, this.fromL); if (LG && LG.roll) { f = LG.f; LG = null; } this.LG = LG;
     this.padGone = padUpdate(this.pad, f.st === 'revive', f.x / 1000, f.y / 1000, 1 - Math.max(0, f.t - REVIVE.drop) / (REVIVE.max - REVIVE.drop), dt); if (f.st === 'revive') { if (this.was !== 'revive') { this.key = ''; this.last = null; this.roll = 0; this.yaw = f.face * YAW; } f = {...f, st: 'idle', ground: true, inv: 0}; this.was = 'revive'; } else { if (this.was === 'revive') this.jumps = undefined; this.was = f.st; }   // 足場の上では、立って待つ
+    if (this.ent < 0) f = {...f, st: 'dead', star: 0}; const EN = this.ent >= 0 && this.ent < LAST;   // ent: 試合前の登場。null = 登場していない、負 = まだ現れていない
     const g = this.g; this.by = f.st === 'held' && state && f.partner >= 0 ? state.fighters[f.partner] : null;
     if (f.st === 'dead' && f.star && f.t < STAR_FLY && f.stocks > 0) { this.starFly(f, dt); return; } this.sky = null;
     g.visible = this.tag.visible = f.st !== 'dead'; if (!g.visible) { this.key = ''; this.last = null; this.off = null; if (this.blend) this.blend.on = false; this.bubble.visible = false; if (this.shield) this.shield.visible = false; if (this.ice) this.ice.visible = false; return; }
@@ -264,6 +267,7 @@ export class FighterView {
     const hc = this.h / 2, shake = frozen && f.st !== 'attack' ? Math.sin(f.hitlag * 2.6) * Math.min(.1, .02 + f.hitlag * .006) : 0;
     g.position.set(f.x / 1000 + Math.sin(RL) * hc + shake + (this.shiver || 0), f.y / 1000 + hc - Math.cos(RL) * hc, 0);
     const hop = f.st === 'attack' && f.move === 'usmash' && f.char === 'astral' ? usmashLift(f.t) : 0; g.position.y += hop;   // 上スマッシュは跳び上がって斬る
+    if (EN) g.position.y += enterLift(f.char, this.ent);
     // 崖から離れた直後は、見えていた場所から計算の場所へなめらかに移る
     if (LG) { this.roll = ledgeRoot(LG, g.position); g.rotation.z = this.roll; (this.lo || (this.lo = new THREE.Vector3())).set(g.position.x - f.x / 1000, g.position.y - f.y / 1000, g.position.z); }
     else if (this.lo) { this.lo.multiplyScalar(Math.exp(-adt * 12)); g.position.x += this.lo.x; g.position.y += this.lo.y; g.position.z += this.lo.z; if (this.lo.length() < .01) this.lo = null; }
@@ -282,6 +286,7 @@ export class FighterView {
     if (this.body && this.rig.clip && !frozen) { this.rig.clip.t = Math.min(this.rig.clip.end, bodyT / 60); this.rig.cs = 1e-6; }
     const edge = this.key === 'teeter' || this.key === 'stun'; if (edge) { loopClock(this.rig, seg.pose); opt.look = null; } else if (this.key === 'crouch') loopClock(this.rig, seg.pose);
     if (LG && this.rig.clip && !frozen) { this.rig.clip.t = Math.min(this.rig.clip.end, LG.u); this.rig.cs = 1e-6; }
+    if (EN && this.rig.clip) { this.rig.clip.t = Math.min(this.rig.clip.end, this.ent / 60); this.rig.cs = 1e-6; }
     if (step && this.rig.clip && !frozen) { this.rig.clip.t = Math.min(this.rig.clip.end, f.t / 60); this.rig.cs = 1e-6; }
     const syn = !LG && f.st === 'attack' && this.rig.clip && this.rig.set[seg.pose]; if (syn && syn.sync && !frozen) { this.rig.clip.t = Math.min(this.rig.clip.end, Math.max(0, f.t - (syn.from || 0)) / 60); this.rig.cs = 1e-6; if (syn.raw) opt.look = 0; }   // 体がどれだけ回っても顔は相手のほうへ
     if (this.rig.clip && !frozen && (f.st === 'grab' || f.st === 'throw' || f.st === 'hold')) { this.rig.clip.t = Math.min(this.rig.clip.end, (f.st === 'grab' ? grabClock(f) : f.st === 'hold' && f.pc > 0 ? GRABS[f.char].pummelGap - f.pc : f.st === 'throw' ? throwClock(f.char, f.dk.slice(1), f.t) : f.t) / 60); this.rig.cs = 1e-6; }
@@ -305,6 +310,7 @@ export class FighterView {
     if (ramp('gd', !!gid, 7) > 0) point(N, this.wd, this.gd * this.gd * (3 - 2 * this.gd)); dangle(N, f.face, ramp('dg', !!a, 12));
     if (AIR_AIM[f.char] && ramp('aw2', /^(riseP|crestP|fallP|back[RCF])$/.test(this.key) || f.char === 'elfin' && f.st === 'attack' && !f.ground && f.t > Math.max(MOVES.elfin[f.move].total - 12, ...MOVES.elfin[f.move].hits.map(h => h.f1 + 6)), 9) > 0) { const q = AIR_AIM[f.char]; point(N, (this.ad || (this.ad = new THREE.Vector3())).set(q[0] * f.face, q[1], q[2] * f.face).normalize(), this.aw2 * this.aw2 * (3 - 2 * this.aw2)); }
     aimStand(N, f.char, 'idle', f.face, ramp('iw', this.key === 'idle' || this.key === this.fid, 7)); aimStand(N, f.char, 'walk', f.face, ramp('ww', this.key === 'walk', 9));
+    if (EN) aimKeys(N, f, ENTER_AIM[f.char], this.ent, Math.min(1, (LAST - this.ent) / 9));
     if (f.st === 'dodge' && f.dk === 'spot') aimSpot(N, f);
     if (f.char === 'elfin') { if (!this.rec) this.rec = new Recover(); this.rec.update(N, f, f.st === 'attack' ? MOVES.elfin[f.move] : null, adt); }   // 技の終わり: 杖を頭の上から回して、体の横へ立てる
     if (ramp('cw', this.key === 'crouch', 9) > 0) { const q = CROUCH_AIM[f.char]; point(N, (this.cd || (this.cd = new THREE.Vector3())).set(q[0] * f.face, q[1], q[2] * f.face).normalize(), this.cw * this.cw * (3 - 2 * this.cw)); }
@@ -337,7 +343,8 @@ export class FighterView {
     this.flashT = Math.max(0, this.flashT - dt);
     // 回避で攻撃が当たらない間は、青白く光る
     const ghost = intangible(f), dizzy = f.st === 'stun', am = mv && mv.armor && f.t >= mv.armor.f0 && f.t <= mv.armor.f1, sh = this.k.shared; sh.flashC.value.set(this.glow > 0 ? '#ffe98a' : f.st === 'held' ? '#fff07a' : am ? '#fff6d0' : f.st === 'frozen' ? '#a8dcff' : dizzy ? '#ffe27a' : f.inv > 0 || ghost ? '#bfe4ff' : '#ffffff');
-    sh.flash.value = this.flashT > 0 ? .25 + .17 * this.flashK : this.glow > 0 ? this.glow : f.st === 'held' ? (state && state.frame % 8 < 4 ? .24 : 0) : am ? (f.t % 6 < 3 ? .3 : .08) : f.st === 'frozen' ? .3 : ghost ? .26 : dizzy ? 0 : f.inv > 0 ? (Math.floor(f.inv / 5) % 2 ? .45 : 0) : 0;
+    if (EN && this.ent < 20) sh.flashC.value.set('#fff3bf');
+    sh.flash.value = EN && this.ent < 20 ? enterGlow(this.ent) : this.flashT > 0 ? .25 + .17 * this.flashK : this.glow > 0 ? this.glow : f.st === 'held' ? (state && state.frame % 8 < 4 ? .24 : 0) : am ? (f.t % 6 < 3 ? .3 : .08) : f.st === 'frozen' ? .3 : ghost ? .26 : dizzy ? 0 : f.inv > 0 ? (Math.floor(f.inv / 5) % 2 ? .45 : 0) : 0;
   }
   // 札の文字を変える（CPU のときなど）
   // スミア: 振りの途中、当たる直前の 2 コマだけ腕と武器を長くのばす。当たり判定は、のばさない長さで測る（tools/blades.mjs は __still を立てる）

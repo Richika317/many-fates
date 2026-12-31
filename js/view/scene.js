@@ -50,8 +50,8 @@ export function createScene(canvas) {
     return {w, h, pr};
   }
   // 生きている全員が入る枠を求め、そこへなめらかに寄せる
-  function frameCamera(fighters, dt) {
-    follow(cam, fighters, dt, camera.aspect);
+  function frameCamera(fighters, dt, tight = false) {
+    follow(cam, fighters, dt, camera.aspect, tight);
     camera.position.set(cam.x, cam.y + cam.d * .035, cam.d); camera.lookAt(cam.x, cam.y, 0);
   }
   const out = {q: 1, renderer, scene, camera, sun, hemi, resize, frameCamera, render: lit => { renderer.setRenderTarget(null); renderer.render(scene, camera); if (lit) glow.draw(scene, camera, 1); }, snap: () => { cam.ready = false; }};

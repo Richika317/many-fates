@@ -51,6 +51,8 @@ const F = {
   // 地面から噴き上がる衝撃: とがった波が扇形に立つ（投げの叩きつけ・投げ上げ）
 crown: `void main(){vec2 q=vec2(p.x*1.05,u.y);float r=length(q),a=atan(q.y,q.x),e=1.-pow(1.-min(1.,k*3.2),3.),o=0.;for(int i=0;i<13;i++){float f=float(i),an=.10+2.94*(f+.5+(h1(f)-.5)*.9)/13.,l=(.50+.50*h1(f+3.))*(.62+.38*abs(cos(an)))*e,da=abs(a-an)*r,t=r/max(.01,l);if(t>1.)continue;float w=(.050+.050*h1(f+8.))*pow(1.-t,.8)*(1.+1.6*t);o=max(o,(w-da)/max(.001,w));}
     float n=nl(q*.34+sd),bl=smoothstep(.30*e+.10*n,.0,r)*e;o=max(o,bl*1.4);float hole=smoothstep(k*1.35-.45,k*1.35-.15,r+(n-.5)*.35);o*=hole;if(o<=.02)discard;vec3 c=mix(c2,c1,smoothstep(.0,.40,o));c=mix(c,c0,smoothstep(.35,.85,o));lit(c,smoothstep(0.,.22,o)*(1.-smoothstep(.65,1.,k)),.85);}`,
+  // 登場の光の柱: 白い芯と、たてに裂けた光のかけら。細くなりながら上へ流れて消える
+  gleam: `void main(){float x=p.x,y=u.y,w=(1.-pow(k,1.5)*.55),n=nl(vec2(x*1.3+sd,y*.10-t*1.1)),n2=texture2D(N,vec2(x*4.1+sd,y*.16-t*1.9)).r,n3=texture2D(N,vec2(x*9.+sd,y*.22-t*2.6)).a;float edge=w*(.80-.34*y*y)+(n2-.5)*.75*(.35+y),d=(edge-abs(x))/.16;float body=smoothstep(0.,1.,d)*(1.-smoothstep(.30,.95,k+(.5-n)*.5));float sh=smoothstep(.60,.70,n3*.55+n2*.45+.10*(1.-k))*(1.-smoothstep(.55,1.,abs(x)))*(1.-smoothstep(.55,1.,k))*smoothstep(1.,.55,y);float top=1.-smoothstep(.62,1.,y+(n-.5)*.5);float A=max(body*top,sh*.8);vec3 c=mix(c1,c0,smoothstep(.15,.75,d*.5+n*.5));lit(c,A,.7);}`,
   // 撃墜の光: 青白い帯の中を、色のついた細い筋が何本も流れる
   pillar: `vec3 hue(float x){return clamp(abs(fract(x+vec3(0.,.667,.333))*6.-3.)-1.,0.,1.);}void main(){float w=1.-pow(k,1.6),y=p.y/max(.02,w),a=abs(y);if(a>1.)discard;float n=nl(vec2(p.x*.35-t*1.9+sd,p.y*.55)),n2=texture2D(N,vec2(p.x*.16-t*2.6,p.y*2.6+sd)).r;float core=smoothstep(.40,.06,a+(n-.5)*.55),st=smoothstep(.55,.63,n2)*(1.-core*.5),env=smoothstep(1.,.55,a+(n-.5)*.35);vec3 rb=mix(vec3(1.),hue(p.y*.9+n*.5+sd),.55),c=mix(c2,c1,smoothstep(1.,.35,a));c=mix(c,rb,st);c=mix(c,c0,core);lit(c,max(core*.95,max(env*.42,st*env*.95))*(1.-smoothstep(.7,1.,k)),.8);}`,
   spark: `void main(){float x=abs(p.x),w=(1.-x)*(p.x>0.?1.:.8),v=clamp((w-abs(p.y))/max(w,.01),0.,1.);lit(mix(c1,c0,smoothstep(.3,.8,v)),smoothstep(0.,.4,v),.5);}`,
@@ -144,6 +146,11 @@ export class Vfx {
   dust(p, n, {dir = 0, v = 3, size = .28, up = .6} = {}) { for (let i = 0; i < n; i++) { const s = dir || (i % 2 ? 1 : -1); this.puff(new V3(p.x + s * rnd(0, .2), p.y + .1, rnd(-.15, .35)), {v: [s * v * rnd(.4, 1.2), up * rnd(.3, 1.4)], size: size * rnd(.8, 1.6), life: rnd(.32, .62)}); if (i % 2) this.D.emit(p.x, p.y + .04, p.z + .2, s > 0 ? rnd(.3, 1.1) : rnd(2.0, 2.8), rnd(1, 4) * (.4 + v * .15), rnd(.014, .032), rnd(.3, .6), 'stone', 3); } }
   // 床からの衝撃: とがった波 + 低い土けむり
   crown(p, w, h, pal, life = .34) { const q = p.clone(); q.y += h; q.z = .4; this.quad('crown', pal, q, w, h, 0, life, null, 6); this.slam(p, w * 1.5, pal === 'light' ? 'dust' : pal); }
+  // 登場: 足もとから光の柱が立ち、光の粒が上へのぼる
+  arrive(p) {
+    const q = p.clone(); q.y += 1.5; q.z = -.45; this.quad('gleam', 'light', q, 1.05, 1.5, 0, .62, (k, dt, m) => { m.scale.y = 1.5 * (.55 + .45 * Math.min(1, k * 7)); m.position.y = p.y + m.scale.y; }, 3); { const r = q.clone(); r.z = .5; this.quad('gleam', 'light', r, .8, 1.3, 0, .16, null, 7); }
+    const s = p.clone(); s.z = .4; this.slam(s, 1.5, 'light'); for (let i = 0; i < 4; i++) { const g = p.clone(); g.y += .2 + i * .42; g.z = .3; this.glitter(g, 9, .75, 'light', {v: .5, up: -1.4, life: 1.5}); } this.dust(p, 7, {v: 3, size: .26});
+  }
   // つかんだ瞬間（原作を 1 コマずつ見て合わせた）: 体の後ろで渦が 11 コマ回り、4 コマ目から手もとへ縮んで消える。そのあいだに紫の針が吸いこまれる
   seize(p, to, R = 1.42) {
     const a = p.clone(), b = to.clone(); a.z = b.z = -.75; const N = 11 / 60;

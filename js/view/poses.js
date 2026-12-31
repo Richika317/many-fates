@@ -4,6 +4,7 @@ import {LAUNCH_POSE} from './launch.js';
 import {GRAPPLE_POSE} from './grapple.js';
 import {bodyClips} from './body.js';
 import {MOVES} from '../sim/moves.js';
+import {ENTER} from './enter.js';
 import {HEAVY, SWEEP, chain, snapOf, late} from './heavy.js';
 import {WIN} from './winpose.js';
 import {CUT, KSP, winClip} from '../../ra/cut2.js';
@@ -254,7 +255,7 @@ for (const c of ['astral', 'elfin']) {
     E.brakeP = {...w(-4, 14, -8, -46, 104, -76, 34, arm(28, -36, 40, -10, -62)), hips: [-4, -22, 0], chest: [14 * q, -14, 0], head: [-8, 32, 0], armL: [-10, 0, 26], ...sa}; }
   // 起き上がり攻撃: 倒れたままひざを引きつけ、低く起き上がりながら足元を払う
   { const up = {hips: [22, -24, 0], chest: [34, -20, 0], head: [-6, 26, 0], legR: [-104, 0, -8], shinR: [126, 0, 0], legL: [-74, 0, 8], shinL: [122, 0, 0], armR: [10, 0, -34], foreR: [-60, 0, 0], handR: [40, 0, 0], armL: [-50, 0, 24], foreL: [-60, 0, 0]};
-    E.sweepK = SWEEP; E.riseAtk = {K: [[.08, up], [.20, {...E.lowW, hips: [26, -26, 0], chest: [28, -22, 0]}], [.30, {...E.lowW, hips: [28, -30, 0], chest: [30, -26, 0]}], [.38, E.lowS], [.50, E.lowS], [.62, E.lowW], [.78, rest]]}; }
+    E.sweepK = SWEEP; E.enterK = ENTER[staff ? 'elfin' : 'astral']; E.riseAtk = {K: [[.08, up], [.20, {...E.lowW, hips: [26, -26, 0], chest: [28, -22, 0]}], [.30, {...E.lowW, hips: [28, -30, 0], chest: [30, -26, 0]}], [.38, E.lowS], [.50, E.lowS], [.62, E.lowW], [.78, rest]]}; }
   // ===== 弱・強・ダッシュ攻撃 =====（横から見て「ため → 踏み込み → 振り抜き」が読めるように、背中を丸めず、顔は相手へ向ける）
   { const M = MOVES[staff ? 'elfin' : 'astral'], q = staff ? .85 : 1, F = n => n / 60, y = p => { const o = {...p}; for (const k of ['hips', 'chest', 'head']) o[k] = [p[k][0], Math.round(p[k][1] * q), 0]; return o; };
     const legsL = (a, b, c, d) => ({legL: [a, 0, 8], shinL: [b, 0, 0], legR: [c, 0, -8], shinR: [d, 0, 0]}), legsR = (a, b, c, d) => ({legR: [a, 0, -8], shinR: [b, 0, 0], legL: [c, 0, 8], shinL: [d, 0, 0]});

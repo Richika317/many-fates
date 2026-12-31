@@ -1,4 +1,5 @@
 // メニュー、試合の開始と終了、毎フレームの流れ
+import * as THREE from 'three';
 import {join} from '../view/grapple.js';
 import {createScene} from '../view/scene.js';
 import {buildStage, lightStage, LOOKS} from '../view/stageview.js';
@@ -20,6 +21,7 @@ import {createMenu} from './menu.js';
 import {createMusic} from './music.js';
 import {createOnline} from './online.js';
 import {Victory} from '../view/victory.js';
+import {ENTRY, enterAt} from '../view/enter.js';
 
 const $ = id => document.getElementById(id), ui = $('ui');
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
@@ -50,7 +52,7 @@ const splash = el('div', 'splash'); splash.hidden = true; ui.append(splash);   /
 const flash = el('div', 'koflash'); ui.append(flash);                          // 撃墜の瞬間の光
 const bigname = el('div', 'bigname'); bigname.hidden = true; ui.append(bigname);   // 勝ちポーズが決まった瞬間に出る名前
 const wipe = el('div', 'wipe'); ui.append(wipe);                               // 場面を切り替えるときの白い光
-const INTRO = 110, COUNT = 150, SLOW = .25;
+const INTRO = 94, COUNT = 120, SLOW = .25;   // 誰 対 誰 → 登場（ENTRY）→ 3・2・1
 function showOverlay(html, onClick) { overlay.innerHTML = html; overlay.hidden = false; overlay.onclick = e => { const b = e.target.closest('button'); if (b && onClick) onClick(b.dataset.a); }; if (mode !== 'count') overlay.querySelector('button')?.focus(); }
 
 // 通信対戦。net: 部屋にいて試合をしている間だけ入る {room, play}。keep: 部屋に入る前の、1 台用の設定
@@ -106,7 +108,7 @@ async function start() {
   splash.innerHTML = `${players().map((_, i) => side(i)).join('')}<div class="spv">VS</div><div class="sps">${STAGES[cfg.stage].name}</div>`; splash.hidden = false; splash.classList.remove('out'); void splash.offsetWidth; splash.classList.add('in');
   splash.querySelector('.sps').insertAdjacentHTML('beforeend', `<small>♪ ${music.battle(cfg.stage)}</small>`);
   hud.box.classList.add('pre'); au.sfx('ready', {v: .7});
-  sudden = false; mode = 'count'; countdown = INTRO + COUNT; paused = false; loop.reset();
+  sudden = false; mode = 'count'; countdown = INTRO + ENTRY + COUNT; for (const v of views) v.ent = -1; paused = false; loop.reset();
 }
 function endVictory() { bigname.hidden = true; if (victory) victory.end(); victory = null; }
 function toMenu(to = 'chars') { endVictory(); netbar.hidden = netwait.hidden = true; mode = 'menu'; overlay.hidden = true; splash.hidden = true; hud.hide(); for (const v of views) v.hide(); state = null; menu.show(to); music.menu(to); }
@@ -154,12 +156,15 @@ function stepFn() {
   if (net && net.play && mode !== 'fight') net.play.pump();
   if (mode === 'count') {
     countdown--;
-    if (countdown > COUNT) return;   // まだ「誰 対 誰」を見せている
-    if (!splash.hidden && !splash.classList.contains('out')) { splash.classList.add('out'); hud.box.classList.remove('pre'); setTimeout(() => { splash.hidden = true; }, 350); }
-    const n = Math.ceil((countdown - 30) / 40);
-    if (countdown > 30) { if (hud.shown !== n) { hud.shown = n; hud.say(String(n), 'num'); au.sfx('ready', {v: .5}); } }
+    if (countdown > COUNT + ENTRY) return;   // まだ「誰 対 誰」を見せている
+    if (!splash.hidden && !splash.classList.contains('out')) { splash.classList.add('out'); setTimeout(() => { splash.hidden = true; }, 350); }
+    const e = COUNT + ENTRY - countdown; if (!sudden && e >= 0) views.forEach((v, i) => { if (v.ent === null) return; v.ent = e - enterAt(i, views.length); if (v.ent === 0) { const f = state.fighters[i]; fx.v.arrive(new THREE.Vector3(f.x / 1000, f.y / 1000, 0)); au.sfx('cast', {v: .7, rate: 1.15}); } });
+    if (countdown > COUNT) return;   // 登場
+    hud.box.classList.remove('pre');
+    const n = Math.ceil((countdown - 24) / 32);
+    if (countdown > 24) { if (hud.shown !== n) { hud.shown = n; hud.say(String(n), 'num'); au.sfx('ready', {v: .5}); } }
     else if (hud.shown !== 0) { hud.shown = 0; hud.say('GO!', 'call'); au.sfx('ready', {v: .8, rate: 1.4}); }
-    if (countdown <= 0) { mode = 'fight'; hud.shown = -1; setTimeout(() => { if (mode === 'fight') hud.say(''); }, 500); }
+    if (countdown <= 0) { mode = 'fight'; for (const v of views) v.ent = null; hud.shown = -1; setTimeout(() => { if (mode === 'fight') hud.say(''); }, 500); }
     return;
   }
   if (mode === 'sudden') {
@@ -205,7 +210,8 @@ function renderFn(dt, k = 0) {
     for (let i = 0; i < views.length; i++) { const f = state.fighters[i], p = f.partner; if (p >= 0 && (f.st === 'hold' || f.st === 'throw') && state.fighters[p].st === 'held') join(views[i], views[p], between(f, i, k), state.fighters[p], state, dt); }
     // 決着の瞬間は、勝った人へゆっくり寄る
     const w = mode === 'end' ? winner() : -1;
-    view.frameCamera(w >= 0 ? [state.fighters[w]] : state.fighters, mode === 'end' ? dt * 1.6 : dt); hud.update(state); hud.lens(state, view.camera);
+    const E1 = mode === 'count' && !sudden && views.length === 2 ? COUNT + ENTRY - countdown : 99;   // 2 人のときは、登場する人を順に寄って写す
+    view.frameCamera(w >= 0 ? [state.fighters[w]] : E1 < 41 ? [state.fighters[0]] : E1 < 84 ? [state.fighters[1]] : state.fighters, mode === 'end' ? dt * 1.6 : dt, E1 < 84); hud.update(state); if (mode !== 'count') hud.lens(state, view.camera);
     const dc = window.__game.cam; if (dc) { view.camera.position.set(dc.x, dc.y + dc.d * .06, dc.d); view.camera.lookAt(dc.x, dc.y, 0); }   // 動作確認用の固定カメラ
   } else menu.camera(view, dt);
   fx.syncProjs(mode === 'menu' || victory ? null : state, performance.now() / 1000);
