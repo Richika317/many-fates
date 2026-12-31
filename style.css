@@ -134,3 +134,6 @@ html,body{margin:0;height:100%;overflow:hidden;background:#14132c;color:#fff;fon
 .glass i{position:absolute;inset:-26px;rotate:var(--a,0rad)}
 .glass i::after{content:'';position:absolute;right:0;top:50%;translate:0 -50%;border:15px solid transparent;border-left:22px solid var(--c);border-right:0;filter:drop-shadow(0 0 2px #fff)}
 .glass.risk img{animation:risk .28s infinite alternate}@keyframes risk{to{border-color:#ffe23a;box-shadow:0 0 0 3px #ffe23a,0 0 22px #ffe23a}}
+/* 小さい画面で 3〜4 人のとき、％表示がはみ出さないように縮める */
+@media (max-width:960px){.hud .bar.n4{zoom:.84}}
+@media (max-width:760px){.hud .bar.n4{zoom:.68}.hud .bar.n3{zoom:.82}}
