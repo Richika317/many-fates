@@ -75,7 +75,7 @@ const pose = ([, h, b, l, r, m, a]) => ({hips: [h[0], h[1], 0], chest: [b[0], b[
 const MISS = {2: [[24, 0, 26], [-90, 0, 0]], 6: [[-138, 0, 2], [-3, 0, 0]], 9: [[-136, 0, -4], [-8, 0, 0]], 14: [[-92, 0, -14], [-92, 0, 0]], 23: [[-48, 0, 0], [-86, 0, 0]]};
 const clip = (c, id) => chain(BODY[c][id].map(k => { if (k.length === 1) return [k[0] / 60, {B: 1}]; const p = pose(k); if (id === 'grab') { const [a, b] = MISS[k[0]]; p.armL = [a[0] + (c === 'elfin' && k[0] > 2 ? 18 : 0), a[1], a[2]]; p.foreL = b; } return [k[0] / 60, p]; }), id === 'grab' || id === 'pummel' ? .35 : .7, id === 'hold' ? 7 : id === 'f' ? 20 : 0, .7);
 // つかまれた体: 襟元を引かれて前かがみになり、足は床に着いたまま（原作は持ち上げない）
-const LIMP = {hips: [14, 0, 3], chest: [26, 0, -4], head: [18, 6, 8], armL: [-60, 0, 10], foreL: [-60, 0, 0], armR: [6, 0, -24], foreR: [-34, 0, 0], legR: [-46, 0, -6], shinR: [44, 0, 0], legL: [-14, 0, 7], shinL: [34, 0, 0]};
+const LIMP = {hips: [4, 0, 3], chest: [24, 0, -4], head: [12, 6, 8], armL: [-60, 0, 10], foreL: [-60, 0, 0], armR: [6, 0, -24], foreR: [-34, 0, 0], legR: [-44, 0, -7], shinR: [46, 0, 0], legL: [-20, 0, 8], shinL: [52, 0, 0]};
 export const GRAPPLE_POSE = c => ({grabK: {K: clip(c, 'grab')}, holdP: {K: clip(c, 'hold')}, pummelK: {K: clip(c, 'pummel')}, throwF: {K: clip(c, 'f')}, throwB: {K: clip(c, 'b')}, throwU: {K: clip(c, 'u')}, throwD: {K: clip(c, 'd')}, heldP: LIMP,
   // 投げられている体: 腕と脚が、動きに遅れてなびく
   thrownP: {hips: [-6, 0, 0], chest: [-16, 0, 6], head: [16, 0, 8], armL: [-70, 0, 34], foreL: [-34, 0, 0], armR: [-40, 0, -48], foreR: [-30, 0, 0], legR: [-30, 0, -10], shinR: [46, 0, 0], legL: [10, 0, 10], shinL: [30, 0, 0]}});
@@ -97,7 +97,8 @@ export function join(av, vv, fa, fv, state, dt) {
   // 腕の長さより遠くへは置かない（届かない分は、相手を手元へ寄せる）
   n.armL.getWorldPosition(A); n.foreL.getWorldPosition(B); n.handL.getWorldPosition(C); const L = (A.distanceTo(B) + B.distanceTo(C)) * .985; collar(m, fv.face, B); B.sub(A); const far = B.length() - L;
   if (far > 0 && k === 1) { g.position.addScaledVector(B.normalize(), -far); g.updateMatrixWorld(true); }
-  if (fa.ground) { let lo = 9; for (const p of PARTS) if (m[p]) lo = Math.min(lo, m[p].getWorldPosition(B).y - (/head|chest|hips/.test(p) ? .10 : .05)); if (lo < base) { g.position.y += base - lo; vv.jp.y = g.position.y; g.updateMatrixWorld(true); } }
+  if (fa.ground) { let lo = 9; for (const p of PARTS) if (m[p]) lo = Math.min(lo, m[p].getWorldPosition(B).y - (/head|chest|hips/.test(p) ? .10 : .05)); // 原作のつかみは持ち上げない: 足は床に着いたまま。投げに入ったら、はじめの 5 コマで離れる
+    const w = id ? Math.max(0, 1 - fa.t / 5) : 1, up = lo < base ? base - lo : -(lo - base) * w; if (up) { g.position.y += up; vv.jp.y = g.position.y; g.updateMatrixWorld(true); } }
   m.hips.getWorldPosition(B); vv.tag.position.x = B.x; vv.release(fv);
   // 手を襟元へ
   collar(m, fv.face, A); av.gripP = (av.gripP || v()).copy(A); if (av.halo) { m.chest.getWorldPosition(av.halo.position); av.halo.rotation.z = vv.roll; } reach(n, 'L', A, Math.min(1, av.rw * 1.5));

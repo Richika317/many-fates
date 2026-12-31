@@ -7,6 +7,7 @@ import {iceGeo, iceMat} from '../../ra/ice.js';
 const rnd = (a, b) => a + Math.random() * (b - a), V3 = THREE.Vector3;
 // 芯・本体・濃い縁
 export const PAL = {
+  catch: ['#fff4ff', '#dd6cff', '#8f2fe6'], whirl: ['#fff6d2', '#ffa81e', '#d8620a'],
   blade: ['#fffbe2', '#ffc62e', '#ea6a12'], doom: ['#ffc2b4', '#ff3524', '#8e0a18'], sky: ['#ffffff', '#8fd0ff', '#3d7df0'],
   volt: ['#fffff0', '#ffe25a', '#e09a18'], sword: ['#fffdf2', '#ffd27a', '#e07a3c'], staff: ['#fbfff0', '#b4ec9a', '#3fae86'], fire: ['#fff4c2', '#ff9a2e', '#c4281c'], ice: ['#ffffff', '#b6e8ff', '#6db4ec'],
   grav: ['#f7e6ff', '#a566ff', '#34157c'], light: ['#fffef0', '#ffe07a', '#c98a1e'], guard: ['#ffffff', '#9fd4ff', '#3f68d8'], stone: ['#fff6ea', '#b9a7a2', '#8d7f86'], smoke: ['#ffffff', '#f3f1f6', '#c9c3d3'], dust: ['#fffaf8', '#ece2ea', '#c3b6cc'],
@@ -37,6 +38,10 @@ const F = {
   // 衝撃の輪: 飛ばす向きに直角。太さが場所で変わり、ちぎれながら広がる
   ring: `void main(){float a=atan(p.y,p.x),r=length(p),e=1.-pow(1.-k,3.4),R=.22+.70*e,m=nl(vec2(cos(a)*.16+sd,sin(a)*.16+sd)),f=nl(vec2(a*1.6+sd,r*.35-k*.4));float w=.010+.03*(1.-e);
     float l1=exp(-sq((r-R)/w)),l2=exp(-sq((r-R*.86)/(w*.45)))*.55*smoothstep(.35,.6,m),band=smoothstep(R*.55,R,r)*step(r,R)*smoothstep(.42,.8,f)*.55*(1.-e*.5);float br=smoothstep(k*1.15-.3,k*1.15,m+.12)*(1.-smoothstep(.93,1.,r));lit(mix(c1,c0,clamp(l1+l2,0.,1.)),(l1+l2+band)*br*(1.-k*k),.5);}`,
+  // つかんだ瞬間の渦（原作）: 2 枚の扇が回り、白い縁から橙へ薄れる。外側は筋に裂けている
+  whirl: `void main(){float r=length(p);if(r>1.)discard;float a=atan(p.y,p.x)-t*62.,f=fract(a/3.14159),st=texture2D(N,vec2(r*2.2+sd,f*.10)).r,st2=texture2D(N,vec2(r*7.+sd,f*.16)).a;float tear=smoothstep(.30,.62,r)*(1.-f)*1.25,A=smoothstep(.10,.62,f+.06-tear*step(.40,st*.7+st2*.35))*smoothstep(1.,.965,r)*smoothstep(1.,.985,f+(st-.5)*.05);vec3 c=mix(c2,c1,smoothstep(.10,.62,f));c=mix(c,c0,smoothstep(.70,.93,f+(.5-r)*.10));float rim=exp(-sq((r-.955)/.018))*.8;lit(mix(c,c1,rim),max(A*.94,rim*.8)*(1.-smoothstep(.88,1.,k)*.4),.92);}`,
+  // つかんだ瞬間の針: 外から手もとへ吸いこまれる、細い光
+  needle: `void main(){float o=0.,wh=0.;float g=1.-k;for(int i=0;i<8;i++){float f=float(i),an=(f+.8*h1(f+2.))/8.*6.28318,c=cos(an),s=sin(an),x=c*p.x+s*p.y,y=abs(c*p.y-s*p.x),r1=(.62+.38*h1(f+5.))*(.25+.75*g),r0=r1*(.30+.25*h1(f+9.));if(x<r0||x>r1)continue;float q=(x-r0)/(r1-r0),w=.030*q*(1.-q)*(1.+q)*2.+.0015,v=clamp((w-y)/w,0.,1.);o=max(o,v);wh=max(wh,smoothstep(.55,.95,v));}if(o<=.01)discard;lit(mix(c1,c0,wh),smoothstep(0.,.35,o)*min(1.,k*8.),.6);}`,
   // 飛ばす向きへ走る線
   lines: `void main(){float a=atan(p.y,p.x),r=length(p),o=0.,wh=0.;for(int i=0;i<2;i++){float n=i==0?70.:150.,q=(a/6.28318+.5)*n,j=floor(q),w=abs(fract(q)-.5)*2.,h=h1(j+float(i)*57.),cone=smoothstep(-.1,.95,cos(a));if(h>.12+.6*cone)continue;float g=1.-pow(1.-k,2.6),r1=(.45+.55*h1(j+3.))*(.35+.65*g),r0=r1*smoothstep(0.,.95,k)*.98+.09,x=(r-r0)/max(.001,r1-r0);if(x<0.||x>1.)continue;
     float v=clamp(1.-w*1.15,0.,1.)*x*(1.-x)*4.*(i==0?1.:.7);o=max(o,v);wh=max(wh,smoothstep(.45,.9,v));}lit(mix(c1,c0,wh),o*(1.-k*.5),.55);}`,
@@ -114,7 +119,7 @@ export class Vfx {
   add(o, life, f) { this.scene.add(o); const i = {o, life, t: 0, f}; this.L.push(i); f && f(0, 0, i); return i; }
   drop(i) { this.scene.remove(i.o); i.o.traverse(m => { if (m.isMesh) m.material.dispose(); }); }
   quad(name, pal, p, sx, sy, rot, life, f, order = 6) {
-    const m = new THREE.Mesh(QUAD, mat(name, F[name], pal)); m.position.copy(p); m.scale.set(sx, sy, 1); m.rotation.z = rot; m.renderOrder = order; if (!PLAIN[pal] && !(name === 'pillar' || pal === 'doom')) m.layers.enable(GLOW);
+    const m = new THREE.Mesh(QUAD, mat(name, F[name], pal)); m.position.copy(p); m.scale.set(sx, sy, 1); m.rotation.z = rot; m.renderOrder = order; if (!PLAIN[pal] && !(name === 'pillar' || name === 'whirl' || name === 'needle' || pal === 'doom')) m.layers.enable(GLOW);
     return this.add(m, life, (k, dt, i) => { m.material.uniforms.k.value = k; m.material.uniforms.t.value += dt; f && f(k, dt, m, i); });
   }
   puff(p, {v = [0, 0], size = .4, life = .5, pal = 'dust', grow = 1.7} = {}) {
@@ -139,6 +144,14 @@ export class Vfx {
   dust(p, n, {dir = 0, v = 3, size = .28, up = .6} = {}) { for (let i = 0; i < n; i++) { const s = dir || (i % 2 ? 1 : -1); this.puff(new V3(p.x + s * rnd(0, .2), p.y + .1, rnd(-.15, .35)), {v: [s * v * rnd(.4, 1.2), up * rnd(.3, 1.4)], size: size * rnd(.8, 1.6), life: rnd(.32, .62)}); if (i % 2) this.D.emit(p.x, p.y + .04, p.z + .2, s > 0 ? rnd(.3, 1.1) : rnd(2.0, 2.8), rnd(1, 4) * (.4 + v * .15), rnd(.014, .032), rnd(.3, .6), 'stone', 3); } }
   // 床からの衝撃: とがった波 + 低い土けむり
   crown(p, w, h, pal, life = .34) { const q = p.clone(); q.y += h; q.z = .4; this.quad('crown', pal, q, w, h, 0, life, null, 6); this.slam(p, w * 1.5, pal === 'light' ? 'dust' : pal); }
+  // つかんだ瞬間（原作を 1 コマずつ見て合わせた）: 体の後ろで渦が 11 コマ回り、4 コマ目から手もとへ縮んで消える。そのあいだに紫の針が吸いこまれる
+  seize(p, to, R = 1.42) {
+    const a = p.clone(), b = to.clone(); a.z = b.z = -.75; const N = 11 / 60;
+    this.quad('whirl', 'whirl', a, R, R, rnd(0, 6), N, (k, dt, m) => { const n = k * 11, s = n < 3.5 ? 1 : Math.max(.02, 1 - (n - 3.5) / 7.5); m.scale.set(R * s, R * s, 1); m.position.lerpVectors(a, b, 1 - s); }, 3);
+    const q = to.clone(); q.z = .35;
+    this.quad('needle', 'catch', q, R * 1.15, R * 1.15, 0, .17, (k, dt, m) => { m.visible = k > .32; m.material.uniforms.k.value = Math.max(0, (k - .32) / .68); }, 7);
+    this.quad('streak', 'sky', q, .55, .20, 2.2, 5 / 60, (k, dt, m) => { m.visible = k > .3; }, 8);
+  }
   slam(p, w, pal = 'dust') { const q = p.clone(); q.y += w * .16; q.z = .35; this.quad('slam', pal, q, w, w * .16, 0, .42, null, 5); }
   // 斬撃の弧を 1 つ。ang: 弧のまん中の向き、dir: 振る向き（1 = 反時計回り）
   slash(p, size, ang, dir, pal, life = .2, tilt = 0) { const m = this.quad('slash', pal, p, size, size * dir, ang, life, null, 7); m.o.rotation.x = tilt; return m; }

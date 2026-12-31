@@ -267,14 +267,15 @@ export class FighterView {
     // 崖から離れた直後は、見えていた場所から計算の場所へなめらかに移る
     if (LG) { this.roll = ledgeRoot(LG, g.position); g.rotation.z = this.roll; (this.lo || (this.lo = new THREE.Vector3())).set(g.position.x - f.x / 1000, g.position.y - f.y / 1000, g.position.z); }
     else if (this.lo) { this.lo.multiplyScalar(Math.exp(-adt * 12)); g.position.x += this.lo.x; g.position.y += this.lo.y; g.position.z += this.lo.z; if (this.lo.length() < .01) this.lo = null; }
-    if (this.off) { g.position.x += this.off.x; g.position.y += this.off.y; g.position.z += this.off.z; }
+    if (a && this.jp) g.position.copy(this.jp);   // 前のコマで手元へ合わせた場所のまま、髪と布を計算する（計算上の場所へ戻すと、そのずれが風になる）
+    else if (this.off) { g.position.x += this.off.x; g.position.y += this.off.y; g.position.z += this.off.z; }
     this.tag.position.set(f.x / 1000, f.y / 1000 + this.h + .5, .2);
     // 歩きは小さな歩幅、ダッシュは全力の走り。足の回転を進む速さに合わせる
     const S = STRIDE[f.char], sp = f.st === 'dash' ? Math.abs(f.vx) * S.dash : Math.min(S.walkMax, Math.abs(f.vx) * S.walk), step = f.st === 'dash' && f.t < DASH_INIT, free = (f.st === 'idle' || f.st === 'dash') && !step;
     if (step) this.rig.ph = Math.PI * 1.02;   // 走り出しの最後に着く左足から、走りの 1 歩目につなぐ
     const p = this.last || {x: f.x, y: f.y}, i = adt > 0 ? 1 / adt / 1000 : 0, c = THREE.MathUtils.clamp;
     const opt = {speed: free ? sp : 0, air: f.ground ? 0 : -f.vy * .06, free, ground: (LG ? LG.u > .7 : f.ground) && !this.body,
-      vel: {f: c((f.x - p.x) * i * f.face, -12, 15), s: 0, u: c((f.y - p.y) * i, -14, 12)}, turn: 0};
+      vel: {f: c((f.x - p.x) * i * f.face, -12, 15), s: 0, u: c((f.y - p.y) * i, -14, 12), up: this.lift = c((this.lift || 0) + (f.st === 'air' && (f.help || f.ff) && f.vy < -60 || f.st === 'attack' && f.move === 'dair' && !f.ground && f.vy < -60 ? 4 : -5) * adt, 0, 1)}, turn: 0};
     // ヒットストップ中: 受けた側は体が折れるところまで一気に動いて止まり、当てた側はごくゆっくり振り抜き続ける
     let rdt = f.st === 'frozen' && f.t > 3 ? 0 : adt; if (frozen) { if (this.snap > 0) { rdt = Math.min(dt, this.snap); this.snap -= dt; } else rdt = f.st === 'attack' ? dt * .05 : 0; }
     // 体ごと回る動きは、対戦の計算のコマに関節をぴったり合わせる
@@ -307,8 +308,8 @@ export class FighterView {
     if (f.st === 'dodge' && f.dk === 'spot') aimSpot(N, f);
     if (f.char === 'elfin') { if (!this.rec) this.rec = new Recover(); this.rec.update(N, f, f.st === 'attack' ? MOVES.elfin[f.move] : null, adt); }   // 技の終わり: 杖を頭の上から回して、体の横へ立てる
     if (ramp('cw', this.key === 'crouch', 9) > 0) { const q = CROUCH_AIM[f.char]; point(N, (this.cd || (this.cd = new THREE.Vector3())).set(q[0] * f.face, q[1], q[2] * f.face).normalize(), this.cw * this.cw * (3 - 2 * this.cw)); }
-    // もがく: つかまれている間は脚をばたつかせる
-    if (a && a.st === 'hold') { const q = state.frame * .33, s = Math.sin(q) * .34, e = Math.sin(q - .9) * .4; for (const [k, d] of [['legR', s], ['legL', -s], ['shinR', Math.max(0, e)], ['shinL', Math.max(0, -e)]]) if (N[k]) N[k].rotateX(d); }
+    // もがく: 原作では足は床に着いたまま、上体をゆする
+    if (a && a.st === 'hold') { const q = state.frame * .26, s = Math.sin(q) * .075; for (const [k, d] of [['chest', s], ['head', Math.sin(q - .8) * .09], ['armR', Math.sin(q - 1.2) * .16]]) if (N[k]) N[k].rotateX(d); }
     if (this.halo) { haloUpdate(this.halo, !!vic, frozen ? 0 : dt, f.st === 'hold' && f.pc > 0 ? Math.max(0, 1 - (GRABS[f.char].pummelGap - f.pc) / 7) : 0); }
     if (this.launch) this.launch.limbs(N, f, adt, (this.lt0 = (this.lt0 || 0) + adt), ramp('ln', this.launch.on && !frozen, 10));
     gripTwo(N, ramp('tw2', f.st === 'attack' && f.char === 'elfin' && (f.move === 'dair' && f.t < 20 || f.move === 'dsmash' && f.t < 49) || f.char === 'astral' && f.st === 'attack' && (f.move === 'fsmash' && f.t < 50 || f.move === 'dsmash' && f.t < 46 || f.move === 'usmash' && f.t < 21 || f.move === 'ftilt' && f.t < 14 || f.move === 'dash' && f.t < 17 || f.move === 'uspecial' && (f.t < 13 || f.t > 27) && f.t < 58 || f.move === 'sspecial' && f.t < 13), 8));
@@ -335,8 +336,8 @@ export class FighterView {
     // 無敵中は点滅、被弾時は白く光る
     this.flashT = Math.max(0, this.flashT - dt);
     // 回避で攻撃が当たらない間は、青白く光る
-    const ghost = intangible(f), dizzy = f.st === 'stun', am = mv && mv.armor && f.t >= mv.armor.f0 && f.t <= mv.armor.f1, sh = this.k.shared; sh.flashC.value.set(this.glow > 0 ? '#ffe98a' : am ? '#fff6d0' : f.st === 'frozen' ? '#a8dcff' : dizzy ? '#ffe27a' : f.inv > 0 || ghost ? '#bfe4ff' : '#ffffff');
-    sh.flash.value = this.flashT > 0 ? .25 + .17 * this.flashK : this.glow > 0 ? this.glow : am ? (f.t % 6 < 3 ? .3 : .08) : f.st === 'frozen' ? .3 : ghost ? .26 : dizzy ? 0 : f.inv > 0 ? (Math.floor(f.inv / 5) % 2 ? .45 : 0) : 0;
+    const ghost = intangible(f), dizzy = f.st === 'stun', am = mv && mv.armor && f.t >= mv.armor.f0 && f.t <= mv.armor.f1, sh = this.k.shared; sh.flashC.value.set(this.glow > 0 ? '#ffe98a' : f.st === 'held' ? '#fff07a' : am ? '#fff6d0' : f.st === 'frozen' ? '#a8dcff' : dizzy ? '#ffe27a' : f.inv > 0 || ghost ? '#bfe4ff' : '#ffffff');
+    sh.flash.value = this.flashT > 0 ? .25 + .17 * this.flashK : this.glow > 0 ? this.glow : f.st === 'held' ? (state && state.frame % 8 < 4 ? .24 : 0) : am ? (f.t % 6 < 3 ? .3 : .08) : f.st === 'frozen' ? .3 : ghost ? .26 : dizzy ? 0 : f.inv > 0 ? (Math.floor(f.inv / 5) % 2 ? .45 : 0) : 0;
   }
   // 札の文字を変える（CPU のときなど）
   // スミア: 振りの途中、当たる直前の 2 コマだけ腕と武器を長くのばす。当たり判定は、のばさない長さで測る（tools/blades.mjs は __still を立てる）

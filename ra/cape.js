@@ -80,7 +80,8 @@ class Cloth{
     // 体ごとの回転（前宙・ひねり・吹っ飛び）: 重力の向きと、回転で生まれる風を、体から見た向きに直す
     const Q1=this.Q1||(this.Q1=new THREE.Quaternion()),Q0=this.Q0||(this.Q0=new THREE.Quaternion()),Qi=this.Qi||(this.Qi=new THREE.Quaternion()),om=this.om||(this.om=V()),gd=this.gd||(this.gd=V()),wd=this.wd||(this.wd=V());fr.getWorldQuaternion(Q1);Qi.copy(Q1).invert();gd.set(0,-1,0).applyQuaternion(Qi);
     if(this.spun){const d=Q0.invert().premultiply(Q1);if(d.w<0)d.set(-d.x,-d.y,-d.z,-d.w);const s=Math.hypot(d.x,d.y,d.z),a=2*Math.atan2(s,d.w)/dt;if(s>1e-5&&a<60)om.set(d.x,d.y,d.z).multiplyScalar(Math.min(a,SPIN.max)/s).applyQuaternion(Qi);else om.set(0,0,0)}else{om.set(0,0,0);this.spun=1}Q0.copy(Q1);
-    wd.set(0,vf.u,0).applyQuaternion(Qi);const rolled=Math.min(1,Math.max(0,(1+gd.y)*1.6)),ff=1-rolled*.7,wy2=om.y*om.y,rl=Math.hypot(om.x,om.z),puff=this.d.k===0?Math.min(rl*rl*.42,SPIN.puff):0;om.x*=.25;om.z*=.25;   // puff: 前宙のとき、マントは背中から離れてふくらむ
+    wd.set(0,vf.u,0).applyQuaternion(Qi);const rolled=Math.min(1,Math.max(0,(1+gd.y)*1.6)),ff=1-rolled*.7,wy2=om.y*om.y,rl=Math.hypot(om.x,om.z),puff=this.d.k===0?Math.min(rl*rl*.42,SPIN.puff):0,up0=this.d.k===0?(vf.up||0):0;   // up0: 速く落ちる間、マントを真上へ流す（0〜1。原作の尻もち落下・急降下）
+    om.x*=.25;om.z*=.25;   // puff: 前宙のとき、マントは背中から離れてふくらむ
     for(let it=0;it<n;it++){this.t+=h;const T=this.t,k0=(it+1)/n;this.side();for(const s of this.B){s.A.lerpVectors(s.A0,s.A1,k0);s.B.lerpVectors(s.B0,s.B1,k0)}
       for(let r=0;r<NR;r++)for(let c=0;c<NC;c++){const i=id(r,c),p=this.p[i],v=this.v[i];this.o[i].copy(p);if(!r)continue;
         if(turn){const x=p.x,z=p.z;p.x=x*ca+z*sa;p.z=-x*sa+z*ca;this.o[i].copy(p)}
@@ -90,13 +91,13 @@ class Cloth{
         {const x=p.x,y=p.y-.85,z=p.z,wx=om.y*z-om.z*y,wy=om.z*x-om.x*z,wz=om.x*y-om.y*x,wl=Math.hypot(wx,wy,wz),m=wl>6?6/wl:1;va.x-=wx*m;va.y-=wy*m;va.z-=wz*m;
           if(wy2>4){const ro=Math.hypot(x,z)||1e-6,pull=spinPull(om.y,ro,lim)*f*h/ro;v.x+=x*pull;v.z+=z*pull}
           if(puff){v.x-=fw.x*puff*f*h;v.z-=fw.z*puff*f*h}
-          const rel=-(wd.x*gd.x+wd.y*gd.y+wd.z*gd.z)-(v.x*gd.x+v.y*gd.y+v.z*gd.z),up=airLift(rel,kd[0],kd[1])*f*h;v.x+=gd.x*up;v.y+=gd.y*up;v.z+=gd.z*up}
+          const rel=-(wd.x*gd.x+wd.y*gd.y+wd.z*gd.z)-(v.x*gd.x+v.y*gd.y+v.z*gd.z),up=airLift(rel,kd[0],kd[1]+1.5*up0)*f*h;v.x+=gd.x*up;v.y+=gd.y*up;v.z+=gd.z*up}
         const dn=va.dot(nn);v.addScaledVector(gd,9.8*h);if(mem)v.addScaledVector(q.subVectors(this.pin[i],p),mem*h);v.addScaledVector(nn,Math.max(-90,Math.min(90,dn*5.2*this.d.w))*h);v.addScaledVector(va,1.35*this.d.w*h);v.multiplyScalar(1-1.6*h);if(v.length()>6.5)v.setLength(6.5);p.addScaledVector(v,h)}
       for(let j=0;j<FINE.it;j++){for(let c=0;c<NC;c++){this.p[c].lerpVectors(this.pp[c],this.pin[c],k0);for(let r=1;r<this.d.pin.length;r++){const i=id(r,c);q.lerpVectors(this.pp[i],this.pin[i],k0);this.p[i].lerp(q,this.d.pin[r])}}
         for(let e=0;e<CL;e++){const t=CC[e],A=this.p[t[0]],B=this.p[t[1]],x=B.x-A.x,y=B.y-A.y,z=B.z-A.z,d=Math.sqrt(x*x+y*y+z*z)||1e-6,g=(d-t[2])/d,a=g*t[3],b=g*t[4];if(a){A.x+=x*a;A.y+=y*a;A.z+=z*a}if(b){B.x-=x*b;B.y-=y*b;B.z-=z*b}}
         if(this.d.ring)for(let r=1;r<NR;r++){const a=this.p[id(r,0)],b=this.p[id(r,NC-1)];a.lerp(b,.5);b.copy(a)}
         for(let i=NC;i<N;i++){const p=this.p[i],t=this.p[i%NC];{const x=p.x-t.x,y=p.y-t.y,z=p.z-t.z,d=x*x+y*y+z*z,l=this.L[i];if(d>l*l){const f=l/Math.sqrt(d);p.x=t.x+x*f;p.y=t.y+y*f;p.z=t.z+z*f}}
-          if(j>1&&!this.d.free){const t=Math.min(1,Math.max(0,(p.y-SP.A.y)/((SP.B.y-SP.A.y)||1e-3))),ox=SP.A.x+(SP.B.x-SP.A.x)*t,oz=SP.A.z+(SP.B.z-SP.A.z)*t,z=(p.x-ox)*fw.x+(p.z-oz)*fw.z,mz=Math.max(-.05,this.zr[i])+.03;if(z>mz){p.x-=fw.x*(z-mz)*.6;p.z-=fw.z*(z-mz)*.6}const my=this.p[i%NC].y+.03+(.05+sp*.012)*i/N;if(p.y>my)p.y-=(p.y-my)*.5}
+          if(j>1&&!this.d.free){const t=Math.min(1,Math.max(0,(p.y-SP.A.y)/((SP.B.y-SP.A.y)||1e-3))),ox=SP.A.x+(SP.B.x-SP.A.x)*t,oz=SP.A.z+(SP.B.z-SP.A.z)*t,z=(p.x-ox)*fw.x+(p.z-oz)*fw.z,mz=Math.max(-.05,this.zr[i])+.03;if(z>mz){p.x-=fw.x*(z-mz)*.6;p.z-=fw.z*(z-mz)*.6}const my=this.p[i%NC].y+.03+(.05+sp*.012+up0*this.L[N-1]*.95)*i/N;if(p.y>my)p.y-=(p.y-my)*.5}
           if(j>2)for(let e=0;e<BL;e++){const s=BS[e],R=s.q[i],A=s.A,B=s.B,X=B.x-A.x,Y=B.y-A.y,Z=B.z-A.z,ll=X*X+Y*Y+Z*Z;let x=p.x-A.x,y=p.y-A.y,z=p.z-A.z;const k=ll>1e-8?Math.min(1,Math.max(0,(x*X+y*Y+z*Z)/ll)):0;x-=X*k;y-=Y*k;z-=Z*k;const D=x*x+y*y+z*z;if(D<R*R){const d=Math.sqrt(D);let f;if(d<1e-5){x=0;y=0;z=-1;f=R}else f=R/d;p.x=A.x+X*k+x*f;p.y=A.y+Y*k+y*f;p.z=A.z+Z*k+z*f}}}
         if(this.under&&j>2)this.above(j===3);if(this.sk&&j>2)this.over(j===3);if(j>3)this.arms()}
       for(let i=NC;i<N;i++)this.v[i].subVectors(this.p[i],this.o[i]).multiplyScalar(1/h)}
