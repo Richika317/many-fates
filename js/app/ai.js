@@ -3,7 +3,7 @@
 import {LEFT, RIGHT, UP, DOWN, ATTACK, SPECIAL, JUMP, SHIELD, GRAB, C_LEFT, C_RIGHT, C_UP, C_DOWN, RUN} from '../sim/input.js';
 import {STAGES} from '../sim/stage.js';
 import {CHARS} from '../sim/chars.js';
-import {LEDGE, TECH} from '../sim/fighter.js';
+import {TECH, ledgeLock} from '../sim/fighter.js';
 import {step, stepMut, clone, REVIVE} from '../sim/match.js';
 import {land} from '../sim/combat.js';
 import {MOVES} from '../sim/moves.js';
@@ -123,8 +123,8 @@ export class Cpu {
     // 崖につかまっている: 動けるようになったら、相手の位置を見て上がり方を選ぶ
     if (me.st === 'ledge') {
       this.queue.length = 0;
-      if (this.lv >= 9 && me.t >= LEDGE.lock) { const r = this.pro(state, slot, me, foe, g); return r === null ? 0 : r; }
-      if (me.t < LEDGE.lock + T.react) return 0;
+      if (this.lv >= 9 && me.t >= ledgeLock(me)) { const r = this.pro(state, slot, me, foe, g); return r === null ? 0 : r; }
+      if (me.t < ledgeLock(me) + T.react) return 0;
       const near = Math.abs(foe.x - me.x) < 2200 && foe.ground;
       const r = this.rnd();
       return near ? (r < .35 ? ATTACK : r < .6 ? SHIELD : r < .8 ? JUMP : (me.face > 0 ? RIGHT : LEFT)) : (r < .7 ? (me.face > 0 ? RIGHT : LEFT) : JUMP);

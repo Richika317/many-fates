@@ -53,8 +53,8 @@ test('空中回避中に着地すると、長めの着地硬直になる', () =>
 });
 test('回避を続けて使うと、隙が増えて当たらない時間が減る。時間をおくと元に戻る', () => {
   const f = spawn(); run(f, 1, SHIELD | DOWN); const lag1 = f.lag, inv1 = f.di1 - f.di0; run(f, lag1, 0);
-  run(f, 1, SHIELD | DOWN); assert.ok(f.lag > lag1); assert.ok(f.di1 - f.di0 < inv1); const lag2 = f.lag; run(f, lag2, 0);
-  run(f, 1, SHIELD | DOWN); assert.ok(f.lag > lag2); run(f, f.lag, 0);
+  run(f, 1, SHIELD | DOWN); assert.ok(f.lag > lag1); const lag2 = f.lag; run(f, lag2, 0);
+  run(f, 1, SHIELD | DOWN); assert.ok(f.lag > lag2); assert.ok(f.di1 - f.di0 < inv1); run(f, f.lag, 0);
   for (let i = 0; i < 8; i++) { run(f, 1, SHIELD | DOWN); run(f, f.lag, 0); }
   assert.ok(f.lag <= DODGE.spot.total + 15, '悪化には上限がある'); assert.ok(f.di1 - f.di0 >= 3);
   run(f, 900, 0); run(f, 1, SHIELD | DOWN); assert.equal(f.lag, lag1); assert.equal(f.di1 - f.di0, inv1);
@@ -79,8 +79,8 @@ test('攻撃を受けると、空中回避がもう一度使えるようにな�
   s = step(s, [ATTACK, 0]); for (let i = 0; i < MOVES.astral.jab1.hits[0].f1 + 2; i++) s = step(s, [0, 0]);
   assert.ok(s.fighters[1].dmg > 0); assert.equal(s.fighters[1].airDodged, false);
 });
-test('回避の隙は原作（アイク・ルフレ）の値: その場 25F、前 30F、後ろ 35F、空中 49 / 51F、横への空中 82 / 86F', () => {
-  assert.deepEqual([DODGE.spot.total, DODGE.rollF.total, DODGE.rollB.total, CHARS.astral.air.n, CHARS.elfin.air.n, CHARS.astral.air.s, CHARS.elfin.air.s], [25, 30, 35, 49, 51, 82, 86]);
+test('回避の隙は原作（アイク・ルフレ）の値: その場 26F、前 30F、後ろ 35F、空中 49 / 51F、横への空中 82 / 86F', () => {
+  assert.deepEqual([DODGE.spot.total, DODGE.rollF.total, DODGE.rollB.total, CHARS.astral.air.n, CHARS.elfin.air.n, CHARS.astral.air.s, CHARS.elfin.air.s], [26, 30, 35, 49, 51, 82, 86]);
   const f = air(); run(f, 1, SHIELD | RIGHT); assert.equal(f.lag, A.air.s); const g = air(); run(g, 1, SHIELD | UP); assert.equal(g.lag, A.air.u);
 });
 test('その場の空中回避は、それまでの勢いを保ったまま動く', () => {
@@ -98,7 +98,7 @@ test('その場回避は終わり際を攻撃で打ち切れる', () => {
   const g = spawn(); run(g, 1, SHIELD | DOWN); run(g, DODGE.spot.cancel, 0); run(g, 1, ATTACK); assert.equal(g.st, 'attack');
 });
 test('空中回避は続けて使っても隙は増えず、当たらない時間だけが減る', () => {
-  const f = spawn(); f.stale = 3; run(f, A.jumpSquat + 1, JUMP); run(f, 6, JUMP); run(f, 1, SHIELD); assert.equal(f.lag, A.air.n); assert.ok(f.di1 < A.air.i1);
+  const f = spawn(); f.stale = 3; f.staleT = 60; run(f, A.jumpSquat + 1, JUMP); run(f, 6, JUMP); run(f, 1, SHIELD); assert.equal(f.lag, A.air.n); assert.ok(f.di0 > A.air.i0);
 });
 test('方向つきの空中回避は、進み終わったあとも勢いが残って流れる', () => {
   const f = spawn(); run(f, A.jumpSquat + 1, JUMP); run(f, 8, JUMP); run(f, 1, SHIELD | RIGHT); run(f, 19, 0);

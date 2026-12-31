@@ -11,7 +11,10 @@ const STUN = 4;           // ひるみ = kb × STUN / 10
 const CROUCH_KB = 85;     // しゃがんでいる相手への吹っ飛ばしは 0.85 倍
 const TUMBLE_KB = 80;
 // 原作の実機映像を 1 コマずつ測ると、飛ぶ距離の半分以上を最初の 3 コマほどで進む。ひるみの 35％ ぶんの動きを、はじめの数コマにまとめる
-const RUSH_ALL = 35, RUSH_FROM = 32, RUSH = 4;   // ひるみが 32F をこえた分の 4 割を、はじめの倍速ぶんに回す
+const RUSH_ALL = 35;
+// 強い吹っ飛びの硬直（原作の式）: もとの長さ F = kb × 0.4（80 で頭打ち）に、1〜6 倍の早送りがかかって縮む。F = 32〜80 のときの実際のフレーム数。
+// 早送りは 1 + (F − 30) ÷ 50 × 5 倍から始まって弱まる。資料の値 90 → 33F、145 → 41F と一致。200 を超えた分は 1 につき 0.25F
+const FAST = [31, 32, 32, 33, 33, 34, 34, 34, 35, 35, 36, 36, 36, 37, 37, 37, 38, 38, 38, 39, 39, 39, 40, 40, 40, 41, 41, 42, 42, 42, 43, 43, 43, 44, 44, 44, 45, 45, 45, 46, 46, 46, 47, 47, 47, 48, 48, 48, 49], FAST_FROM = 32, FAST_TO = 80, FAST_KB = 200;
 const REPEAT_MEMORY = 9;  // 直近何回ぶんの「当てた技」を覚えておくか
 const HEAT_FROM = 350, HEAT_TO = 1500, HEAT_MAX = 10;   // 自分の％が 35％ を超えると吹っ飛ばしが伸び、150％ で最大 +10％    // これ以上で「吹っ飛び」状態になる
 const MAX_DMG = 9990;     // ％の上限（999.0％）
@@ -100,7 +103,11 @@ export function land(state, a, v, h, mul, dir, hx, hy, proj = false, kbMul = mul
   v.ls = kb > TUMBLE_KB && !v.ground && ha >= DI.minAngle && ha <= 360 - DI.minAngle ? (bounce ? div(sp * 9, 10) : sp) : 0; v.la = dir > 0 ? ha : (540 - ha) % 360; v.sdT = 0;
   v.st = kb >= TUMBLE_KB ? 'tumble' : 'hitstun';
   // 強い吹っ飛びほど、はじめが速く、すぐに勢いが抜ける（道すじと飛ぶ距離は同じで、時間だけ縮む）
-  v.rush = v.st === 'tumble' ? div(v.hitstun * RUSH_ALL, 100) : 0; v.rk = v.st === 'tumble' && v.hitstun > RUSH_FROM ? div((v.hitstun - RUSH_FROM) * RUSH, 10) : 0;
+  v.rush = 0; v.rk = 0;
+  if (v.st === 'tumble') {
+    const F = clamp(div(kb * STUN, 10), FAST_FROM, FAST_TO), over = kb > FAST_KB ? div(kb - FAST_KB, 4) : 0;
+    v.hitstun = F + over; v.rk = F - FAST[F - FAST_FROM]; v.rush = div(v.hitstun * RUSH_ALL, 100); if (v.rush < v.rk) v.rush = v.rk;
+  }
   if (lock) { v.st = 'down'; v.lk++; v.hitstun = 0; v.vy = 0; v.ground = true; v.plat = plat0; v.vx = dir * 45; v.ls = 0; v.rush = 0; v.rk = 0; }
   v.t = 0; v.move = ''; v.hitIds = []; v.charge = 0; v.ff = false; v.lag = 0; v.dk = ''; v.airDodged = false; v.noUp = false; v.help = 0; v.sj = false;
   if (!proj) { a.hitlag = lag; stopMove(a, 'stopHit'); } v.hitlag = lag;

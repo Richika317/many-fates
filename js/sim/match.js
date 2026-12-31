@@ -31,7 +31,7 @@ export function clone(s) {
 }
 
 // 状態の指紋（32bit）。通信で全員の状態が同じか照合するのに使う
-const NUM = ['x', 'y', 'vx', 'vy', 'face', 'plat', 't', 'jumps', 'dmg', 'stocks', 'inv', 'hitlag', 'hitstun', 'gauge', 'dropT', 'lag', 'charge', 'tapX', 'tapY', 'tapD', 'help', 'lastInp', 'di0', 'di1', 'ddx', 'ddy', 'stale', 'staleT', 'sh', 'dmx', 'partner', 'pc', 'lc', 'lgT', 'tkT', 'tkL', 'bi', 'bt', 'bx', 'by', 'fr', 'rs', 'la', 'ls', 'sdT', 'ae', 'airT', 'fa', 'out', 'star', 'tum', 'lk', 'tt', 'gi', 'lt', 'sjq', 'rush', 'rk', 'fi', 'tip', 'rise'];
+const NUM = ['x', 'y', 'vx', 'vy', 'face', 'plat', 't', 'jumps', 'dmg', 'stocks', 'inv', 'hitlag', 'hitstun', 'gauge', 'dropT', 'lag', 'charge', 'tapX', 'tapY', 'tapD', 'help', 'lastInp', 'di0', 'di1', 'ddx', 'ddy', 'stale', 'staleT', 'dcan', 'sh', 'dmx', 'partner', 'pc', 'lc', 'lgT', 'tkT', 'tkL', 'bi', 'bt', 'bx', 'by', 'fr', 'rs', 'la', 'ls', 'sdT', 'ae', 'airT', 'fa', 'out', 'star', 'tum', 'lk', 'tt', 'gi', 'lt', 'sjq', 'rush', 'rk', 'fi', 'tip', 'rise'];
 export function hash(s) {
   let h = 2166136261;
   const mix = n => { h = Math.imul(h ^ (n & 0xffff), 16777619); h = Math.imul(h ^ ((n >> 16) & 0xffff), 16777619); };

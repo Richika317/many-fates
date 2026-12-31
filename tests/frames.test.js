@@ -26,9 +26,9 @@ test('空中回避の着地の隙: その場は 10F、方向つきは 11〜20F�
   const early = air(SHIELD | DOWN, 400), lateLag = air(SHIELD | RIGHT, 150);
   assert.equal(early, 20); assert.ok(lateLag >= 11 && lateLag < 20, String(lateLag));
 });
-test('回避の発生と全体: その場 3F/25F、前 4F/30F、後ろ 5F/35F', () => {
-  assert.deepEqual([DODGE.spot.i0, DODGE.spot.total, DODGE.rollF.i0, DODGE.rollF.total, DODGE.rollB.i0, DODGE.rollB.total], [3, 25, 4, 30, 5, 35]);
-  const f = spawn(); run(f, 1, SHIELD | DOWN); run(f, 24, 0); assert.equal(f.st, 'dodge'); run(f, 1, 0); assert.equal(f.st, 'idle');
+test('回避の発生と全体: その場 3F/26F、前 4F/30F、後ろ 5F/35F', () => {
+  assert.deepEqual([DODGE.spot.i0, DODGE.spot.total, DODGE.rollF.i0, DODGE.rollF.total, DODGE.rollB.i0, DODGE.rollB.total], [3, 26, 4, 30, 5, 35]);
+  const f = spawn(); run(f, 1, SHIELD | DOWN); run(f, 25, 0); assert.equal(f.st, 'dodge'); run(f, 1, 0); assert.equal(f.st, 'idle');
 });
 test('走り出しの 10F はガードできない（最速で 11F 目）', () => {
   const f = spawn('astral', -3000); run(f, 9, RIGHT | RUN); assert.equal(f.st, 'dash'); run(f, 1, RIGHT | RUN | SHIELD); assert.equal(f.st, 'dash', '10F 目はまだ出ない');

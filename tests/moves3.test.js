@@ -67,7 +67,7 @@ test('台の下は逆三角形: 坂に頭をぶつけても上へ滑り、崖か
   }
 });
 test('上必殺技は、昇っている途中で崖の所に来たら打ち切ってつかまる', () => {
-  for (const c of ['astral', 'elfin']) { const f = spawn(c); Object.assign(f, {x: G.x0 - 500, y: -3600, ground: false, plat: -2, st: 'air', vy: 0, face: -1}); run(f, 1, SPECIAL | UP); let t = 0; while (f.st !== 'ledge' && t++ < 40) run(f, 1, c === 'elfin' ? UP : RIGHT); assert.equal(f.st, 'ledge', c); assert.equal(f.move, ''); assert.ok(t < MOVES[c].uspecial.total - 10); }
+  for (const c of ['astral', 'elfin']) { const f = spawn(c); Object.assign(f, {x: G.x0 - 400, y: -3600, ground: false, plat: -2, st: 'air', vy: 0, face: -1}); run(f, 1, SPECIAL | UP); let t = 0; while (f.st !== 'ledge' && t++ < 40) run(f, 1, c === 'elfin' ? UP : RIGHT); assert.equal(f.st, 'ledge', c); assert.equal(f.move, ''); assert.ok(t < MOVES[c].uspecial.total - 10); }
 });
 test('CPU は、撃墜できそうな時だけスマッシュを振る', () => {
   for (const lv of [3, 6, 9]) { let n = 0, bad = 0; for (let seed = 1; seed <= 2; seed++) { let s = createMatch({stage: 'altar', stocks: 2, players: [{char: 'astral'}, {char: 'elfin'}]}); const a = new Cpu(lv, seed), b = new Cpu(5, seed + 5); for (let i = 0; i < 9000 && !s.over; i++) { const was = s.fighters[0].move, foe = s.fighters[1].dmg; s = step(s, [a.think(s, 0), b.think(s, 1)]); const m = s.fighters[0].move; if (m !== was && /smash/.test(m)) { n++; if (foe < 550) bad++; } } } assert.equal(bad, 0, `Lv${lv}: 低い％で ${bad}/${n} 回`); }

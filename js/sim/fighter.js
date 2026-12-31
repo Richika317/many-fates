@@ -13,11 +13,12 @@ const DROP_FRAMES = 12;                    // 床を降りたあと、床を無�
 const SMASH_WINDOW = 3;                    // 方向を入れてからこのフレーム以内の攻撃はスマッシュになる
 const DASH_ATTACK_FRICTION = 5;
 const KB_DECAY = 6;                        // 吹っ飛び中の横速度の減り方
+const TOP_FALL = 180;                      // 真上（70〜110°）へ飛ばされている間の落ちる速さは、どのキャラも同じ（原作 1.8）
 const TUMBLE_LAND_LAG = 20;                // 吹っ飛び状態で地面に落ちたときの硬直
 
 // 回避: total 全体フレーム、i0〜i1 フレーム目は攻撃が当たらない
 export const DODGE = {
-  spot: {total: 25, i0: 3, i1: 17, cancel: 21},   // その場回避。cancel フレーム目以降は攻撃で打ち切れる
+  spot: {total: 26, i0: 3, i1: 17, cancel: 21},   // その場回避。cancel フレーム目以降は攻撃で打ち切れる
   rollF: {total: 30, i0: 4, i1: 15},    // 前方回避（終わると振り向く）
   rollB: {total: 35, i0: 5, i1: 16},    // 後方回避（前より遅い）
   // 空中回避の長さはキャラごと（chars.js の air）。方向つきは、上へ行くほど隙が長い
@@ -30,12 +31,14 @@ export const GUARD = {max: 5000, drain: 15, regen: 8, dmgMul: 119, minHold: 3, r
 // 崖つかまり: lock つかまってから動けないフレーム、noInv 無敵のない最初のフレーム数、max 着地せずにつかめる回数、
 // 無敵は原作の式: 空中にいた時間 a（最大 300F）と ％ p（最大 120）で 60a/300 + 44 − 44p/120 + 19F。着地せずにつかみ直したら無敵なし。
 // getup: 上がるときの無敵の倍率（％）。つかみ直すほど減り、4 回目からは無い。
+// slow: 着地せずにつかみ直すと、3 回目からつかまる動きが遅くなる（原作 0.9375 / 0.875 / 0.8125 / 0.75 倍）ぶんの追加フレーム。
 // regrab 離してからつかみ直せるまで、hang つかまっていられる上限、up その場上がり・roll 回避上がりの全体フレーム、jumpInv ジャンプ上がりの無敵
-export const LEDGE = {lock: 19, noInv: 2, max: 6, getup: [100, 80, 50, 0], regrab: 60, trump: 25, hang: 390, up: 32, roll: 46, jumpInv: 12, hangX: 350, hangY: 1650, reachX: 750, upX: 500, rollX: 2000, atkX: 600};
+export const LEDGE = {lock: 19, noInv: 2, max: 6, getup: [100, 80, 50, 0], slow: [0, 0, 1, 3, 4, 6], regrab: 60, trump: 25, hang: 390, up: 32, roll: 46, jumpInv: 12, hangX: 350, hangY: 1650, reachX: 750, back: 450, upX: 500, rollX: 2000, atkX: 600};
 // 受け身とダウン: early 接触の何フレーム前までの入力が有効か、lockout 一度押してから次を受け付けないフレーム、
 // spot その場受け身・roll 移動受け身の全体、inv どちらも無敵のフレーム、downWait ダウンしてから起き上がれるまで、downAuto 放置で自動的に起き上がるまで、
 // riseS その場起き上がり・riseR 転がり起き上がりの全体、riseInv 起き上がりの無敵
-export const TECH = {early: 12, lockout: 28, spot: 26, roll: 40, inv: 20, downWait: 25, downAuto: 90, riseS: 30, riseR: 35, riseInv: 22, speed: 64};
+// maxWall / maxFloor: これ以上の勢いでぶつかると受け身を取れない（壁・天井は原作の 6。床は原作でもっと低いが数値が分からないので 5 にした）
+export const TECH = {early: 12, lockout: 28, spot: 26, roll: 40, inv: 20, downWait: 25, downAuto: 90, riseS: 30, riseR: 35, riseInv: 22, speed: 64, maxWall: 600, maxFloor: 500};
 // 先行入力: frames 動けるようになる何フレーム前から受け付けるか（押したフレームを含む）、dashFrom ダッシュはこのフレーム前から、dashHold 最低これだけ倒し続ける
 export const BUFFER = {frames: 10, dashFrom: 6, dashHold: 2};
 const EDGE = ATTACK | SPECIAL | JUMP | SHIELD | GRAB | C_LEFT | C_RIGHT | C_UP | C_DOWN;   // 「押した瞬間」を見るボタン
@@ -53,8 +56,9 @@ const ROLL_SPEED = 110, ROLL_FROM = 4, ROLL_TO = 19;   // 前後回避で進む�
 const AIR_DODGE_SPEED = 260, AIR_DODGE_MOVE = 18;       // 方向つき空中回避の初速と、進むフレーム数（その間は落ちない）
 const AIR_DODGE_LAND_LAG = 10;                          // その場の空中回避中に着地したときの硬直
 const AIR_DIR_LAND_MAX = 20, AIR_DIR_LAND_MIN = 11;     // 方向つき空中回避の着地硬直。出してすぐ着地するほど長い
-const STALE_MAX = 5, STALE_LAG = 2, STALE_HOLD = 240, STALE_STEP = 120;   // 続けて使うと 1 回ごとに隙 +3F・当たらない時間 -1F。時間をおくと戻る
-const MIN_INTANGIBLE = 3;
+// 続けて使うと 1 回ごとに全体が 6％（最大 30％）+1F 長くなり、無敵の始まりが最大 3F 遅れる（終わりは同じ）。回避を 1 秒使わなければ全部戻る（原作）
+const STALE_MAX = 5, STALE_CUT = 6, STALE_LATE = 3, STALE_HOLD = 60;
+const tired = (n, s) => s ? div(n * (100 + STALE_CUT * s), 100) + 1 : n;
 // 今、攻撃が当たらない状態か
 export const warping = f => { if (f.st !== 'attack') return false; const mv = MOVES[f.char][f.move].move; return !!mv && !!mv.warp && f.t >= mv.f0 && f.t <= mv.f1; };
 export const intangible = f => (f.st === 'dodge' && f.t >= f.di0 && f.t <= f.di1) || warping(f);   // ワープ中は姿が無い
@@ -64,7 +68,7 @@ export function newFighter(slot, charId, spawn, stocks) {
   return {slot, char: charId, x: spawn.x, y: spawn.y, vx: 0, vy: 0, rush: 0, rk: 0, fi: 0, tip: 0, rise: 0, face: spawn.x > 0 ? -1 : 1, ground: true, plat: -1,
     st: 'idle', t: 0, jumps: 1, dmg: 0, stocks, inv: 0, hitlag: 0, hitstun: 0, move: '', hitIds: [], gauge: 0,
     dropT: 0, lag: 0, ff: false, charge: 0, chold: 0, tapX: 99, tapY: 99, tapD: 0,
-    dk: '', di0: 0, di1: 0, ddx: 0, ddy: 0, airDodged: false, stale: 0, staleT: 0, dmx: 0, sh: GUARD.max, q: [], shot: false, noUp: false, help: 0, partner: -1, pc: 0, sj: false, lc: 0, lgT: 0, tkT: 0, tkL: 0, bi: 0, bt: 0, bx: 99, by: 99, fr: 0, rs: 0, la: 0, ls: 0, sdT: 0, ae: 0, airT: 0, fa: 0, out: 0, star: 0, tum: 0, lk: 0, tt: 0, gi: 0, lt: 0, sjq: 0, lastInp: 0};
+    dk: '', di0: 0, di1: 0, ddx: 0, ddy: 0, airDodged: false, stale: 0, staleT: 0, dcan: 0, dmx: 0, sh: GUARD.max, q: [], shot: false, noUp: false, help: 0, partner: -1, pc: 0, sj: false, lc: 0, lgT: 0, tkT: 0, tkL: 0, bi: 0, bt: 0, bx: 99, by: 99, fr: 0, rs: 0, la: 0, ls: 0, sdT: 0, ae: 0, airT: 0, fa: 0, out: 0, star: 0, tum: 0, lk: 0, tt: 0, gi: 0, lt: 0, sjq: 0, lastInp: 0};
 }
 
 // 今立っている面（地面か床）
@@ -87,14 +91,14 @@ function land(f, plat, y, ev, ix = 0) {
   const stunned = f.st === 'hitstun' && f.hitstun > 0 ? f.hitstun : 0;   // 弱い攻撃でひるんだまま着地した: ひるみは残りの時間だけ続く
   f.hitstun = 0; f.dk = ''; f.airDodged = false; f.noUp = false; f.help = 0; f.tum = 0;
   const broken = f.st === 'break';
-  f.ground = true; f.plat = plat; f.y = y; f.vy = 0; f.jumps = 1; f.ff = false; f.dropT = 0; f.sj = false; f.lc = 0; f.lt = 0;
+  const vy0 = f.vy; f.ground = true; f.plat = plat; f.y = y; f.vy = 0; f.jumps = 1; f.ff = false; f.dropT = 0; f.sj = false; f.lc = 0; f.lt = 0;
   f.st = broken ? 'stun' : 'land'; f.t = 0; f.lag = broken ? (GUARD.stun - div(f.dmg, 10) < GUARD.stunMin ? GUARD.stunMin : GUARD.stun - div(f.dmg, 10)) : lag; f.move = ''; f.hitIds = [];
   if (iced > 0) { f.st = 'frozen'; f.lag = iced; }
   if (stunned) { f.st = 'hitstun'; f.hitstun = stunned; f.lag = 0; }
   if (tumbling) {
     // 吹っ飛ばされて地面に落ちた: 直前にガード（つかみ）を押していれば受け身、そうでなければダウン
-    f.lag = 0; f.vx = 0;
-    if (f.tkT > 0) { f.st = 'tech'; f.dk = ix !== 0 ? 'techR' : 'techS'; f.ddx = ix; f.lag = ix !== 0 ? TECH.roll : TECH.spot; f.inv = TECH.inv; f.tkT = 0; f.bt = 0; if (ev) ev.push({k: 'tech', slot: f.slot, x: f.x, y: f.y, v: 0}); }
+    const hard = f.vx * f.vx + vy0 * vy0 >= TECH.maxFloor * TECH.maxFloor; f.lag = 0; f.vx = 0;
+    if (f.tkT > 0 && !hard) { f.st = 'tech'; f.dk = ix !== 0 ? 'techR' : 'techS'; f.ddx = ix; f.lag = ix !== 0 ? TECH.roll : TECH.spot; f.inv = TECH.inv; f.tkT = 0; f.bt = 0; if (ev) ev.push({k: 'tech', slot: f.slot, x: f.x, y: f.y, v: 0}); }
     else { f.st = 'down'; if (ev) ev.push({k: 'down', slot: f.slot, x: f.x, y: f.y, v: 0}); }
   }
   if (ev) ev.push({k: 'land', slot: f.slot, x: f.x, y: f.y, v: 0});
@@ -207,9 +211,9 @@ function startDodge(f, kind, I, ev) {
   const A = CHARS[f.char].air, airborne = kind === 'air' || kind === 'airDir', d = airborne ? {i0: A.i0, i1: kind === 'air' ? A.i1 : A.d1} : DODGE[kind], s = f.stale;
   f.st = 'dodge'; f.dk = kind; f.t = 0; f.move = ''; f.hitIds = []; f.charge = 0; f.ff = false;
   // 空中回避は続けて使っても隙は増えない
-  f.lag = airborne ? (kind === 'air' ? A.n : I.y > 0 ? (I.x ? A.du : A.u) : I.y < 0 ? (I.x ? A.dd : A.d) : A.s) : d.total + STALE_LAG * s;
-  f.di0 = d.i0; f.di1 = d.i1 - s < d.i0 + MIN_INTANGIBLE - 1 ? d.i0 + MIN_INTANGIBLE - 1 : d.i1 - s;
-  f.stale = s < STALE_MAX ? s + 1 : STALE_MAX; f.staleT = STALE_HOLD;
+  f.lag = airborne ? (kind === 'air' ? A.n : I.y > 0 ? (I.x ? A.du : A.u) : I.y < 0 ? (I.x ? A.dd : A.d) : A.s) : tired(d.total, s);
+  f.di0 = d.i0 + div(STALE_LATE * s, STALE_MAX); f.di1 = d.i1; f.dcan = kind === 'spot' ? tired(d.cancel, s) : 0;
+  f.stale = s < STALE_MAX ? s + 1 : STALE_MAX; f.staleT = f.lag + STALE_HOLD;
   f.ddx = I.x; f.ddy = I.y; f.dmx = 0;
   if (airborne) f.airDodged = true;
   if (kind === 'airDir') f.dmx = f.vx;   // それまでの横の勢いを、そのまま上乗せして持ち越す
@@ -252,11 +256,12 @@ function airControl(f, I, P, c, ev) {
 }
 
 // 崖につかまっている間の操作
+export const ledgeLock = f => LEDGE.lock + (LEDGE.slow[f.lc - 1] || 0);
 function ledgeControl(f, I, P, c, stage) {
   const g = stage.ground, ex = f.face === 1 ? g.x0 : g.x1;
   f.vx = 0; f.vy = 0;
   if (f.t === LEDGE.noInv) f.inv = f.lc > 1 ? 0 : div(60 * (f.airT > 300 ? 300 : f.airT), 300) + 44 - div(44 * (f.dmg > 1200 ? 1200 : f.dmg), 1200) + 19 - LEDGE.noInv;
-  if (f.t < LEDGE.lock) return;
+  if (f.t < ledgeLock(f)) return;
   const freshX = I.x !== 0 && I.x !== P.x, freshY = I.y !== 0 && I.y !== P.y;
   const inv = n => div(n * (LEDGE.getup[f.lc - 1] || 0), 100);
   const off = () => { f.st = 'air'; f.t = 0; f.lgT = LEDGE.regrab; f.jumps = 1; f.noUp = false; f.help = 0; f.airDodged = false; f.ff = false; f.sj = false; };
@@ -306,7 +311,7 @@ function move(f, inp, prevInp, stage, ev, use) {
   if (f.inv > 0) f.inv--;
   if (f.dropT > 0) f.dropT--; if (f.st !== 'air') f.tum = 0; if (f.st !== 'down') f.lk = 0;
   f.airT = f.ground ? 0 : f.airT < 300 ? f.airT + 1 : 300;   // 空中にいた時間（崖の無敵に使う）
-  if (f.stale > 0 && --f.staleT <= 0) { f.stale--; f.staleT = STALE_STEP; }
+  if (f.stale > 0 && --f.staleT <= 0) f.stale = 0;
   let noGravity = false;
   if (f.pc > 0) f.pc--;
   if (f.lgT > 0) f.lgT--;
@@ -391,7 +396,7 @@ function move(f, inp, prevInp, stage, ev, use) {
       // 前後回避は決まった間だけ進む。前方回避は終わると振り向く
       const roll = f.dk === 'rollF' || f.dk === 'rollB';
       if (roll) f.vx = f.t >= ROLL_FROM && f.t < ROLL_TO ? f.ddx * ROLL_SPEED : approach(f.vx, 0, 40);
-      else { f.vx = approach(f.vx, 0, c.friction); if (f.t >= DODGE.spot.cancel) { const id = pickMove(f, inp, prevInp); if (id) { f.dk = ''; f.lag = 0; startAttack(f, id, I); } } }
+      else { f.vx = approach(f.vx, 0, c.friction); if (f.t >= f.dcan) { const id = pickMove(f, inp, prevInp); if (id) { f.dk = ''; f.lag = 0; startAttack(f, id, I); } } }
       if (f.st === 'dodge' && f.t >= f.lag) { if (f.dk === 'rollF') f.face = -f.face; f.st = 'idle'; f.t = 0; f.dk = ''; f.lag = 0; }
     } else if (f.st === 'attack') {
       f.vx = approach(f.vx, 0, f.move === 'dash' ? DASH_ATTACK_FRICTION : c.friction * 3);   // 地上の攻撃中は踏ん張って早めに止まる（滑って相手を通り過ぎないように）
@@ -446,7 +451,7 @@ function move(f, inp, prevInp, stage, ev, use) {
     const fly = f.st === 'hitstun' || f.st === 'tumble', G = fly ? c.kbGravity : c.gravity;   // 吹っ飛んでいる間は、飛ぶ距離の計算用の重力
     if (!noGravity) f.vy -= G;
     if (f.rise > 0) { if (fly || noGravity || f.vy <= 0) f.rise = 0; else { f.rise--; f.y += c.rise; } }   // 大ジャンプの跳びはじめ
-    const maxFall = f.ff ? c.fastFall : c.fallMax;
+    const maxFall = fly && f.la >= 70 && f.la <= 110 ? TOP_FALL : f.ff ? c.fastFall : c.fallMax;
     // 下へ叩き落とされている間は、ふつうの落下の最高速より速く落ちる（少しずつ弱まる）
     if (f.vy < -maxFall) f.vy = f.st === 'hitstun' || f.st === 'tumble' ? approach(f.vy, -maxFall, KB_DECAY + G) : -maxFall;
     f.x += f.vx; f.y += f.vy;
@@ -455,18 +460,20 @@ function move(f, inp, prevInp, stage, ev, use) {
     const head = f.y + c.height > g.y ? g.y : f.y + c.height, down = g.y - head, mid = (g.x0 + g.x1) >> 1;
     const left = f.x < mid, wall = down >= g.depth ? mid : left ? g.x0 + div((mid - g.x0) * down, g.depth) : g.x1 - div((g.x1 - mid) * down, g.depth);
     if (f.y < g.y && py < g.y && down < g.depth && (left ? f.x >= wall : f.x <= wall)) {
+      const hard = f.vx * f.vx + f.vy * f.vy >= TECH.maxWall * TECH.maxWall;
       f.x = left ? wall - 1 : wall + 1;
       if (left ? f.vx > 0 : f.vx < 0) f.vx = 0;
       if ((f.st === 'hitstun' || f.st === 'tumble') && f.vy > 0) f.vy = 0;   // 吹っ飛ばされて当たったときは止まる
       // 壁・天井への受け身: その場で止まって、すぐ動けるようになる
-      if (f.st === 'tumble' && f.tkT > 0) { f.vx = 0; f.vy = 0; f.st = 'air'; f.t = 0; f.hitstun = 0; f.inv = TECH.inv; f.tkT = 0; f.bt = 0; if (ev) ev.push({k: 'tech', slot: f.slot, x: f.x, y: f.y + 900, v: 0}); }
+      if (f.st === 'tumble' && f.tkT > 0 && !hard) { f.vx = 0; f.vy = 0; f.st = 'air'; f.t = 0; f.hitstun = 0; f.inv = TECH.inv; f.tkT = 0; f.bt = 0; if (ev) ev.push({k: 'tech', slot: f.slot, x: f.x, y: f.y + 900, v: 0}); }
     }
     // 崖つかまり: 落ちながら、台の端のすぐ外・少し下に来たらつかまる（下を入れている間はつかまらない）
     // 上必殺技は、昇っている途中でもつかめる所に来たら技を打ち切ってつかまる
     const upm = f.st === 'attack' && MOVES[f.char][f.move].up ? MOVES[f.char][f.move] : null;
     if (I.y >= 0 && f.lgT === 0 && f.lc < LEDGE.max && (((f.st === 'air' || (f.st === 'dodge' && f.t >= DODGE.edge)) && f.vy <= 0) || (upm && f.t >= upm.move.f0))
         && f.y <= g.y - 200 && f.y >= g.y - 1900) {
-      const side = f.x < g.x0 && f.x >= g.x0 - LEDGE.reachX ? 1 : f.x > g.x1 && f.x <= g.x1 + LEDGE.reachX ? -1 : 0;
+      const to = f.x < g.x0 ? 1 : -1, reach = f.face === to ? LEDGE.reachX : LEDGE.back;   // 背中側は 4 割短い（原作）
+      const side = f.x < g.x0 && f.x >= g.x0 - reach ? 1 : f.x > g.x1 && f.x <= g.x1 + reach ? -1 : 0;
       if (side !== 0) {
         f.st = 'ledge'; f.t = 0; f.face = side; f.x = (side === 1 ? g.x0 : g.x1) - side * LEDGE.hangX; f.y = g.y - LEDGE.hangY; f.vx = 0; f.vy = 0;
         f.move = ''; f.hitIds = []; f.charge = 0; f.ff = false; f.dk = ''; f.lag = 0; f.lc++; f.jumps = 1; f.noUp = false; f.help = 0; f.airDodged = false; f.sj = false;
