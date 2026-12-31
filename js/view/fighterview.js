@@ -20,6 +20,7 @@ import {makePad, padUpdate} from './revive.js';
 import {REVIVE} from '../sim/match.js';
 import {shieldAt} from '../sim/combat.js';
 const OPEN_EYES = {shut: 0, gx: 0, gy: 0, brow: 0, cheek: 0, lash: 0};   // 痛い顔は絵のまま
+import {isSplat, splatAt, placeSplat} from './splat.js';
 import {ledgeAt, ledgeRoot, ledgeGrip} from './ledge.js';
 import {Blend, blendTime, Step, Heavy} from './human.js';
 import {Launch, launchKind, flinchKind} from './launch.js';
@@ -173,6 +174,10 @@ export class FighterView {
   // 星になる撃墜: 空の奥へくるくる回りながら小さくなっていき、最後に光る
   starFly(f, dt) {
     const g = this.g, cam = this.cam; if (!cam) { g.visible = false; return; } const S = this.sky || (this.sky = {x: Math.sign((this.last ? this.last.x : f.x) || 1) * .42, a: 0, p: new THREE.Vector3()}), u = f.t / STAR_FLY; g.visible = true; this.tag.visible = false; this.bubble.visible = false; if (this.shield) this.shield.visible = false; if (this.ice) this.ice.visible = false;
+    if (isSplat(f)) {   // 画面にぶつかって張りつく
+      S.splat = true; if (!S.on) { S.on = true; this.rig.pose('splatP', 99); if (this.blend) this.blend.on = false; this.key = ''; this.off = null; this.lo = null; this.k.mood && this.k.mood('hurt'); } const a = splatAt(f.t); this.rig.update(dt, {speed: 0, air: 0, free: false, ground: false, look: null, vel: {f: 0, s: 0, u: a && a.y < -.3 ? -5 : 0}, turn: 0});
+      g.visible = placeSplat(g, cam, this.h, f.t, Math.sign(S.x)); if (!g.visible) g.rotation.set(0, 0, 0); return;
+    }
     S.a += dt * 9; g.rotation.set(0, S.a * .35, S.a); const hc = this.h / 2; starAt(cam, S.x, u, S.p); g.position.set(S.p.x + Math.sin(S.a) * hc, S.p.y - Math.cos(S.a) * hc, S.p.z); this.key = ''; this.off = null; this.lo = null; if (this.blend) this.blend.on = false;
     if (f.t >= STAR_FLY - 1) { g.rotation.set(0, 0, 0); g.visible = false; }
   }

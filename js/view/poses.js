@@ -22,6 +22,8 @@ import {STAND, FIDGET_POSE, WALK_POSE} from './stand.js';
 // ---- 追加ポーズ ----
 const crouch = {legR: [-80, 0, -8], shinR: [120, 0, 0], legL: [-24, 0, 8], shinL: [108, 0, 0], Y: -.34};
 const GRAB_POSES = {
+  // 画面に張りつく: 両手を画面について、脚は曲がって左右に開く
+  splatP: {hips: [-12, 8, 0], chest: [-8, -6, 4], head: [-6, 16, 10], armR: [-104, 0, -58], foreR: [-34, 0, 0], handR: [-20, 0, 0], armL: [-88, 0, 66], foreL: [-62, 0, 0], legR: [-74, 0, -34], shinR: [96, 0, 0], legL: [-38, 0, 30], shinL: [84, 0, 0]},
   downP: {hips: [-82, 0, 0], chest: [4, 0, 0], head: [16, 0, 0], armL: [-20, 0, 70], foreL: [-10, 0, 0], armR: [-20, 0, -70], foreR: [-10, 0, 0], legR: [6, 0, -8], shinR: [6, 0, 0], legL: [10, 0, 8], shinL: [10, 0, 0], Y: -.72},
 };
 export const EXTRA = {

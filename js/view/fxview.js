@@ -8,6 +8,7 @@ import * as au from '../../ra/audio.js';
 import {SLOT_COLOR, chargeBeat, STAR_FLY} from './fighterview.js';
 import {MOVES} from '../sim/moves.js';
 import {lethal} from './lethal.js';
+import {isSplat, SPLAT, frontAt} from './splat.js';
 import {band} from './smoke.js';
 import {Vfx, makeShot, dropShot, ENCHANT} from './vfx.js';
 
@@ -34,6 +35,11 @@ export class FxView {
     if (a && a.char === 'elfin' && a.st === 'attack' && ENCHANT[a.move]) return ENCHANT[a.move];
     return (a ? a.char : v.char === 'astral' ? 'elfin' : 'astral') === 'elfin' ? 'staff' : 'sword';
   }
+  // 画面にぶつかった: 手前いっぱいに集中線と輪
+  smack(cam, h) {
+    const d = frontAt(cam, h) * 1.02, H = Math.tan(cam.fov * Math.PI / 360) * d, c = new THREE.Vector3(0, 0, -d).applyQuaternion(cam.quaternion).add(cam.position);
+    for (const [n, s, l] of [['lines', 2.3, .34], ['ring', 1.5, .36], ['glow', 1.6, .3]]) { const q = this.v.quad(n, 'light', c, H * s, H * s, 0, l, null, 5); q.o.quaternion.copy(cam.quaternion); } this.shake = 1; au.sfx('impact', {v: 1}); au.sfx('gshat', {v: .5, rate: .8});
+  }
   // a: 投げた人、v: 投げられた人
   toss(a, v, e, ang, p) {
     const pal = a.char === 'elfin' ? 'staff' : 'sword', gp = this.views[a.slot]?.gripP, id = a.st === 'throw' ? a.dk.slice(1) : 'k', at = gp ? new THREE.Vector3(gp.x, gp.y, .5) : p;
@@ -59,7 +65,7 @@ export class FxView {
       this.views[e.slot]?.flash(big ? .7 : .5);   // 白く光らせすぎると、当たった形が見えない
        this.shake = Math.max(this.shake, big ? .5 : mid ? .22 : .06);
       au.sfx(big ? 'crit' : 'hit', {v: big ? 1 : mid ? .8 : .55});
-    } else if (e.k === 'ko' && e.v) { au.sfx('dodge2', {v: .7, rate: .55}); (this.stars || (this.stars = [])).push({t: STAR_FLY / 60, v: this.views[e.slot], c: SLOT_COLOR[e.slot]}); this.shake = Math.max(this.shake, .25);
+    } else if (e.k === 'ko' && e.v) { au.sfx('dodge2', {v: .7, rate: .55}); (this.stars || (this.stars = [])).push({t: (isSplat(state.fighters[e.slot]) ? SPLAT.hit : STAR_FLY) / 60, v: this.views[e.slot], c: SLOT_COLOR[e.slot], splat: isSplat(state.fighters[e.slot]) ? 1 : 0}); this.shake = Math.max(this.shake, .25);
     } else if (e.k === 'ko') {
       const c = SLOT_COLOR[e.slot];
       for (let i = 0; i < 4; i++) fx.burst(40, p, {c: i % 2 ? '#ffffff' : c, v: 22 + i * 6, up: 0, life: .9, size: .7, g: 0});
@@ -102,7 +108,7 @@ export class FxView {
   }
   update(dt, camera) {
     this.fx.update(dt); this.v.update(dt);
-    if (this.stars) this.stars = this.stars.filter(s => { if ((s.t -= dt) > 0) { if (s.v && s.v.sky) s.p = s.v.sky.p.clone(); return true; } if (!s.p) return false; for (const [w, a] of [[7, 0], [4.4, .785]]) this.v.quad('star', 'light', s.p, w, w, a, .5, null, 9); this.fx.glow?.(s.p, {r: 4, c: s.c, life: .5}); au.sfx('gshat', {v: .9, rate: 1.7}); return false; });   // 星が光る
+    if (this.stars) this.stars = this.stars.filter(s => { if ((s.t -= dt) > 0) { if (s.v && s.v.sky) s.p = s.v.sky.p.clone(); return true; } const cam = s.v && s.v.cam; if (s.splat === 1 && cam) { this.smack(cam, s.v.h); s.splat = 2; s.t = (SPLAT.pillar - SPLAT.hit) / 60; return true; } if (s.splat) { if (cam) { const d = cam.position.z, H = Math.tan(cam.fov * Math.PI / 360) * d; this.v.quad('pillar', 'sky', new THREE.Vector3(cam.position.x, cam.position.y - H * .1, .8), H * 1.2, 2.6, Math.PI / 2, .7, null, 20); this.shake = Math.max(this.shake, .8); au.sfx('impact', {v: .9}); } return false; } if (!s.p) return false; for (const [w, a] of [[7, 0], [4.4, .785]]) this.v.quad('star', 'light', s.p, w, w, a, .5, null, 9); this.fx.glow?.(s.p, {r: 4, c: s.c, life: .5}); au.sfx('gshat', {v: .9, rate: 1.7}); return false; });   // 星が光る
     if (this.shake > .01) { camera.position.x += (Math.random() - .5) * this.shake * .5; camera.position.y += (Math.random() - .5) * this.shake * .5; this.shake *= Math.exp(-dt * 9); }
   }
   // アストラルの必殺技: コマに合わせて出す。同じコマで 2 回出さない
