@@ -221,8 +221,11 @@ window.__game.debug = () => ({cam: view.camera.position.toArray().map(v => Math.
 window.__game.advance = (n, draw = true) => { for (let i = 0; i < n; i++) { stepFn(); if (draw || i === n - 1) renderFn(1 / 60); } };
 // 動作確認用: ?manual を付けると自動では進めない
 // 途中で何か失敗しても画面が止まったままにならないよう、次のフレームは必ず予約する
-if (!MANUAL) (function frame() { requestAnimationFrame(frame); try { loop.tick(); } catch (e) { console.error(e); } })();
+let drawn = 0;   // 最後に描いた時刻
+if (!MANUAL) (function frame() { requestAnimationFrame(frame); drawn = performance.now(); try { loop.tick(); } catch (e) { console.error(e); } })();
 // 通信対戦の間は、タブが裏に回っても計算を続ける（止まると相手まで待たせてしまう）
-if (!MANUAL) setInterval(() => { if (net && document.hidden) loop.run(); }, 100);
-online.wake = () => { if (net && document.hidden && !MANUAL) loop.run(); };
+// 裏にいると申告しないブラウザもあるので、描画が止まっているかどうかで見る
+const behind = () => { if (net && !MANUAL && performance.now() - drawn > 150) loop.run(); };
+if (!MANUAL) setInterval(behind, 100);
+online.wake = behind;
 document.addEventListener('visibilitychange', () => { loop.reset(); if (!au.idle() || !document.hidden) au.suspend(document.hidden); });
