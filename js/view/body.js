@@ -26,11 +26,23 @@ export function bodyClips(staff) {
   const kWhip = {hips: [-10, 0, 0], chest: [-28, 0, 0], head: [-10, 0, 0], legR: [6, 0, -7], shinR: [48, 0, 0], legL: [18, 0, 7], shinL: [58, 0, 0], armR: [-120, 0, -24], foreR: [-20, 0, 0], handR: [20, 0, 0], armL: [-140, 0, 30], foreL: [-16, 0, 0]};
   const kLand = {...crouch, hips: [14, 0, 0], chest: [22, 0, 0], legR: [-70, 0, -10], shinR: [98, 0, 0], legL: [-52, 0, 10], shinL: [94, 0, 0], armR: [-20, 0, -40], armL: [-34, 0, 40]};
   const kip = {N: 28, K: [[s(3), kSlap], [s(9), kLoad], [s(14), kWhip], [s(19), kLand], [s(23), rise], [s(30), rest]], P: [[0, -90], [4, -98], [9, -128], [13, -72], [16, -24], [19, 2], [22, 0]], H: [[0, 0], [10, 0], [14, .2], [19, 0], [28, 0]]};
+  // 受け身（その場）= マルス（YouTube 43Sq5jbMw4Q 97.3〜99.4 秒、1/4 のスロー）: 片手を床について逆さに受け止め、腕で押して脚を振り上げ、宙返りして足から着く
+  const hPlant = {hips: [10, 0, 0], chest: [22, 0, 0], head: [30, 0, 0], legR: [-78, 0, -8], shinR: [96, 0, 0], legL: [-54, 0, 10], shinL: [84, 0, 0], armL: [-150, 0, 14], foreL: [-34, 0, 0], armR: [-40, 0, -44], foreR: [-40, 0, 0], handR: [20, 0, 0]};
+  const hPush = {hips: [-4, 0, 0], chest: [-10, 0, 0], head: [-16, 0, 0], legR: [-2, 0, -6], shinR: [10, 0, 0], legL: [-20, 0, 8], shinL: [30, 0, 0], armL: [-166, 0, 8], foreL: [-6, 0, 0], armR: [-30, 0, -58], foreR: [-24, 0, 0], handR: [20, 0, 0]};
+  const hTuck = {hips: [16, 0, 0], chest: [26, 0, 0], head: [0, 0, 0], legR: [-92, 0, -8], shinR: [96, 0, 0], legL: [-58, 0, 10], shinL: [100, 0, 0], armL: [-60, 0, 24], foreL: [-50, 0, 0], armR: [16, 0, -48], foreR: [-30, 0, 0], handR: [30, 0, 0]};
+  const spring = {N: 30, K: [[s(2), hPlant], [s(6), hPlant], [s(10), hPush], [s(12.5), hPush], [s(17), hTuck], [s(20), {...kLand, legR: [-84, 0, -10], shinR: [104, 0, 0]}], [s(24), {...kLand, hips: [20, -10, 0]}], [s(27), rise], [s(32), rest]], P: [[0, 164], [4, 176], [8, 184], [12, 208], [16, 276], [20, 346], [22, 360]], H: [[0, 0], [10, 0], [13, .42], [16, .74], [18.5, .58], [21, .14], [22.5, 0], [30, 0]]};
   // うつぶせからの起き上がり: 両手で床を押す → 片ひざを引き込む → 立つ
   const pFlat = {hips: [0, 0, 0], chest: [-10, 0, 0], head: [-24, 34, 0], legR: [4, 0, -12], shinR: [10, 0, 0], legL: [-14, 0, 12], shinL: [26, 0, 0], armR: [-112, 0, -34], foreR: [-84, 0, 0], handR: [0, 0, 0], armL: [-96, 0, 40], foreL: [-104, 0, 0]};
   const pPush = {hips: [-4, 0, 0], chest: [-16, 0, 0], head: [-34, 0, 0], legR: [2, 0, -8], shinR: [6, 0, 0], legL: [-4, 0, 8], shinL: [8, 0, 0], armR: [-84, 0, -14], foreR: [-22, 0, 0], handR: [0, 0, 0], armL: [-86, 0, 14], foreL: [-12, 0, 0]};
   const pKnee = {hips: [20, 0, 0], chest: [24, 0, 0], head: [-36, 0, 0], legR: [-108, 0, -8], shinR: [96, 0, 0], legL: [-18, 0, 8], shinL: [58, 0, 0], armR: [-40, 0, -20], foreR: [-40, 0, 0], handR: [20, 0, 0], armL: [-74, 0, 12], foreL: [-8, 0, 0]};
   const push = {N: 30, K: [[s(4), pFlat], [s(10), pPush], [s(16), pKnee], [s(21), crouch], [s(26), rise], [s(32), rest]], P: [[0, 90], [4, 90], [10, 68], [15, 34], [20, 4], [23, 0]]};
+  // 転がり起き上がり: 立ち上がらずに、寝たところからそのまま転がる。前（足の側）は、体を起こして丸まり前転。後ろ（頭の側）は、ひざを頭の上へ引きつけて後転
+  const lie = {hips: [4, 0, 0], chest: [22, 0, 0], head: [30, 0, 0], legR: [-64, 0, -8], shinR: [84, 0, 0], legL: [-48, 0, 10], shinL: [92, 0, 0], armR: [-20, 0, -46], foreR: [-30, 0, 0], handR: [20, 0, 0], armL: [-30, 0, 44], foreL: [-40, 0, 0]};
+  const out = t => [[s(t), crouch], [s(t + 5), rise], [s(37), rest]];
+  const riseF = {N: 35, K: [[s(2.5), lie], [s(6), tuck], [s(10), fDive], [s(14), tuck], [s(21), tuck], [s(24), fOver], ...out(28)], P: [[0, -90], [3, -62], [7, 8], [11, 92], [15, 182], [20, 276], [24, 336], [27, 360]]};
+  const riseB = {N: 35, K: [[s(2.5), lie], [s(6), tuck], [s(11), tuck], [s(14), bPush], [s(18), bPush], [s(23), bLand], ...out(27)], P: [[0, -90], [3, -104], [8, -168], [13, -232], [18, -296], [23, -346], [26, -360]]};
+  const riseFO = {N: 35, K: [[s(3), pPush], [s(7), fDive], [s(11), tuck], [s(18), tuck], [s(22), fOver], ...out(27)], P: [[0, 90], [4, 78], [8, 110], [12, 190], [17, 276], [22, 338], [26, 360]]};
+  const riseBO = {N: 35, K: [[s(3), pPush], [s(7), crouch], [s(10), bSit], [s(13), tuck], [s(17), bPush], [s(20), bPush], [s(24), bLand], ...out(28)], P: [[0, 90], [3, 70], [7, 10], [10, -40], [14, -130], [18, -230], [22, -318], [26, -360]]};
   // ダウン: 背中（または胸）から落ちて一度はずみ、手足が遅れて床を打つ。そのあとは力が抜けたまま、片ひざだけ少し立つ
   const uHit = {hips: [6, 0, 0], chest: [16, 0, 0], head: [30, 0, 4], legR: [-52, 0, -8], shinR: [34, 0, 0], legL: [-36, 0, 10], shinL: [52, 0, 0], armR: [-62, 0, -44], foreR: [-30, 0, 0], handR: [10, 0, 0], armL: [-74, 0, 46], foreL: [-36, 0, 0]};
   const uAir = {hips: [-10, 0, 0], chest: [-26, 0, 4], head: [-34, 0, 8], legR: [-8, 0, -10], shinR: [44, 0, 0], legL: [10, 0, 12], shinL: [30, 0, 0], armR: [-34, 0, -58], foreR: [-46, 0, 0], handR: [20, 0, 0], armL: [-46, 0, 62], foreL: [-50, 0, 0]};
@@ -55,7 +67,7 @@ export function bodyClips(staff) {
   const cl1 = {hips: [10, 0, 0], chest: [-4, 0, 0], head: [-26, 0, 0], armL: [-120, 0, 24], foreL: [-110, 0, 0], armR: [-104, 0, -28], foreR: [-108, 0, 0], legR: [-60, 0, -6], shinR: [90, 0, 0], legL: [-30, 0, 6], shinL: [60, 0, 0]};
   const cl2 = {hips: [30, 0, 0], chest: [34, 0, 0], head: [-10, 0, 0], armL: [-40, 0, 20], foreL: [-14, 0, 0], armR: [-26, 0, -24], foreR: [-24, 0, 0], legR: [-108, 0, -8], shinR: [120, 0, 0], legL: [-20, 0, 6], shinL: [60, 0, 0]};
   const ledgeR = {N: 46, from: 23, K: [[s(10), cl1], [s(21), cl2], [s(26), fDive], [s(30), tuck], [s(34), tuck], [s(39), crouch], [s(43), rise], [s(49), rest]], P: [[0, 0], [21, 0], [26, 84], [30, 180], [34, 280], [38, 346], [41, 360]]};
-  return {rollF, rollB, techF: slow(rollF, 1.3, 40), techB: slow(rollB, 1.3, 40), riseF: slow(rollF, 1.13, 35), riseB: slow(rollB, 1.13, 35), kipK: kip, pushK: push, downU, downO, spotK: spot, airN, airD, ledgeR};
+  return {rollF, rollB, techF: slow(rollF, 1.3, 40), techB: slow(rollB, 1.3, 40), riseF, riseB, riseFO, riseBO, spring, kipK: kip, pushK: push, downU, downO, spotK: spot, airN, airD, ledgeR};
 }
 // コマ t での値。角ばらないように、前後 1.5 コマでならす
 export function track(L, t) {
@@ -67,7 +79,7 @@ export function track(L, t) {
 export function bodyMove(f, prone) {
   if (f.st === 'dodge') return {rollF: 'rollF', rollB: 'rollB', spot: 'spotK', air: 'airN', airDir: 'airD'}[f.dk] || '';
   if (f.st === 'down') return prone ? 'downO' : 'downU';
-  if (f.st === 'tech') { const side = f.ddx === f.face ? 'F' : 'B'; return f.dk === 'techR' ? 'tech' + side : f.dk === 'riseR' ? 'rise' + side : prone ? 'pushK' : 'kipK'; }
+  if (f.st === 'tech') { const side = f.ddx === f.face ? 'F' : 'B'; return f.dk === 'techR' ? 'tech' + side : f.dk === 'riseR' ? 'rise' + side + (prone ? 'O' : '') : f.dk === 'techS' ? 'spring' : prone ? 'pushK' : 'kipK'; }
   if (f.st === 'getup' && f.dk === 'roll') return 'ledgeR';
   return '';
 }

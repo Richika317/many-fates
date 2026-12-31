@@ -8,17 +8,22 @@ const V = () => new THREE.Vector3(), S = V(), P = V(), A = V(), B = V(), T = V()
 const ease = u => u * u * (3 - 2 * u), LEN = 18 / 60;   // 戻りの長さ（秒）
 export class Recover {
   constructor() { this.t = -1; this.w = 0; }
-  // f: 今の状態、total・last: 技の長さと最後の判定のコマ
+  // f: 今の状態、m: 技の表（技でないときは null）
   update(n, f, m, dt) {
-    const last = m ? Math.max(0, ...m.hits.map(h => h.f1), m.shoot ? m.shoot.f : 0) : 0, from = m ? Math.max(last + 3, m.total - 12) : 0, tail = !!m && f.ground && f.t >= from && f.hitlag <= 0;
-    if (this.t < 0 && tail && this.key !== f.move + f.st) { this.key = f.move + f.st; this.t = 0; this.grab(n, f); }
-    if (!m && f.st !== 'idle' || !f.ground || m && !tail) { this.t = -1; if (!m || !tail) this.key = ''; return 0; }
-    if (this.t < 0) return 0; this.t += dt; const u = Math.min(1, this.t / LEN); this.pose(n, f, u); if (u >= 1 && !m) { this.t = -1; this.key = ''; } return u;
+    if (f.st !== this.was) { this.stop = f.st === 'idle' && this.was === 'dash'; this.was = f.st; }
+    // 何コマ目から戻し始めるか。-1 は戻す場面ではない
+    let from = -1, id = f.st;
+    if (m) { const last = Math.max(0, ...m.hits.map(h => h.f1), m.shoot ? m.shoot.f : 0); from = Math.max(last + 3, m.total - 12); id = f.move; }
+    else if (f.st === 'dodge' && f.dk === 'spot') from = f.lag - 11; else if (f.st === 'shieldoff') from = 1; else if (f.st === 'tech' || f.st === 'getup') from = f.lag - 10; else if (this.stop) from = 9;
+    const tail = from >= 0 && f.ground && f.t >= from && f.hitlag <= 0;
+    if (this.t < 0 && tail && this.key !== id) { this.key = id; this.t = 0; this.grab(n, f); }
+    if (!f.ground || (from >= 0 ? !tail : f.st !== 'idle')) { this.t = -1; this.key = ''; return 0; }
+    if (this.t < 0) return 0; this.t += dt; const u = Math.min(1, this.t / LEN); this.pose(n, f, u); if (u >= 1 && f.st === 'idle') { this.t = -1; this.stop = false; if (from < 0) this.key = ''; } return u;
   }
   // 戻り始めの、手の位置と杖の向きを覚える
   grab(n, f) { n.armR.getWorldPosition(S); n.handR.getWorldPosition(P); this.h = V().subVectors(P, S); this.h.x *= f.face; n.weaponR.localToWorld(A.set(0, 0, 0)); n.weaponR.localToWorld(B.set(0, 0, 1)); D.subVectors(B, A).normalize(); let e = Math.atan2(D.y, D.x * f.face) * R; if (e < -120) e += 360; this.e = e; this.z = D.z; }
   pose(n, f, u) {
-    const k = ease(u), kx = ease(Math.min(1, u * 1.55)), front = this.e < 112, hi = front ? 1 : .12, mid = front ? 164 : Math.min(this.e, 150), bump = Math.sin(Math.PI * Math.min(1, u * 1.2) ** .85);
+    const k = ease(u), kx = ease(Math.min(1, u * 1.55)), front = this.e < 112, hi = !front ? .12 : this.e > 76 && this.h.y < 0 ? .55 : 1,   /* もう立っている杖は、少しだけ持ち上げる */ mid = front ? 164 : Math.min(this.e, 150), bump = Math.sin(Math.PI * Math.min(1, u * 1.2) ** .85);
     n.armR.getWorldPosition(S); n.handR.getWorldPosition(P); const len = S.distanceTo(n.foreR.getWorldPosition(A)) + A.distanceTo(P), px = (P.x - S.x) * f.face, py = P.y - S.y, pz = P.z - S.z;
     // 手: 覚えた位置 → 頭の前の高い所 → 立ち姿の手の位置
     const x = this.h.x + (px - this.h.x) * kx, y = this.h.y + (py - this.h.y) * k, z = this.h.z + (pz - this.h.z) * k, b = bump * hi;
