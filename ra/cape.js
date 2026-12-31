@@ -39,6 +39,12 @@ export class Cape{constructor(k,sc){this.l=sc.userData.cape.map(d=>new Cloth(k,s
   step(dt,vel,turn){for(const c of this.o)c.step(dt,vel,turn)}}
 // 計算の細かさ: n 1 コマの刻みの上限, it 1 刻みのくり返し, far 腕がこれだけ動くごとに 1 刻み。人数が多いときは軽くする
 export const FINE={n:12,it:7,far:.045};export const setFine=many=>Object.assign(FINE,many?{n:5,it:5,far:.09}:{n:12,it:7,far:.045});
+// 体ごとの回転と、落ちる速さが、布に与える力（2026-12-31）
+//   SPIN: 円錐振り子。縦の軸で回ると、外へ ω²r の力がかかって裾が開く。lim はその上限（腰の布は控えめにして、めくれ上がらないように）
+//   FALL: 終端速度。布は vt より速くは落ちられないので、体のほうが速く落ちると置いていかれて、遅れてふわっと降りる。cap は重力の何倍まで持ち上がるか
+const SPIN={lim:30,skirt:13,max:18,puff:16},FALL={hair:[2.7,1.55],cape:[3.0,1.6],skirt:[6.0,.72]};
+export const spinPull=(w,r,lim)=>Math.min(w*w*r,lim);
+export const airLift=(rel,vt,cap)=>Math.sign(rel)*Math.min((rel/vt)**2,cap)*9.8;
 const OUT=.026;   // マントと腰の布のすき間
 const close=(P,p)=>{let m=9,I=0;const x=p.x,y=p.y,z=p.z;for(let j=0,L=P.length;j<L;j++){const q=P[j],a=q.x-x,b=q.y-y,c=q.z-z,d=a*a+b*b+c*c;if(d<m){m=d;I=j}}return I};
 class Cloth{
@@ -69,15 +75,23 @@ class Cloth{
     if(!this.q){this.q=1;for(const s of this.B){const leg=this.d.box&&/^(leg|shin)/.test(s.a.name),R=s.r*(leg?1.25:1);s.q=this.p.map(p=>Math.min(R,Math.max(leg?.08:.02,this.near(s,p,V()).distanceTo(p)-.004)))}}   // 初めから体に近い所は押し出しすぎない
     // 体の向き: 速い回転には布も7割ついていく (顔の前や頭の上まで飛ばさない)
     const e0=this.U.elements,yw=Math.atan2(-e0[2],e0[0]);let dy=this.yw===undefined?0:Math.atan2(Math.sin(yw-this.yw),Math.cos(yw-this.yw));this.yw=yw;const fw=V(Math.sin(yw),0,Math.cos(yw)),SP=this.B[0],cx=SP.B.x,cz=SP.B.z;this.zr=this.zr||this.R.map(p=>p.z-this.R[3].z);
-    const n=Math.min(FINE.n,Math.max(1,Math.ceil(dt*100),Math.ceil(far/FINE.far))),h=Math.min(dt,.05)/n,va=V(),q=V(),nx=V(),ny=V(),nn=V(),vf=vel||{f:0,s:0,u:0},sp=Math.hypot(vf.f,vf.s,vf.u),ca=Math.cos(-turn*h*.55),sa=Math.sin(-turn*h*.55),cy=Math.cos(dy/n*.72),sy=Math.sin(dy/n*.72);
+    const n=Math.min(FINE.n,Math.max(1,Math.ceil(dt*100),Math.ceil(far/FINE.far))),h=Math.min(dt,.05)/n,va=V(),q=V(),nx=V(),ny=V(),nn=V(),vf=vel||{f:0,s:0,u:0},kd=this.d.bn?FALL.hair:this.d.k===0?FALL.cape:FALL.skirt,lim=this.d.box?SPIN.skirt:SPIN.lim,sp=Math.hypot(vf.f,vf.s,vf.u),ca=Math.cos(-turn*h*.55),sa=Math.sin(-turn*h*.55),cy=Math.cos(dy/n*.72),sy=Math.sin(dy/n*.72);
     const CC=this.CC||(this.CC=this.C.filter(([a,b])=>a>=NC||b>=NC).map(([a,b,l,s])=>{const wa=a<NC?0:1,wb=b<NC?0:1;return[a,b,l,s*wa/(wa+wb),s*wb/(wa+wb)]})),CL=CC.length,BS=this.B,BL=BS.length;
+    // 体ごとの回転（前宙・ひねり・吹っ飛び）: 重力の向きと、回転で生まれる風を、体から見た向きに直す
+    const Q1=this.Q1||(this.Q1=new THREE.Quaternion()),Q0=this.Q0||(this.Q0=new THREE.Quaternion()),Qi=this.Qi||(this.Qi=new THREE.Quaternion()),om=this.om||(this.om=V()),gd=this.gd||(this.gd=V()),wd=this.wd||(this.wd=V());fr.getWorldQuaternion(Q1);Qi.copy(Q1).invert();gd.set(0,-1,0).applyQuaternion(Qi);
+    if(this.spun){const d=Q0.invert().premultiply(Q1);if(d.w<0)d.set(-d.x,-d.y,-d.z,-d.w);const s=Math.hypot(d.x,d.y,d.z),a=2*Math.atan2(s,d.w)/dt;if(s>1e-5&&a<60)om.set(d.x,d.y,d.z).multiplyScalar(Math.min(a,SPIN.max)/s).applyQuaternion(Qi);else om.set(0,0,0)}else{om.set(0,0,0);this.spun=1}Q0.copy(Q1);
+    wd.set(0,vf.u,0).applyQuaternion(Qi);const rolled=Math.min(1,Math.max(0,(1+gd.y)*1.6)),ff=1-rolled*.7,wy2=om.y*om.y,rl=Math.hypot(om.x,om.z),puff=this.d.k===0?Math.min(rl*rl*.14,SPIN.puff):0;om.x*=.25;om.z*=.25;   // puff: 前宙のとき、マントは背中から離れてふくらむ
     for(let it=0;it<n;it++){this.t+=h;const T=this.t,k0=(it+1)/n;this.side();for(const s of this.B){s.A.lerpVectors(s.A0,s.A1,k0);s.B.lerpVectors(s.B0,s.B1,k0)}
       for(let r=0;r<NR;r++)for(let c=0;c<NC;c++){const i=id(r,c),p=this.p[i],v=this.v[i];this.o[i].copy(p);if(!r)continue;
         if(turn){const x=p.x,z=p.z;p.x=x*ca+z*sa;p.z=-x*sa+z*ca;this.o[i].copy(p)}
         {const x=p.x-cx,z=p.z-cz;p.x=cx+x*cy+z*sy;p.z=cz-x*sy+z*cy;this.o[i].copy(p);const a=v.x,b=v.z;v.x=a*cy+b*sy;v.z=-a*sy+b*cy}
         const f=r/(NR-1),g=c/(NC-1);nx.subVectors(this.p[id(r,Math.min(NC-1,c+1))],this.p[id(r,Math.max(0,c-1))]);ny.subVectors(this.p[id(r-1,c)],this.p[id(Math.min(NR-1,r+1),c)]);nn.crossVectors(nx,ny).normalize();
-        const w=(.30+sp*.12)*this.d.w;va.set(-vf.s+Math.sin(T*.7)*.25,-vf.u*.8,-vf.f-.25-Math.sin(T*1.1)*.2).addScaledVector(nn,w*(Math.sin(T*(5+sp*1.05)-f*7.5+g*2.6)*.75+Math.sin(T*(8.3+sp*1.3)-f*11-g*5.2)*.4)*(.25+f)).sub(v);
-        const dn=va.dot(nn);v.y-=9.8*h;if(mem)v.addScaledVector(q.subVectors(this.pin[i],p),mem*h);v.addScaledVector(nn,Math.max(-90,Math.min(90,dn*5.2*this.d.w))*h);v.addScaledVector(va,1.35*this.d.w*h);v.multiplyScalar(1-1.6*h);if(v.length()>6.5)v.setLength(6.5);p.addScaledVector(v,h)}
+        const w=(.30+sp*.12)*this.d.w;va.set((-vf.s+Math.sin(T*.7)*.25)*ff-wd.x*.8*rolled,-wd.y*.8,(-vf.f-.25-Math.sin(T*1.1)*.2)*ff-wd.z*.8*rolled).addScaledVector(nn,w*(Math.sin(T*(5+sp*1.05)-f*7.5+g*2.6)*.75+Math.sin(T*(8.3+sp*1.3)-f*11-g*5.2)*.4)*(.25+f)).sub(v);
+        {const x=p.x,y=p.y-.85,z=p.z,wx=om.y*z-om.z*y,wy=om.z*x-om.x*z,wz=om.x*y-om.y*x,wl=Math.hypot(wx,wy,wz),m=wl>6?6/wl:1;va.x-=wx*m;va.y-=wy*m;va.z-=wz*m;
+          if(wy2>4){const ro=Math.hypot(x,z)||1e-6,pull=spinPull(om.y,ro,lim)*f*h/ro;v.x+=x*pull;v.z+=z*pull}
+          if(puff){v.x-=fw.x*puff*f*h;v.z-=fw.z*puff*f*h}
+          const rel=-(wd.x*gd.x+wd.y*gd.y+wd.z*gd.z)-(v.x*gd.x+v.y*gd.y+v.z*gd.z),up=airLift(rel,kd[0],kd[1])*f*h;v.x+=gd.x*up;v.y+=gd.y*up;v.z+=gd.z*up}
+        const dn=va.dot(nn);v.addScaledVector(gd,9.8*h);if(mem)v.addScaledVector(q.subVectors(this.pin[i],p),mem*h);v.addScaledVector(nn,Math.max(-90,Math.min(90,dn*5.2*this.d.w))*h);v.addScaledVector(va,1.35*this.d.w*h);v.multiplyScalar(1-1.6*h);if(v.length()>6.5)v.setLength(6.5);p.addScaledVector(v,h)}
       for(let j=0;j<FINE.it;j++){for(let c=0;c<NC;c++){this.p[c].lerpVectors(this.pp[c],this.pin[c],k0);for(let r=1;r<this.d.pin.length;r++){const i=id(r,c);q.lerpVectors(this.pp[i],this.pin[i],k0);this.p[i].lerp(q,this.d.pin[r])}}
         for(let e=0;e<CL;e++){const t=CC[e],A=this.p[t[0]],B=this.p[t[1]],x=B.x-A.x,y=B.y-A.y,z=B.z-A.z,d=Math.sqrt(x*x+y*y+z*z)||1e-6,g=(d-t[2])/d,a=g*t[3],b=g*t[4];if(a){A.x+=x*a;A.y+=y*a;A.z+=z*a}if(b){B.x-=x*b;B.y-=y*b;B.z-=z*b}}
         if(this.d.ring)for(let r=1;r<NR;r++){const a=this.p[id(r,0)],b=this.p[id(r,NC-1)];a.lerp(b,.5);b.copy(a)}

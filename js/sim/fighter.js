@@ -13,14 +13,15 @@ const DROP_FRAMES = 12;                    // 床を降りたあと、床を無�
 const SMASH_WINDOW = 3;                    // 方向を入れてからこのフレーム以内の攻撃はスマッシュになる
 const DASH_ATTACK_FRICTION = 5;
 const KB_DECAY = 6;                        // 吹っ飛び中の横速度の減り方
+const WALL_MIN = 130;                      // これより速くぶつかると跳ね返る
 const TOP_FALL = 180;                      // 真上（70〜110°）へ飛ばされている間の落ちる速さは、どのキャラも同じ（原作 1.8）
 const TUMBLE_LAND_LAG = 20;                // 吹っ飛び状態で地面に落ちたときの硬直
 
 // 回避: total 全体フレーム、i0〜i1 フレーム目は攻撃が当たらない
 export const DODGE = {
   spot: {total: 26, i0: 3, i1: 17, cancel: 21},   // その場回避。cancel フレーム目以降は攻撃で打ち切れる
-  rollF: {total: 30, i0: 4, i1: 15},    // 前方回避（終わると振り向く）
-  rollB: {total: 35, i0: 5, i1: 16},    // 後方回避（前より遅い）
+  rollF: {total: 30, i0: 4, i1: 15, cut: 6, late: 4, less: 1},    // 前方回避（終わると振り向く）
+  rollB: {total: 35, i0: 5, i1: 16, cut: 10, late: 4, less: 2},    // 後方回避（前より遅い）
   // 空中回避の長さはキャラごと（chars.js の air）。方向つきは、上へ行くほど隙が長い
   edge: 24,   // 空中回避のこのフレームから、崖をつかめる
 };
@@ -38,7 +39,7 @@ export const LEDGE = {lock: 19, noInv: 2, max: 6, getup: [100, 80, 50, 0], slow:
 // spot その場受け身・roll 移動受け身の全体、inv どちらも無敵のフレーム、downWait ダウンしてから起き上がれるまで、downAuto 放置で自動的に起き上がるまで、
 // riseS その場起き上がり・riseR 転がり起き上がりの全体、riseInv 起き上がりの無敵
 // maxWall / maxFloor: これ以上の勢いでぶつかると受け身を取れない（壁・天井は原作の 6。床は原作でもっと低いが数値が分からないので 5 にした）
-export const TECH = {early: 12, lockout: 28, spot: 26, roll: 40, inv: 20, downWait: 25, downAuto: 90, riseS: 30, riseR: 35, riseInv: 22, speed: 64, maxWall: 600, maxFloor: 500};
+export const TECH = {early: 12, lockout: 28, spot: 26, roll: 40, inv: 20, downWait: 25, downAuto: 245, riseS: 30, riseR: 35, riseInv: 22, speed: 64, maxWall: 600, maxFloor: 500};
 // 先行入力: frames 動けるようになる何フレーム前から受け付けるか（押したフレームを含む）、dashFrom ダッシュはこのフレーム前から、dashHold 最低これだけ倒し続ける
 export const BUFFER = {frames: 10, dashFrom: 6, dashHold: 2};
 const EDGE = ATTACK | SPECIAL | JUMP | SHIELD | GRAB | C_LEFT | C_RIGHT | C_UP | C_DOWN;   // 「押した瞬間」を見るボタン
@@ -58,7 +59,7 @@ const AIR_DODGE_LAND_LAG = 10;                          // その場の空中回
 const AIR_DIR_LAND_MAX = 20, AIR_DIR_LAND_MIN = 11;     // 方向つき空中回避の着地硬直。出してすぐ着地するほど長い
 // 続けて使うと 1 回ごとに全体が 6％（最大 30％）+1F 長くなり、無敵の始まりが最大 3F 遅れる（終わりは同じ）。回避を 1 秒使わなければ全部戻る（原作）
 const STALE_MAX = 5, STALE_CUT = 6, STALE_LATE = 3, STALE_HOLD = 60;
-const tired = (n, s) => s ? div(n * (100 + STALE_CUT * s), 100) + 1 : n;
+const tired = (n, s, cut = STALE_CUT) => s ? div(n * (100 + cut * s), 100) + 1 : n;   // 前転 6％・後ろ 10％ ずつ（原作）
 // 今、攻撃が当たらない状態か
 export const warping = f => { if (f.st !== 'attack') return false; const mv = MOVES[f.char][f.move].move; return !!mv && !!mv.warp && f.t >= mv.f0 && f.t <= mv.f1; };
 export const intangible = f => (f.st === 'dodge' && f.t >= f.di0 && f.t <= f.di1) || warping(f);   // ワープ中は姿が無い
@@ -211,8 +212,8 @@ function startDodge(f, kind, I, ev) {
   const A = CHARS[f.char].air, airborne = kind === 'air' || kind === 'airDir', d = airborne ? {i0: A.i0, i1: kind === 'air' ? A.i1 : A.d1} : DODGE[kind], s = f.stale;
   f.st = 'dodge'; f.dk = kind; f.t = 0; f.move = ''; f.hitIds = []; f.charge = 0; f.ff = false;
   // 空中回避は続けて使っても隙は増えない
-  f.lag = airborne ? (kind === 'air' ? A.n : I.y > 0 ? (I.x ? A.du : A.u) : I.y < 0 ? (I.x ? A.dd : A.d) : A.s) : tired(d.total, s);
-  f.di0 = d.i0 + div(STALE_LATE * s, STALE_MAX); f.di1 = d.i1; f.dcan = kind === 'spot' ? tired(d.cancel, s) : 0;
+  f.lag = airborne ? (kind === 'air' ? A.n : I.y > 0 ? (I.x ? A.du : A.u) : I.y < 0 ? (I.x ? A.dd : A.d) : A.s) : tired(d.total, s, d.cut);
+  f.di0 = d.i0 + div((d.late || STALE_LATE) * s, STALE_MAX); f.di1 = d.i1 - div((d.less || 0) * s, STALE_MAX); f.dcan = kind === 'spot' ? tired(d.cancel, s) : 0;
   f.stale = s < STALE_MAX ? s + 1 : STALE_MAX; f.staleT = f.lag + STALE_HOLD;
   f.ddx = I.x; f.ddy = I.y; f.dmx = 0;
   if (airborne) f.airDodged = true;
@@ -462,8 +463,11 @@ function move(f, inp, prevInp, stage, ev, use) {
     if (f.y < g.y && py < g.y && down < g.depth && (left ? f.x >= wall : f.x <= wall)) {
       const hard = f.vx * f.vx + f.vy * f.vy >= TECH.maxWall * TECH.maxWall;
       f.x = left ? wall - 1 : wall + 1;
-      if (left ? f.vx > 0 : f.vx < 0) f.vx = 0;
-      if ((f.st === 'hitstun' || f.st === 'tumble') && f.vy > 0) f.vy = 0;   // 吹っ飛ばされて当たったときは止まる
+      // 吹っ飛んでぶつかったら、0.8 倍の勢いで跳ね返る（ゆっくり触れただけなら止まる）。下から深い所へ当たったら、天井として下へ返す
+      const fly = f.st === 'hitstun' || f.st === 'tumble', into = left ? f.vx > 0 : f.vx < 0, roof = f.vy > 0 && down > 600, bang = fly && !(f.st === 'tumble' && f.tkT > 0 && !hard) && (into && abs(f.vx) >= WALL_MIN || roof && f.vy >= WALL_MIN);
+      if (into) f.vx = bang ? -div(f.vx * 4, 5) : 0;
+      if (fly && f.vy > 0) f.vy = bang ? roof ? -div(f.vy * 4, 5) : div(f.vy * 4, 5) : 0;
+      if (bang && ev) ev.push({k: 'wall', slot: f.slot, x: f.x, y: f.y + 900, v: abs(f.vx) + abs(f.vy)});
       // 壁・天井への受け身: その場で止まって、すぐ動けるようになる
       if (f.st === 'tumble' && f.tkT > 0 && !hard) { f.vx = 0; f.vy = 0; f.st = 'air'; f.t = 0; f.hitstun = 0; f.inv = TECH.inv; f.tkT = 0; f.bt = 0; if (ev) ev.push({k: 'tech', slot: f.slot, x: f.x, y: f.y + 900, v: 0}); }
     }

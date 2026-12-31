@@ -12,7 +12,7 @@ const N = (() => { const f = fall(); let n = 0; while (!f.ground) { run(f, 1, 0)
 const press = (before, btn = SHIELD, f = fall()) => { run(f, N - 1 - before, 0); run(f, 1, btn); run(f, before, 0); assert.equal(f.ground, true); return f; };
 test('受け身を取らないと、ダウンする', () => { const f = fall(); run(f, N, 0); assert.equal(f.st, 'down'); assert.equal(f.ground, true); assert.equal(f.vy, 0); });
 test('受け身: 着地の瞬間か、その 12F 前までにガード（かつかみ）を押すと成立', () => {
-  assert.deepEqual([TECH.early, TECH.lockout, TECH.spot, TECH.roll, TECH.inv, TECH.downWait, TECH.downAuto], [12, 28, 26, 40, 20, 25, 90]);
+  assert.deepEqual([TECH.early, TECH.lockout, TECH.spot, TECH.roll, TECH.inv, TECH.downWait, TECH.downAuto], [12, 28, 26, 40, 20, 25, 245]);
   for (const b of [0, 5, 12]) { const f = press(b); assert.equal(f.st, 'tech', b + 'F 前'); assert.equal(f.dk, 'techS'); assert.equal(f.lag, 26); assert.equal(f.inv, 20); }
   assert.equal(press(13).st, 'down', '13F 前は早すぎる'); assert.equal(press(3, GRAB).st, 'tech');
 });
@@ -28,9 +28,9 @@ test('受け身の入力は、一度押すと 28F は受け付けない（連打
   const g = fall(); g.y = 11000; let n = 0; const h = fall(); h.y = 11000; while (!h.ground) { run(h, 1, 0); n++; }
   run(g, n - 1 - 31, 0); run(g, 1, SHIELD); run(g, 28, 0); run(g, 1, SHIELD); run(g, 2, 0); assert.equal(g.st, 'tech', '28F たてばまた取れる');
 });
-test('ダウン: 25F たつまでは起き上がれず、放っておくと 90F で起き上がる', () => {
+test('ダウン: 25F たつまでは起き上がれず、放っておくと 245F で起き上がる', () => {
   const f = fall(); run(f, N, 0); run(f, 1, UP); run(f, 1, 0); run(f, 1, ATTACK); run(f, 21, 0); assert.equal(f.st, 'down');
-  const g = fall(); run(g, N, 0); run(g, 89, 0); assert.equal(g.st, 'down'); run(g, 1, 0); assert.equal(g.st, 'tech'); assert.equal(g.dk, 'riseS'); run(g, 60, 0); assert.equal(g.st, 'idle');
+  const g = fall(); run(g, N, 0); run(g, 244, 0); assert.equal(g.st, 'down'); run(g, 1, 0); assert.equal(g.st, 'tech'); assert.equal(g.dk, 'riseS'); run(g, 60, 0); assert.equal(g.st, 'idle');
 });
 test('ダウンからの起き上がり: 上でその場、左右で転がる、攻撃で起き上がり攻撃', () => {
   const down = () => { const f = fall(); run(f, N, 0); run(f, TECH.downWait, 0); return f; };

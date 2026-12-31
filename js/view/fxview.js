@@ -83,6 +83,7 @@ export class FxView {
     }
     else if (e.k === 'freeze') { p.y += .8; this.v.quad('ring', 'ice', p, 1, 1, 0, .34); for (let i = 0; i < 16; i++) this.v.spark(p, Math.random() * 6.3, 4 + Math.random() * 7, 'ice'); au.sfx('frost', {v: .9}); }
     else if (e.k === 'thaw') { this.v.quad('star', 'ice', p, .8, .8, .3, .2, null, 8); for (let i = 0; i < 22; i++) this.v.spark(p, Math.random() * 6.3, 4 + Math.random() * 9, 'ice'); this.fx.shards?.({x: p.x, y: p.y - .8, z: 0}, {n: 12, r: .5, h: 1.4, s: 1, v: 5, life: .7}); au.sfx('shatter', {v: .8}); }
+    else if (e.k === 'wall') { const k = Math.min(1, e.v / 700); this.v.quad('ring', 'light', p, .7 + .6 * k, .7 + .6 * k, 0, .26); this.v.dust(p.clone(), 8 + 8 * k, {v: 4 + 4 * k, size: .34}); this.shake = Math.max(this.shake, .12 + .3 * k); au.sfx('land', {v: .8, rate: .8}); }
     else if (e.k === 'burst') { this.v.quad('ring', 'staff', p, 2.2, 2.2, 0, .42); this.v.quad('lines', 'staff', p, 2.4, 2.4, 0, .24); this.v.dust(new THREE.Vector3(p.x, p.y - .9, 0), 18, {v: 9, size: .5}); this.shake = Math.max(this.shake, .4); }
     else if (e.k === 'counter') { this.v.impact(p, Math.PI / 2, .8, 'light'); this.shake = Math.max(this.shake, .4); au.sfx('jguard', {v: .9}); }
     else if (e.k === 'sdi') { const X = Math.floor(e.v / 3) - 1, Y = e.v % 3 - 1, o = new THREE.Vector3(p.x - X * .6, p.y - Y * .6, .5); this.v.streak(o, p.clone().setZ(.5), 'guard', .16, .2); this.v.quad('ring', 'guard', p, .25, .7, 0, .16); au.sfx('dodge', {v: .3, rate: 1.7}); }   // ずらし: 動いたぶんだけ水色の筋が走る

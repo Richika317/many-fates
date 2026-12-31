@@ -46,3 +46,18 @@ test('真上へ飛ばされたときの落ちる速さは、どのキャラも�
   const low = (char, ang) => { const {s, v} = hit(100, ang, char); let m = 0; for (let i = 0; i < 60 && v.st === 'tumble'; i++) { if (v.hitlag === 0 && v.rush === 0) { v.vy = -175; } stepMut(s, [0, 0]); if (v.st === 'tumble') m = Math.min(m, v.vy); v.y = 5000; } return m; };
   assert.equal(low('astral', 90), -180); assert.equal(low('elfin', 90), -180); assert.ok(low('elfin', 45) > -180);
 });
+test('回避の疲れ: 前転は 40F・8〜14、後ろは 53F・9〜14 まで重くなる（原作のアイク・ルフレ）', () => {
+  const end = dir => { const f = spawn(); let last; for (let i = 0; i < 8; i++) { f.x = 0; f.face = 1; run(f, 1, SHIELD); run(f, 3, SHIELD); run(f, 1, SHIELD | (dir > 0 ? RIGHT : 1)); last = [f.dk, f.lag, f.di0, f.di1]; run(f, f.lag + 1, 0); } return last; };
+  const one = dir => { const f = spawn(); run(f, 4, SHIELD); run(f, 1, SHIELD | (dir > 0 ? RIGHT : 1)); return [f.dk, f.lag, f.di0, f.di1]; };
+  assert.deepEqual(one(1), ['rollF', 30, 4, 15]); assert.deepEqual(one(-1), ['rollB', 35, 5, 16]); assert.deepEqual(end(1), ['rollF', 40, 8, 14]); assert.deepEqual(end(-1), ['rollB', 53, 9, 14]);
+});
+test('倒れたまま放っておくと、245F で起き上がる', () => { assert.equal(TECH.downAuto, 245); const f = spawn(); Object.assign(f, {st: 'down', t: 0}); run(f, 244, 0); assert.equal(f.st, 'down'); run(f, 2, 0); assert.equal(f.st, 'tech'); });
+test('起き上がり攻撃は 6％', async () => { const {MOVES} = await import('../js/sim/moves.js'); for (const c in MOVES) for (const h of MOVES[c].downatk.hits) assert.equal(h.dmg, 60); });
+test('吹っ飛んで壁にぶつかると、0.8 倍の勢いで跳ね返る。受け身を取れば止まる', () => {
+  const hitWall = o => { const f = spawn(), ev = []; Object.assign(f, {st: 'tumble', ground: false, plat: -2, vx: 400, vy: 20, hitstun: 60, x: -4872, y: G.y - 3000, tkT: 0, ...o}); stepMovement(f, 0, 0, altar, ev); return {f, ev}; };
+  const a = hitWall({}); assert.ok(a.f.vx < -290 && a.f.vx > -330, String(a.f.vx)); assert.equal(a.f.st, 'tumble'); assert.ok(a.ev.some(e => e.k === 'wall'));
+  const t = hitWall({tkT: 5}); assert.equal(t.f.vx, 0); assert.equal(t.f.st, 'air');
+  const slow = hitWall({vx: 90}); assert.equal(slow.f.vx, 0, 'ゆっくり触れただけなら跳ね返らない');
+  const up = hitWall({x: -3000, y: G.y - 4300, vx: 0, vy: 420}); assert.ok(up.f.vy < -250, '天井でも跳ね返る ' + up.f.vy);
+  const air = hitWall({st: 'air', hitstun: 0}); assert.equal(air.f.vx, 0, 'ふつうに触れたら止まるだけ');
+});

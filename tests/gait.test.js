@@ -25,3 +25,8 @@ test('最大ための竜巻: 最後の一撃で大きく飛び、％が高けれ
     for (let i = 0; i < 260; i++) { stepMut(s, [i < 90 ? SPECIAL | DOWN : 0, 0]); const now = s.projs.length > 0, f = s.fighters[1]; if (was && !now) x = f.x; was = now; if (x) far = Math.max(far, f.x - x); if (f.stocks < 3) return {ko: true, far}; } return {ko: false, far}; };
   assert.ok(go(0).far > 2300, String(go(0).far)); assert.equal(go(130).ko, true);
 });
+test('布: 回るほど外へ引かれるが上限があり、体が速く落ちるほど持ち上がる（終端速度）', async () => {
+  const {spinPull, airLift} = await import('../ra/cape.js');
+  assert.equal(spinPull(0, .2, 13), 0); assert.ok(spinPull(6, .2, 13) > spinPull(3, .2, 13)); assert.equal(spinPull(40, .3, 13), 13);
+  assert.ok(Math.abs(airLift(3, 3, 1.6) - 9.8) < 1e-9, '終端速度では、重力とつり合う'); assert.ok(airLift(1, 3, 1.6) < 2); assert.ok(airLift(20, 3, 1.6) <= 9.8 * 1.6 + 1e-9); assert.ok(airLift(-3, 3, 1.6) < 0, '昇る間は下へ押される');
+});

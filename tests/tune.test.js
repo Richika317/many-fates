@@ -11,7 +11,7 @@ const koAt = (atk, h) => { for (let p = 0; p <= 400; p += 5) { let s = createMat
 const advantage = (atk, inp, pct, gap = 900) => {
   let s = createMatch({stage: 'summit', stocks: 2, players: [{char: atk}, {char: other(atk)}]}); s.fighters[0].x = 0; s.fighters[0].face = 1; s.fighters[1].x = gap; s.fighters[1].dmg = pct * 10;
   s = step(s, [inp, 0]); let hit = false, fa = -1, fv = -1;
-  for (let i = 1; i < 200 && (fa < 0 || fv < 0); i++) { s = step(s, [0, 0]); const [a, v] = s.fighters; if (v.dmg > pct * 10) hit = true; if (hit && fa < 0 && a.st === 'idle') fa = i; if (hit && fv < 0 && v.st !== 'hitstun' && v.st !== 'tumble' && v.st !== 'land' && v.st !== 'down' && v.st !== 'tech') fv = i; }
+  for (let i = 1; i < 400 && (fa < 0 || fv < 0); i++) { s = step(s, [0, 0]); const [a, v] = s.fighters; if (v.dmg > pct * 10) hit = true; if (hit && fa < 0 && a.st === 'idle') fa = i; if (hit && fv < 0 && v.st !== 'hitstun' && v.st !== 'tumble' && v.st !== 'land' && v.st !== 'down' && v.st !== 'tech') fv = i; }
   assert.ok(hit, atk + ' の技が当たらなかった'); return fv - fa;
 };
 test('コンボ用の技: 序盤（0〜30％）は当てた側が先に動けて相手も近い。後半（120％）は遠くへ飛んでつながらない', () => {
@@ -37,7 +37,7 @@ test('撃墜用の技: 台の中央から、決めた％のあたりで撃墜で
 test('投げ: 下投げと上投げはコンボ用（先に動ける）。撃墜の強さは、上投げはアストラル、後ろ投げはエルフィンのほうが強い', () => {
   const adv = (dir, pct) => { let s = createMatch({stage: 'summit', stocks: 2, players: [{char: 'astral'}, {char: 'elfin'}]}); s.fighters[0].x = 0; s.fighters[0].face = 1; s.fighters[1].x = 900; s.fighters[1].dmg = pct * 10;
     s = step(s, [GRAB, 0]); for (let i = 0; i < GRABS.astral.stand.f1 + 8; i++) s = step(s, [0, 0]); s = step(s, [dir, 0]); let fa = -1, fv = -1, out = false;
-    for (let i = 1; i < 200 && (fa < 0 || fv < 0); i++) { s = step(s, [0, 0]); const [a, v] = s.fighters; if (v.st !== 'held') out = true; if (fa < 0 && a.st === 'idle') fa = i; if (out && fv < 0 && v.st !== 'hitstun' && v.st !== 'tumble' && v.st !== 'land' && v.st !== 'down' && v.st !== 'tech') fv = i; } return fv - fa; };
+    for (let i = 1; i < 400 && (fa < 0 || fv < 0); i++) { s = step(s, [0, 0]); const [a, v] = s.fighters; if (v.st !== 'held') out = true; if (fa < 0 && a.st === 'idle') fa = i; if (out && fv < 0 && v.st !== 'hitstun' && v.st !== 'tumble' && v.st !== 'land' && v.st !== 'down' && v.st !== 'tech') fv = i; } return fv - fa; };
   for (const p of [0, 30]) { assert.ok(adv(DOWN, p) >= 8, '下投げ @' + p + '%: ' + adv(DOWN, p)); assert.ok(adv(4, p) >= 6, '上投げ @' + p + '%: ' + adv(4, p)); }
   const k = (c, id) => koAt(c, THROWS[c][id]); assert.ok(k('astral', 'd') >= 300); assert.ok(k('astral', 'u') >= 180 && k('astral', 'u') <= 210, '上投げ ' + k('astral', 'u')); assert.ok(k('elfin', 'u') > k('astral', 'u') + 60); assert.ok(k('elfin', 'b') < k('astral', 'b') - 10); assert.ok(k('elfin', 'f') >= 180 && k('astral', 'f') >= 180);
 });
