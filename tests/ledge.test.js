@@ -4,7 +4,7 @@ import {LEFT, RIGHT, UP, DOWN, ATTACK, JUMP, SHIELD} from '../js/sim/input.js';
 import {CHARS} from '../js/sim/chars.js';
 import {MOVES} from '../js/sim/moves.js';
 import {LEDGE} from '../js/sim/fighter.js';
-import {createMatch, hash, clone} from '../js/sim/match.js';
+import {createMatch, stepMut, hash, clone} from '../js/sim/match.js';
 import {land} from '../js/sim/combat.js';
 import {spawn, run, altar} from './helpers.js';
 const G = altar.ground;
@@ -64,3 +64,8 @@ test('外側か下で崖を離す。離した直後はつかみ直せない', ()
 test('台の端から歩いて落ちたときは、その崖にはつかまらない', () => { const f = spawn('astral', G.x0 + 300); run(f, 60, LEFT); assert.equal(f.ground, false); assert.equal(f.st, 'air'); });
 test('方向を入れっぱなしでつかまっても、勝手に上がらない', () => { const f = near(); run(f, 1, RIGHT); assert.equal(f.st, 'ledge'); run(f, 40, RIGHT); assert.equal(f.st, 'ledge'); });
 test('崖の状態も指紋に入る', () => { const s = createMatch({stage: 'altar', stocks: 3, players: [{char: 'astral'}, {char: 'elfin'}]}), c = clone(s); c.fighters[0].lc = 2; assert.notEqual(hash(c), hash(s)); const d = clone(s); d.fighters[0].lgT = 5; assert.notEqual(hash(d), hash(s)); });
+test('崖ジャンプは空中ジャンプを使わない。ほかの上がり方の入力も、上がったあとに残らない', () => {
+  for (const c of ['astral', 'elfin']) { const s = createMatch({stage: 'summit', stocks: 3, players: [{char: c}, {char: 'elfin'}]}), f = () => s.fighters[0]; const hang = () => Object.assign(f(), {st: 'ledge', t: 0, face: 1, x: -7350, y: -1650, vx: 0, vy: 0, ground: false, plat: -2, lc: 1, jumps: 1, airT: 60, bt: 0, lastInp: 0, lgT: 0});
+    hang(); for (let i = 0; i < 25; i++) stepMut(s, [0, 0]); stepMut(s, [64, 0]); for (let i = 0; i < 12; i++) stepMut(s, [0, 0]); assert.equal(f().st, 'air'); assert.equal(f().jumps, 1, c); stepMut(s, [64, 0]); assert.equal(f().jumps, 0, '押し直せば出る'); }
+});
+test('崖につかまってすぐ押したボタンは、動けるようになった瞬間に出る（先行入力）', () => { const s = createMatch({stage: 'summit', stocks: 3, players: [{char: 'astral'}, {char: 'elfin'}]}), f = s.fighters[0]; Object.assign(f, {st: 'ledge', t: 0, face: 1, x: -7350, y: -1650, vx: 0, vy: 0, ground: false, plat: -2, lc: 1, jumps: 1, airT: 60}); for (let i = 0; i < 14; i++) stepMut(s, [0, 0]); stepMut(s, [16, 0]); for (let i = 0; i < 6; i++) stepMut(s, [0, 0]); assert.equal(f.move, 'getupatk'); });

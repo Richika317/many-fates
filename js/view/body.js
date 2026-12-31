@@ -67,7 +67,12 @@ export function bodyClips(staff) {
   const cl1 = {hips: [10, 0, 0], chest: [-4, 0, 0], head: [-26, 0, 0], armL: [-120, 0, 24], foreL: [-110, 0, 0], armR: [-104, 0, -28], foreR: [-108, 0, 0], legR: [-60, 0, -6], shinR: [90, 0, 0], legL: [-30, 0, 6], shinL: [60, 0, 0]};
   const cl2 = {hips: [30, 0, 0], chest: [34, 0, 0], head: [-10, 0, 0], armL: [-40, 0, 20], foreL: [-14, 0, 0], armR: [-26, 0, -24], foreR: [-24, 0, 0], legR: [-108, 0, -8], shinR: [120, 0, 0], legL: [-20, 0, 6], shinL: [60, 0, 0]};
   const ledgeR = {N: 46, from: 23, K: [[s(10), cl1], [s(21), cl2], [s(26), fDive], [s(30), tuck], [s(34), tuck], [s(39), crouch], [s(43), rise], [s(49), rest]], P: [[0, 0], [21, 0], [26, 84], [30, 180], [34, 280], [38, 346], [41, 360]]};
-  return {rollF, rollB, techF: slow(rollF, 1.3, 40), techB: slow(rollB, 1.3, 40), riseF, riseB, riseFO, riseBO, spring, kipK: kip, pushK: push, downU, downO, spotK: spot, airN, airD, ledgeR};
+  // 崖のその場上がり・攻撃上がり（アストラル）= マルス（YouTube 2TqOM1A-cYU 359.9〜367 秒、1/8 のスロー）: 台に手をついて頭を入れ、逆立ちから脚を前へ振り出し、体を反らせて足から着く
+  const lDip = {hips: [44, 0, 0], chest: [30, 0, 0], head: [-6, 0, 0], legR: [-70, 0, -6], shinR: [112, 0, 0], legL: [-36, 0, 6], shinL: [96, 0, 0], armL: [-110, 0, 12], foreL: [-24, 0, 0], armR: [-104, 0, -14], foreR: [-34, 0, 0], handR: [10, 0, 0]};
+  const lStand = {hips: [6, 0, 0], chest: [8, 0, 0], head: [-14, 0, 0], legR: [18, 0, -5], shinR: [36, 0, 0], legL: [-44, 0, 6], shinL: [58, 0, 0], armL: [-166, 0, 10], foreL: [-8, 0, 0], armR: [-160, 0, -12], foreR: [-14, 0, 0], handR: [10, 0, 0]};
+  const lWhip = {hips: [-10, 0, 0], chest: [-28, 0, 0], head: [-12, 0, 0], legR: [2, 0, -6], shinR: [26, 0, 0], legL: [22, 0, 7], shinL: [44, 0, 0], armL: [-150, 0, 26], foreL: [-12, 0, 0], armR: [-130, 0, -26], foreR: [-18, 0, 0], handR: [20, 0, 0]};
+  const ledgeS = {N: 32, K: [[s(10), lDip], [s(13), lDip], [s(17), lStand], [s(20), lStand], [s(23), lWhip], [s(26.5), kLand], [s(29), {...crouch, hips: [20, 0, 0]}], [s(31), rise], [s(36), rest]], P: [[0, 0], [12, 8], [14, 60], [17, 158], [19.5, 196], [22, 258], [24.5, 322], [27, 358], [28, 360]], H: [[0, 0], [18, 0], [21, .16], [23.5, .20], [26.5, 0], [32, 0]]};
+  return {ledgeS, rollF, rollB, techF: slow(rollF, 1.3, 40), techB: slow(rollB, 1.3, 40), riseF, riseB, riseFO, riseBO, spring, kipK: kip, pushK: push, downU, downO, spotK: spot, airN, airD, ledgeR};
 }
 // コマ t での値。角ばらないように、前後 1.5 コマでならす
 export function track(L, t) {
@@ -81,6 +86,7 @@ export function bodyMove(f, prone) {
   if (f.st === 'down') return prone ? 'downO' : 'downU';
   if (f.st === 'tech') { const side = f.ddx === f.face ? 'F' : 'B'; return f.dk === 'techR' ? 'tech' + side : f.dk === 'riseR' ? 'rise' + side + (prone ? 'O' : '') : f.dk === 'techS' ? 'spring' : prone ? 'pushK' : 'kipK'; }
   if (f.st === 'getup' && f.dk === 'roll') return 'ledgeR';
+  if (f.st === 'getup' && f.dk === 'spring') return 'ledgeS';
   return '';
 }
 // 床に触れる所: [関節, 太さ]

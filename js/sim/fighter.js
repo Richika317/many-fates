@@ -268,6 +268,8 @@ function ledgeControl(f, I, P, c, stage) {
   f.vx = 0; f.vy = 0;
   if (f.t === LEDGE.noInv) f.inv = f.lc > 1 ? 0 : div(60 * (f.airT > 300 ? 300 : f.airT), 300) + 44 - div(44 * (f.dmg > 1200 ? 1200 : f.dmg), 1200) + 19 - LEDGE.noInv;
   if (f.t < ledgeLock(f)) return;
+  if (f.bt > 0) { I = unpack(f.bi); P = unpack(f.bi & ~EDGE); }   // 動けない間に押したボタンも使う
+  const st0 = f.st;
   const freshX = I.x !== 0 && I.x !== P.x, freshY = I.y !== 0 && I.y !== P.y;
   const inv = n => div(n * (LEDGE.getup[f.lc - 1] || 0), 100);
   const off = () => { f.st = 'air'; f.t = 0; f.lgT = LEDGE.regrab; f.jumps = 1; f.noUp = false; f.help = 0; f.airDodged = false; f.ff = false; f.sj = false; };
@@ -279,6 +281,7 @@ function ledgeControl(f, I, P, c, stage) {
   else if (I.shield && !P.shield) { f.st = 'getup'; f.dk = 'roll'; f.t = 0; f.lag = LEDGE.roll; f.inv = inv(LEDGE.roll); }
   else if ((freshX && I.x === f.face) || (freshY && I.y > 0)) { f.st = 'getup'; f.dk = 'up'; f.t = 0; f.lag = LEDGE.up; f.inv = inv(LEDGE.up); }
   else if ((freshX && I.x === -f.face) || (freshY && I.y < 0) || f.t >= LEDGE.hang) { off(); f.inv = 0; if (I.x === -f.face) f.vx = -f.face * 60; }
+  if (f.st !== st0) f.bt = 0;   // 使った入力は残さない（残すと、崖ジャンプのすぐあとに空中ジャンプまで出てしまう）
 }
 // 崖上がりの動き: 前半で台の高さまで上がり、後半で台の上へ進む
 function getupStep(f, stage) {

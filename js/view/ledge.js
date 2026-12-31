@@ -5,7 +5,7 @@ import {STAGES} from '../sim/stage.js';
 import {solveLeg} from './footlock.js';
 import {point} from './aim.js';
 import {smooth} from './heavy.js';
-const v = () => new THREE.Vector3(), T = v(), P = v(), D = v(), sm = THREE.MathUtils.smoothstep, ATK = 13;
+const v = () => new THREE.Vector3(), T = v(), P = v(), D = v(), sm = THREE.MathUtils.smoothstep, ATK = 13, SPRING = 19;   // SPRING: 攻撃上がりで、宙返りから着地するコマ
 // 台の手前の角につかまる（まん中だと、腕が台の石に隠れて見えない）。上がりながら、まん中へ戻る
 const FRONT = 1.52, depth = L => FRONT * (L.u === 0 ? Math.min(1, (L.t + 1) / 5) : 1 - sm(L.u, .58, 1));
 
@@ -23,6 +23,9 @@ export const LEDGE_POSE = {
 export function ledgeAt(f, state, from) {
   if (!state) return null; const G = STAGES[state.stageId].ground, S = f.face === 1 ? 1 : -1, ex = (S === 1 ? G.x0 : G.x1) / 1000, gy = G.y / 1000;
   if (f.st === 'ledge') return {u: 0, t: f.t, ex, gy, S};
+  // アストラルは、その場上がりも攻撃上がりも、手をついて前へ宙返りする。from0 コマ目までは引き上げ、そのあとは体ごとの動き（body.js の ledgeS）
+  const hop = (t, a, b, k, c) => t <= a ? {u: t / a * .60, t, ex, gy, S} : {roll: true, f: {...f, st: 'getup', dk: 'spring', move: '', t: 12 + (t - a) * k, lag: 32, ground: true, y: G.y, x: (ex + S * (.14 + (c - .14) * Math.min(1, (t - a) / (b - a)))) * 1000, inv: f.inv}};
+  if (f.char === 'astral') { if (f.st === 'getup' && f.dk === 'up') return hop(f.t, 12, 27, 1, .50); if (from && f.st === 'attack' && f.move === 'getupatk' && f.t <= SPRING) return hop(f.t, 8, SPRING, (27 - 12) / (SPRING - 8), .60); }
   if (f.st === 'getup') { const roll = f.dk === 'roll', half = f.lag / 2; if (roll && f.t >= half) return {roll: true, f: {...f, st: 'dodge', dk: 'rollF', t: f.t - half, lag: half, ground: true, y: G.y, x: (ex + S * (.12 + (2.0 - .12) * (f.t - half) / half)) * 1000, inv: f.inv}}; return {u: roll ? f.t / half * .74 : f.t / f.lag, t: f.t, ex, gy, S}; }
   if (from && f.st === 'attack' && f.move === 'getupatk' && f.t <= ATK) return {u: f.t / ATK * .76, t: f.t, ex, gy, S, atk: true};
   return null;
