@@ -105,6 +105,8 @@ export function join(av, vv, fa, fv, state, dt) {
   // つかまれた側は、その手首を必死につかむ
   if (fa.st === 'hold' || fa.t < THROWS[fa.char][id].at * .6) { n.foreL.getWorldPosition(A); n.handL.getWorldPosition(B); A.lerp(B, .62); A.y -= .03; reach(m, 'L', A, fa.st === 'hold' ? Math.min(1, fa.t / 8) : 1 - fa.t / (THROWS[fa.char][id].at * .6)); }
 }
+// 体のいちばん低い所を、床に着ける（寝た姿勢から転がって起きる間、宙に浮かないように）
+export function settle(n, g, floor) { let lo = 9; for (const p of PARTS) if (n[p]) lo = Math.min(lo, n[p].getWorldPosition(B).y - (/head|chest|hips/.test(p) ? .10 : .05)); if (lo < 9 && lo !== floor) { g.position.y += floor - lo; g.updateMatrixWorld(true); } }
 function reach(n, S, p, w) { if (w <= 0) return; const h = n['hand' + S]; h.getWorldPosition(B); W.copy(p).lerp(B, 1 - w); solveLeg(n['arm' + S], n['fore' + S], h, W); h.updateMatrixWorld(true); }
 // つかまれた人の武器は、力の抜けた手からだらりと下がる
 export function dangle(n, face, w) { if (w > 0 && n.weaponR && n.handR) point(n, W.set(-face * .42, -.86, .34).normalize(), w); }

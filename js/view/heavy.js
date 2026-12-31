@@ -71,6 +71,12 @@ function punch(K, {f0, from = 0, T, flat = false}) {
 }
 // 発生を a から b へ変えたとき、構えだけをのばす
 export const late = (K, a, b) => K.map(([t, p]) => [t * 60 <= a ? t * b / a : t + (b - a) / 60, p]);
+// 起き上がり攻撃（原作のマルスを 1 コマずつ見て写した。aOJWeiWYvmY 122.5 秒〜）: 四つんばいで起きる → 背中を見せて深く沈み、マントをはね上げる
+// → 後ろ足をのばしたまま床すれすれを一周 → 剣をのばして低いまま止まる → 立つ。両方のファイターで使う
+const LOWARM = {armR: [-50, 0, -34], foreR: [-24, 0, 0]};
+export const SWEEP = {sync: 1, K: chain([[.6, [4, -4], [8, -6], [-34, 44], [-8, 34], 0, 'open'], [2.5, [28, -26], [26, -22], [-84, 96], [-30, 92], -.03, 'fwd'], [5, [58, -34], [38, -30], [-104, 112], [-40, 122], -.06, 'fwd'], [8, [48, -50], [34, -40], [-116, 116], [-30, 120], -.11, 'tuck'], [11, [34, -58], [26, -44], [-120, 112], [6, 84], -.12, 'open'], [14.5, [36, -50], [26, -42], [-120, 108], [32, 26], .02, 'open'], [18, [38, 22], [28, 18], [-120, 104], [35, 10], .20, 'back'], [25, [40, 26], [30, 22], [-122, 106], [35, 12], .20, 'back'], [31, [38, 24], [28, 22], [-120, 106], [35, 16], .18, 'back'], [36, [32, 10], [24, 10], [-108, 104], [24, 44], .12, 'open'], [45]].map(k => [F(k[0]), k.length === 1 ? {B: 1} : {...pose(k), ...LOWARM}]), .8, 31, .8)};
+const SPIN = [[0, 0], [14, 0], [16, 24], [18, 72], [21, 150], [25, 246], [28, 318], [31, 360]];
+export const sweepTurn = t => smooth(SPIN.map(k => k[0]), SPIN.map(k => k[1]), t);
 const END = {ftilt: 15, dash: 20, utilt: 17, dtilt: 9, fsmash: 33, usmash: 29, dsmash: 30};
 export const snapOf = (c, id) => { const m = MOVES[c][id]; return {f0: m.hits[0].f0, from: m.charge ? m.charge.from : 0, T: m.total}; };
 export const HEAVY = Object.fromEntries(Object.entries(BODY).map(([id, L]) => [id + 'K', {sync: 1, K: chain(L.map(k => [F(k[0]), k.length === 1 ? {B: 1} : pose(k)]), /jab|dtilt/.test(id) ? .7 : 1, END[id], /smash/.test(id) ? 1.4 : 1.15, snapOf('astral', id))}]));

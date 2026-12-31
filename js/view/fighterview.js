@@ -28,10 +28,10 @@ import {point, aimWeapon, holdUp, stance, reachL, clearFloor, layWeapon, gripTwo
 import {slashMat, tintTrail, ENCHANT, fatten} from './vfx.js';
 import {makeShield} from './shield.js';
 import {flashing, flashPos} from './flash.js';
-import {usmashLift} from './heavy.js';
+import {usmashLift, sweepTurn} from './heavy.js';
 import {iceBlock} from '../../ra/ice.js';
 import {bodyMove, track, lowest, center} from './body.js';
-import {gripAt, turnAt, weaponDir, grabClock, throwClock, dangle, makeHalo, haloUpdate} from './grapple.js';
+import {gripAt, turnAt, weaponDir, grabClock, throwClock, dangle, makeHalo, haloUpdate, settle} from './grapple.js';
 const UPRIGHT = {air: 1, jumpsquat: 1, ledge: 1, getup: 1, land: 1};   // エルフィンが杖を立てて持つ状態
 
 const MODEL_H = {astral: 1.574, elfin: 1.611};   // モデルの元の身長
@@ -226,7 +226,7 @@ export class FighterView {
     this.jumps = LG ? undefined : f.jumps; if (f.st !== 'air' && this.twirl > 0) { if (f.char === 'astral') { const a = flipAt(this.twirl); this.roll -= f.face * (a > Math.PI ? a - Math.PI * 2 : a); } this.twirl = 0; }   // 崖からのジャンプでは回らない。前宙の途中で技を出したら、残りの傾きをすばやく戻す
     if (this.twirl > 0) this.twirl = Math.max(0, this.twirl - adt / FLIP[f.char]);
     const flip = f.char === 'astral' && this.twirl > 0 ? -f.face * flipAt(this.twirl) : 0, tw = f.char === 'astral' ? 0 : this.twirl || 0; g.rotation.y = this.yaw - f.face * Math.PI * 2 * tw * tw * (3 - 2 * tw);
-    if (f.st === 'attack' && f.move === 'downatk') { const u = Math.min(1, Math.max(0, (f.t - 17) / 13)); g.rotation.y += f.face * Math.PI * 2 * u * u * (3 - 2 * u); }   // 起き上がり攻撃: 低い姿勢のまま、体ごと一周なぎ払う
+    if (f.st === 'attack' && f.move === 'downatk') g.rotation.y += f.face * sweepTurn(f.t) * Math.PI / 180;   // 起き上がり攻撃: 低い姿勢のまま、体ごと一周なぎ払う
     this.rig.spin = seg.spin || 0; this.smear(f);
     // のびちぢみ: 踏み切りで縦にのび、着地でつぶれ、すぐ元へ戻る（当たり判定の要る攻撃中は使わない）
     { const st = f.st, was = this.sst; if (st !== was) { if (st === 'air' && was === 'jumpsquat') this.sqz = .13; else if (was === 'air' && (st === 'land' || st === 'idle')) this.sqz = -.13; this.sst = st; }
@@ -247,7 +247,7 @@ export class FighterView {
     const LN = this.launch; if (LN && LN.on && f.st !== 'tumble') { LN.on = false; this.roll -= Math.round(this.roll / (2 * Math.PI)) * 2 * Math.PI; this.roll0 = .3; }
     if (this.roll0 > 0) this.roll0 -= adt;
     if (LN && LN.on) { this.roll = LN.update(f, this.roll, adt, frozen); g.rotation.y += LN.tw; }
-    else if (f.st === 'tumble' && !f.ground) this.roll += adt * 4 * (f.vx >= 0 ? -1 : 1); else { this.roll *= Math.exp(-adt * (f.move === 'getupatk' || f.move === 'downatk' ? 11 : f.ground ? 26 : this.roll0 > 0 && f.st === 'air' ? 8 : 18)); if (Math.abs(this.roll) < .01) this.roll = 0; }
+    else if (f.st === 'tumble' && !f.ground) this.roll += adt * 4 * (f.vx >= 0 ? -1 : 1); else { this.roll *= Math.exp(-adt * (f.move === 'downatk' ? 17 : f.move === 'getupatk' ? 11 : f.ground ? 26 : this.roll0 > 0 && f.st === 'air' ? 8 : 18)); if (Math.abs(this.roll) < .01) this.roll = 0; }
     }
     // 横回転（空中回避のひねり）と、前方回避の終わりの振り向き
     if (this.body && this.body.W) g.rotation.y -= track(this.body.W, bodyT) * D2R * f.face;
@@ -286,7 +286,7 @@ export class FighterView {
     const syn = !LG && f.st === 'attack' && this.rig.clip && this.rig.set[seg.pose]; if (syn && syn.sync && !frozen) { this.rig.clip.t = Math.min(this.rig.clip.end, Math.max(0, f.t - (syn.from || 0)) / 60); this.rig.cs = 1e-6; if (syn.raw) opt.look = 0; }   // 体がどれだけ回っても顔は相手のほうへ
     if (this.rig.clip && !frozen && (f.st === 'grab' || f.st === 'throw' || f.st === 'hold')) { this.rig.clip.t = Math.min(this.rig.clip.end, (f.st === 'grab' ? grabClock(f) : f.st === 'hold' && f.pc > 0 ? GRABS[f.char].pummelGap - f.pc : f.st === 'throw' ? throwClock(f.char, f.dk.slice(1), f.t) : f.t) / 60); this.rig.cs = 1e-6; }
     // 振っている間は武器の先に光の跡を引く。速い振りでも跡がなめらかになるよう、1 フレームを細かく刻む
-    const mv = f.st === 'attack' && !LG ? MOVES[f.char][f.move] : null, swing = !!mv && (mv.hits.some(h => f.t >= h.f0 - (/^u/.test(f.move) ? 6 : 3) && f.t <= h.f1 + 2) || (!!mv.shoot && mv.shoot.kind !== 'ember' && f.t >= mv.shoot.f - 4 && f.t <= mv.shoot.f + 4));
+    const mv = f.st === 'attack' && !LG ? MOVES[f.char][f.move] : null, swing = !!mv && !(f.move === 'downatk' && f.t > 23) && (mv.hits.some(h => f.t >= h.f0 - (/^u/.test(f.move) ? 6 : 3) && f.t <= h.f1 + 2) || (!!mv.shoot && mv.shoot.kind !== 'ember' && f.t >= mv.shoot.f - 4 && f.t <= mv.shoot.f + 4));
     const w = this.k.nodes.weaponR, tip = () => [w.localToWorld(new THREE.Vector3(0, 0, .25)), w.localToWorld(new THREE.Vector3(0, -.03, 1.12))];
     if (f.char === 'elfin' && f.st === 'attack') tintTrail(this.trail, ENCHANT[f.move] || 'staff');
     if (swing && adt > 0) { const n = 8, sf = Math.min(1, adt * 60); for (let q = 1; q <= n; q++) { if (syn && syn.raw && this.rig.clip) this.rig.clip.t = Math.min(this.rig.clip.end, Math.max(0, f.t - sf + sf * q / n) / 60); opt.cloth = q === n; this.rig.update(adt / n, opt); this.blend.apply(adt / n); g.updateMatrixWorld(true); aimWeapon(this.k.nodes, f, f.t - sf + sf * q / n); if (q < n) { this.trail.push(1, ...tip(), adt / n); this.fadeIn(adt / n); } } this.trail.push(1, ...tip(), adt / n); this.fadeIn(adt / n); this.trail.update(1); fatten(this.trail); }
@@ -313,7 +313,7 @@ export class FighterView {
     if (this.halo) { haloUpdate(this.halo, !!vic, frozen ? 0 : dt, f.st === 'hold' && f.pc > 0 ? Math.max(0, 1 - (GRABS[f.char].pummelGap - f.pc) / 7) : 0); }
     if (this.launch) this.launch.limbs(N, f, adt, (this.lt0 = (this.lt0 || 0) + adt), ramp('ln', this.launch.on && !frozen, 10));
     gripTwo(N, ramp('tw2', f.st === 'attack' && f.char === 'elfin' && (f.move === 'dair' && f.t < 20 || f.move === 'dsmash' && f.t < 49) || f.char === 'astral' && f.st === 'attack' && (f.move === 'fsmash' && f.t < 50 || f.move === 'dsmash' && f.t < 46 || f.move === 'usmash' && f.t < 21 || f.move === 'ftilt' && f.t < 14 || f.move === 'dash' && f.t < 17 || f.move === 'uspecial' && (f.t < 13 || f.t > 27) && f.t < 58 || f.move === 'sspecial' && f.t < 13), 8));
-    layWeapon(N, ramp('lw', f.st === 'down' && f.t > 3, 9)); if (LG) ledgeGrip(N, LG); else if (f.ground) clearFloor(N, f.char, f.y / 1000);
+    layWeapon(N, ramp('lw', f.st === 'down' && f.t > 3, 9)); if (LG) ledgeGrip(N, LG); else if (f.ground) { if (f.move === 'downatk' && f.t < 12) settle(N, g, f.y / 1000); clearFloor(N, f.char, f.y / 1000); }
     // 盾を傾けると、上半身もそちらへ少し寄る
     { const e = 1 - Math.exp(-dt * 14), sh = f.st === 'shield'; this.lx = (this.lx || 0) + ((sh ? f.gx / 1000 : 0) - (this.lx || 0)) * e; this.ly = (this.ly || 0) + ((sh ? f.gy / 1000 : 0) - (this.ly || 0)) * e;
       if (Math.abs(this.lx) + Math.abs(this.ly) > .01) for (const [k, m] of [['chest', .16], ['head', .12]]) { const n = N[k]; if (!n) continue; n.parent.getWorldQuaternion(LQ).invert(); n.quaternion.premultiply(LR.setFromAxisAngle(LV.set(0, 0, 1).applyQuaternion(LQ), (this.ly * f.face - this.lx) * m)); n.updateWorldMatrix(false, true); } }
