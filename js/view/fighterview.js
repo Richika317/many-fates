@@ -11,6 +11,7 @@ import {POSE_OF, EXTRA, segmentAt} from './poses.js';
 import {Gait} from './gait.js';
 import {FLIP, AIR_AIM, flipAt} from './jump.js';
 import {Idler, aimStand} from './stand.js';
+import {Recover, aimSpot} from './recover.js';
 import {loopClock, CROUCH_AIM, holdFoot, aimEdge, makeStars, starsUpdate} from './edge.js';
 import {FootLock, FootPlant} from './footlock.js';
 import {Eyes} from './eyes.js';
@@ -297,6 +298,8 @@ export class FighterView {
     if (ramp('gd', !!gid, 7) > 0) point(N, this.wd, this.gd * this.gd * (3 - 2 * this.gd)); dangle(N, f.face, ramp('dg', !!a, 12));
     if (AIR_AIM[f.char] && ramp('aw2', /^(riseP|crestP|fallP|back[RCF])$/.test(this.key), 9) > 0) { const q = AIR_AIM[f.char]; point(N, (this.ad || (this.ad = new THREE.Vector3())).set(q[0] * f.face, q[1], q[2] * f.face).normalize(), this.aw2 * this.aw2 * (3 - 2 * this.aw2)); }
     aimStand(N, f.char, 'idle', f.face, ramp('iw', this.key === 'idle' || this.key === this.fid, 7)); aimStand(N, f.char, 'walk', f.face, ramp('ww', this.key === 'walk', 9));
+    if (f.st === 'dodge' && f.dk === 'spot') aimSpot(N, f);
+    if (f.char === 'elfin') { if (!this.rec) this.rec = new Recover(); this.rec.update(N, f, f.st === 'attack' ? MOVES.elfin[f.move] : f.st === 'dodge' && f.dk === 'spot' ? {hits: [{f1: f.lag - 11}], total: f.lag} : null, adt); }   // 技の終わり: 杖を頭の上から回して、体の横へ立てる
     if (ramp('cw', this.key === 'crouch', 9) > 0) { const q = CROUCH_AIM[f.char]; point(N, (this.cd || (this.cd = new THREE.Vector3())).set(q[0] * f.face, q[1], q[2] * f.face).normalize(), this.cw * this.cw * (3 - 2 * this.cw)); }
     // もがく: つかまれている間は脚をばたつかせる
     if (a && a.st === 'hold') { const q = state.frame * .33, s = Math.sin(q) * .34, e = Math.sin(q - .9) * .4; for (const [k, d] of [['legR', s], ['legL', -s], ['shinR', Math.max(0, e)], ['shinL', Math.max(0, -e)]]) if (N[k]) N[k].rotateX(d); }

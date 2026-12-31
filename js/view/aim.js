@@ -39,7 +39,7 @@ const SWORD = {
   nair: () => [[2, null, 100, 20, .7], [5, null, 142, 12, .85], [6, null, 108, 6, .93], [7, null, 62, 2, .97], [8.5, null, 4, 0, .98], [10.5, null, -62, 0, .97], [13, null, -132, 0, .97], [16, null, -206, 0, .96], [19, null, -254, 0, .95], [24, null, -266, 6, .85]],
   fair: () => [[2, null, 170, 24, .75], [5.5, null, 196, 16, .8], [6.8, null, 140, 8, .9], [8, null, 70, 4, .96], [10, null, 2, 0, .98], [12, null, -46, -6, .97], [17, null, -66, -12, .93]],
   bair: () => [[2, null, 78, 10, .6], [4.5, null, 40, 10, .7], [6, null, -56, 0, .9], [8, null, -160, 0, .97], [11, null, -206, 0, .97], [17, null, -240, 0, .85]],
-  uair: () => [[2, null, -104, 10, .8], [7, null, -76, 8, .9], [9, null, -14, 4, .96], [11, null, 44, 0, .98], [14, null, 104, 0, .98], [18, null, 188, 0, .97], [23, null, 206, 0, .92]],
+  uair: () => [[2, null, -104, 10, .8], [7, null, -76, 8, .9], [9, null, -14, 4, .96], [11, null, 44, 0, .98], [14, null, 104, 0, .98], [18, null, 188, 0, .97], [21, null, 172, 2, .92], [25, null, 122, 6, .82], [29, null, 66, 10, .76], [34, null, -4, 14, .8], [39, null, -78, 18, .88]],   // 振り切ったら、止まらずに頭上から前へ下ろして構えへ（マルス。YouTube M4eo_jZ77qM、1020 秒〜）
   dair: () => [[3, null, 100, 10, .8], [8, null, 150, 10, .8], [11, null, 184, 4, .9], [13, null, 222, 0, .97], [15, null, 270, 0, .98], [17, null, 320, 0, .97], [18.6, null, 360, 0, .96], [24, null, 370, 0, .92]],
   utilt: () => [[3, null, -70, 60, .8], [8, null, -128, 30, .85], [9.6, null, -84, 10, .92], [11, null, -16, 4, .97], [12.4, null, 36, 0, .98], [14, null, 100, 0, .98], [16, null, 160, 0, .97], [20, null, 182, 0, .92]],
   dtilt: () => [[2, null, -10, 110, .8], [4.5, null, -12, 128, .85], [7, null, -19, 48, .97], [9, null, -19, -30, .98], [13, null, -14, -68, .92]],
@@ -84,6 +84,12 @@ export function aimWeapon(n, f, t) {
   // 振りはじめは腕が刃より大きく先に行き、当たるころに刃が追いつく
   const h0 = hits.length ? hits[0].f0 : 0, lead = !h0 ? 1 : f.char === 'astral' ? 1.9 : 1.4, arm = at(K, K[0].length > 6 ? t : t + lead, S, hits, f.face, f.x, f.y, 1), blade = at(K, t, S, hits, f.face, f.x, f.y), hit = hits.some(h => t >= h.f0 - 2 && t <= h.f1 + 1), len = n.armR.getWorldPosition(v()).distanceTo(n.foreR.getWorldPosition(B)) + n.foreR.getWorldPosition(B).distanceTo(P);
   T.copy(S).addScaledVector(arm, len * full(at.reach || (hit ? .97 : .78))).lerp(P, 1 - w); solveLeg(n.armR, n.foreR, n.handR, T); point(n, blade, w);
+}
+// 技以外で、武器を表のとおりに動かす。表は 7 列（刃と腕を別々に決める）
+export function aimKeys(n, f, K, t, w) {
+  if (w <= 0 || !n.armR || !n.foreR || !n.handR || !n.weaponR) return; w = w * w * (3 - 2 * w); n.armR.getWorldPosition(S); n.handR.getWorldPosition(P);
+  const arm = at(K, t, S, null, f.face, 0, 0, 1), blade = at(K, t, S, null, f.face, 0, 0), len = S.distanceTo(n.foreR.getWorldPosition(B)) + B.distanceTo(P);
+  T.copy(S).addScaledVector(arm, len * at.reach).lerp(P, 1 - w); solveLeg(n.armR, n.foreR, n.handR, T); point(n, blade, w);
 }
 // 杖を立てて持つ（つかみ・投げ・ジャンプなど、杖で攻撃していない間）
 const UP = v(); export function holdUp(n, face, w = 1) { if (n.handR && n.weaponR) point(n, UP.set(-.2 * face, 1, 0).normalize(), w); }

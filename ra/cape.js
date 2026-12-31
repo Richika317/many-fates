@@ -42,7 +42,7 @@ export const FINE={n:12,it:7,far:.045};export const setFine=many=>Object.assign(
 // 体ごとの回転と、落ちる速さが、布に与える力（2026-12-31）
 //   SPIN: 円錐振り子。縦の軸で回ると、外へ ω²r の力がかかって裾が開く。lim はその上限（腰の布は控えめにして、めくれ上がらないように）
 //   FALL: 終端速度。布は vt より速くは落ちられないので、体のほうが速く落ちると置いていかれて、遅れてふわっと降りる。cap は重力の何倍まで持ち上がるか
-const SPIN={lim:30,skirt:13,max:18,puff:16},FALL={hair:[2.7,1.55],cape:[3.0,1.6],skirt:[6.0,.72]};
+const SPIN={lim:30,skirt:13,max:18,puff:58},FALL={hair:[2.7,1.55],cape:[3.0,1.6],skirt:[6.0,.72]};
 export const spinPull=(w,r,lim)=>Math.min(w*w*r,lim);
 export const airLift=(rel,vt,cap)=>Math.sign(rel)*Math.min((rel/vt)**2,cap)*9.8;
 const OUT=.026;   // マントと腰の布のすき間
@@ -80,7 +80,7 @@ class Cloth{
     // 体ごとの回転（前宙・ひねり・吹っ飛び）: 重力の向きと、回転で生まれる風を、体から見た向きに直す
     const Q1=this.Q1||(this.Q1=new THREE.Quaternion()),Q0=this.Q0||(this.Q0=new THREE.Quaternion()),Qi=this.Qi||(this.Qi=new THREE.Quaternion()),om=this.om||(this.om=V()),gd=this.gd||(this.gd=V()),wd=this.wd||(this.wd=V());fr.getWorldQuaternion(Q1);Qi.copy(Q1).invert();gd.set(0,-1,0).applyQuaternion(Qi);
     if(this.spun){const d=Q0.invert().premultiply(Q1);if(d.w<0)d.set(-d.x,-d.y,-d.z,-d.w);const s=Math.hypot(d.x,d.y,d.z),a=2*Math.atan2(s,d.w)/dt;if(s>1e-5&&a<60)om.set(d.x,d.y,d.z).multiplyScalar(Math.min(a,SPIN.max)/s).applyQuaternion(Qi);else om.set(0,0,0)}else{om.set(0,0,0);this.spun=1}Q0.copy(Q1);
-    wd.set(0,vf.u,0).applyQuaternion(Qi);const rolled=Math.min(1,Math.max(0,(1+gd.y)*1.6)),ff=1-rolled*.7,wy2=om.y*om.y,rl=Math.hypot(om.x,om.z),puff=this.d.k===0?Math.min(rl*rl*.14,SPIN.puff):0;om.x*=.25;om.z*=.25;   // puff: 前宙のとき、マントは背中から離れてふくらむ
+    wd.set(0,vf.u,0).applyQuaternion(Qi);const rolled=Math.min(1,Math.max(0,(1+gd.y)*1.6)),ff=1-rolled*.7,wy2=om.y*om.y,rl=Math.hypot(om.x,om.z),puff=this.d.k===0?Math.min(rl*rl*.42,SPIN.puff):0;om.x*=.25;om.z*=.25;   // puff: 前宙のとき、マントは背中から離れてふくらむ
     for(let it=0;it<n;it++){this.t+=h;const T=this.t,k0=(it+1)/n;this.side();for(const s of this.B){s.A.lerpVectors(s.A0,s.A1,k0);s.B.lerpVectors(s.B0,s.B1,k0)}
       for(let r=0;r<NR;r++)for(let c=0;c<NC;c++){const i=id(r,c),p=this.p[i],v=this.v[i];this.o[i].copy(p);if(!r)continue;
         if(turn){const x=p.x,z=p.z;p.x=x*ca+z*sa;p.z=-x*sa+z*ca;this.o[i].copy(p)}
