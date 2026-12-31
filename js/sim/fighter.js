@@ -47,6 +47,7 @@ export const BUFFER = {frames: 10, dashFrom: 6, dashHold: 2};
 const EDGE = ATTACK | SPECIAL | JUMP | SHIELD | GRAB | C_LEFT | C_RIGHT | C_UP | C_DOWN;   // 「押した瞬間」を見るボタン
 const FREE = {idle: 1, walk: 1, dash: 1, crouch: 1, turn: 1, air: 1};                        // 自由に動ける状態
 const BUSY = {land: 1, shieldoff: 1, attack: 1, dodge: 1, hitstun: 1, tumble: 1, throw: 1, tech: 1, getup: 1, grab: 1, stun: 1};   // 終わると動けるようになる状態
+const ACTED = {jumpsquat: 1, attack: 1, grab: 1, dodge: 1, tech: 1, getup: 1};
 // 動けない間に押したボタンを覚える（ヒットストップ中も呼ぶ）
 export function bufferInput(f, inp, prevInp) {
   if (f.bt > 0) f.bt--;
@@ -312,6 +313,7 @@ export function stepMovement(f, inp, prevInp, stage, ev) {
     }
   }
   move(f, inp, prevInp, stage, ev, use);
+  if (!free && f.st !== st0 && f.sjq === 0 && ACTED[f.st]) f.bt = 0;   // ガードや切り返しから直接出した動きに使った入力は、覚えに残さない（残すと、空中ジャンプまで勝手に出る）
   f.fr = BUSY[st0] === 1 && FREE[f.st] === 1 ? 1 : 0;   // 次のフレームが「動ける最初のフレーム」か
 }
 function move(f, inp, prevInp, stage, ev, use) {
