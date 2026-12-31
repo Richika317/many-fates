@@ -59,11 +59,12 @@ const MIN_INTANGIBLE = 3;
 export const warping = f => { if (f.st !== 'attack') return false; const mv = MOVES[f.char][f.move].move; return !!mv && !!mv.warp && f.t >= mv.f0 && f.t <= mv.f1; };
 export const intangible = f => (f.st === 'dodge' && f.t >= f.di0 && f.t <= f.di1) || warping(f);   // ワープ中は姿が無い
 
+const TEETER = 160;   // 端からこの距離までで止まると、よろける
 export function newFighter(slot, charId, spawn, stocks) {
   return {slot, char: charId, x: spawn.x, y: spawn.y, vx: 0, vy: 0, rush: 0, rk: 0, fi: 0, tip: 0, rise: 0, face: spawn.x > 0 ? -1 : 1, ground: true, plat: -1,
     st: 'idle', t: 0, jumps: 1, dmg: 0, stocks, inv: 0, hitlag: 0, hitstun: 0, move: '', hitIds: [], gauge: 0,
     dropT: 0, lag: 0, ff: false, charge: 0, chold: 0, tapX: 99, tapY: 99, tapD: 0,
-    dk: '', di0: 0, di1: 0, ddx: 0, ddy: 0, airDodged: false, stale: 0, staleT: 0, dmx: 0, sh: GUARD.max, q: [], shot: false, noUp: false, help: 0, partner: -1, pc: 0, sj: false, lc: 0, lgT: 0, tkT: 0, tkL: 0, bi: 0, bt: 0, bx: 99, by: 99, fr: 0, rs: 0, la: 0, ls: 0, sdT: 0, ae: 0, airT: 0, fa: 0, out: 0, star: 0, tum: 0, lk: 0, gi: 0, lt: 0, sjq: 0, lastInp: 0};
+    dk: '', di0: 0, di1: 0, ddx: 0, ddy: 0, airDodged: false, stale: 0, staleT: 0, dmx: 0, sh: GUARD.max, q: [], shot: false, noUp: false, help: 0, partner: -1, pc: 0, sj: false, lc: 0, lgT: 0, tkT: 0, tkL: 0, bi: 0, bt: 0, bx: 99, by: 99, fr: 0, rs: 0, la: 0, ls: 0, sdT: 0, ae: 0, airT: 0, fa: 0, out: 0, star: 0, tum: 0, lk: 0, tt: 0, gi: 0, lt: 0, sjq: 0, lastInp: 0};
 }
 
 // 今立っている面（地面か床）
@@ -236,7 +237,7 @@ function groundControl(f, I, P, c, ev) {
     f.vx = approach(f.vx, I.x * (I.run ? (f.t < DASH_INIT ? c.burst : c.dash) : div(c.walk * I.lv, 3)), I.run ? (f.t < DASH_INIT ? DASH_ACCEL : 6) : WALK_ACCEL);
   } else {
     f.vx = approach(f.vx, 0, c.friction);
-    if (f.st !== 'idle') { f.st = 'idle'; f.t = 0; }
+    if (f.st !== 'idle') { f.st = 'idle'; f.t = 0; f.tt = 2; }
   }
 }
 
@@ -431,11 +432,16 @@ function move(f, inp, prevInp, stage, ev, use) {
     f.x += f.vx;
     const s = surface(f, stage);
     if (f.x < s.x0 || f.x > s.x1) {
-      // 待機・歩き・ダッシュ中は端から落ちる。それ以外（着地硬直や攻撃）は端で止まる
-      if (f.st === 'idle' || f.st === 'walk' || f.st === 'dash' || f.st === 'turn' || f.st === 'land') { f.lag = 0; leaveGround(f); f.st = 'air'; f.jumps = 1; f.lgT = LEDGE.regrab; }
+      // 歩き・ダッシュ中は端から落ちる。それ以外（着地硬直や攻撃）は端で止まる
+      // 本家と同じ: スティックを浅く倒した歩きや、走って止まるときの滑りでは落ちず、端で踏みとどまってよろける
+      const out = f.x > s.x1 ? 1 : -1;
+      if (f.st === 'idle' || (f.st === 'walk' && I.lv < 3)) { f.x = clamp(f.x, s.x0, s.x1); f.vx = 0; if (f.st === 'walk') { f.st = 'idle'; f.t = 0; } f.tt = f.face === out ? 1 : 0; }
+      else if (f.st === 'idle' || f.st === 'walk' || f.st === 'dash' || f.st === 'turn' || f.st === 'land') { f.lag = 0; leaveGround(f); f.st = 'air'; f.jumps = 1; f.lgT = LEDGE.regrab; }
       else if (f.st === 'hitstun' || f.st === 'tumble') { f.ground = false; f.plat = -2; }   // ひるんだまま端から落ちる
       else { f.x = clamp(f.x, s.x0, s.x1); f.vx = 0; }
     }
+    // 歩いたあと端のすぐ手前で止まったときも、外を向いていればよろける
+    if (f.st !== 'idle') f.tt = 0; else if (f.tt === 2 && f.vx === 0) f.tt = (f.face === 1 ? s.x1 - f.x : f.x - s.x0) <= TEETER ? 1 : 0;
   } else {
     const fly = f.st === 'hitstun' || f.st === 'tumble', G = fly ? c.kbGravity : c.gravity;   // 吹っ飛んでいる間は、飛ぶ距離の計算用の重力
     if (!noGravity) f.vy -= G;

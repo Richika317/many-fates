@@ -8,6 +8,7 @@ import {WIN} from './winpose.js';
 import {CUT, KSP, winClip} from '../../ra/cut2.js';
 import {STAFF4} from '../../ra/staff4.js';
 import {LEDGE_POSE} from './ledge.js';
+import {EDGE_POSE} from './edge.js';
 // 技ごとのポーズの並び。対戦の計算が出した「どの技の何フレーム目か」から、見た目のポーズを選ぶ
 // 書式は 10の試練 と同じ: 関節ごとに [x, y, z]（度）。x: + で前へ倒れる / 腕と脚は - で前へ上がる、
 // fore は - で曲がる、shin は + で曲がる、z は横へ開く。Y: 体の上下、T: 武器を回す速さ
@@ -344,7 +345,7 @@ for (const c of ['astral', 'elfin']) {
     const hold = p(-10, -20, -14, L(8, 12, -18, 26)), hit = p(38, 34, -42, L(-34, 112, -98, 104)); E.dsmashK = {sync: 1, K: [[F(c * .5), p(10, 8, -16, L(-10, 40, -36, 52))], [F(c), hold], [F(a - 5), p(-12, -24, -18, L(12, 8, -22, 30))], [F(a), hit], [F(a + 4), {...hit, hips: [42, -8, 0], chest: [36, -8, 0]}], [F(a + 18), hit], [F(T - 5), p(14, 12, -20, L(-14, 54, -44, 58))], [F(T + 1), rest]]}; }
   // 剣の先に刺さって運ばれる体: 腹で「く」の字に折れ、手足は下へ垂れる
   E.tipP = {hips: [26, 0, 0], chest: [40, 6, 4], head: [24, 6, 8], armR: [-36, 0, -22], foreR: [-20, 0, 0], armL: [-46, 0, 18], foreL: [-16, 0, 0], legR: [-16, 0, -7], shinR: [34, 0, 0], legL: [4, 0, 9], shinL: [44, 0, 0]};
-  Object.assign(E, bodyClips(staff), LEDGE_POSE, GRAPPLE_POSE(c), LAUNCH_POSE);
+  Object.assign(E, bodyClips(staff), LEDGE_POSE, EDGE_POSE(c), GRAPPLE_POSE(c), LAUNCH_POSE);
   // 止めの間も体は流れ続ける: 同じ姿勢が続くコマは、振ってきた向きへ少し行き過ぎてから戻す（完全な静止をなくす）
   const LM = {fore: [-150, 5], shin: [-3, 140], leg: [-125, 35], hand: [-80, 110], head: [-50, 50], chest: [-35, 60]};
   for (const k in E) {
