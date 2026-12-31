@@ -14,8 +14,8 @@ export class Hud {
   constructor(root) { this.root = root; this.box = el('div', 'hud'); this.box.hidden = true; root.append(this.box); this.ps = []; }
   start(state, labels = []) {
     this.box.innerHTML = ''; this.box.hidden = false;
-    this.clock = el('div', 'clock'); this.big = el('div', 'big'); this.bar = el('div', 'bar');
-    this.box.append(this.clock, this.big, this.bar); this.bar.className = 'bar n' + state.fighters.length;
+    this.clock = el('div', 'clock'); this.big = el('div', 'big'); this.bar = el('div', 'bar'); this.pts = el('div', 'pts');
+    this.box.append(this.clock, this.big, this.pts, this.bar); this.bar.className = 'bar n' + state.fighters.length;
     this.ps = state.fighters.map(f => {
       const p = el('div', 'pl'); p.style.setProperty('--c', SLOT_COLOR[f.slot]);
       const face = el('img', 'face'); face.src = `./img/fc_${f.char}.webp`; face.alt = '';
@@ -49,6 +49,8 @@ export class Hud {
   // 攻撃を受けた: ダメージの大きさに応じて枠を揺らす
   hurt(slot, dmg) { const o = this.ps[slot]; if (!o) return; o.p.style.setProperty('--amp', Math.min(14, 3 + dmg / 12) + 'px'); o.p.classList.remove('hurt'); void o.p.offsetWidth; o.p.classList.add('hurt'); }
   // 撃墜された: 枠が大きく弾ける
+  // 1 対 1 の撃墜: 残りストックを画面のまん中に出す（原作の「3 - 2」）
+  score(n) { this.pts.innerHTML = n.map((v, i) => `<b style="--c:${SLOT_COLOR[i]}">${v}</b>`).join('<i>-</i>'); this.pts.classList.remove('in'); void this.pts.offsetWidth; this.pts.classList.add('in'); }
   ko(slot) { const o = this.ps[slot]; if (!o) return; o.p.classList.remove('ko'); void o.p.offsetWidth; o.p.classList.add('ko'); }
   hide() { this.box.hidden = true; }
 }

@@ -24,7 +24,7 @@ import {ledgeAt, ledgeRoot, ledgeGrip} from './ledge.js';
 import {Blend, blendTime, Step, Heavy} from './human.js';
 import {Launch, launchKind, flinchKind} from './launch.js';
 import {point, aimWeapon, holdUp, stance, reachL, clearFloor, layWeapon, gripTwo, STANCE} from './aim.js';
-import {slashMat, tintTrail, ENCHANT} from './vfx.js';
+import {slashMat, tintTrail, ENCHANT, fatten} from './vfx.js';
 import {makeShield} from './shield.js';
 import {flashing, flashPos} from './flash.js';
 import {usmashLift} from './heavy.js';
@@ -76,7 +76,7 @@ export class FighterView {
         void main(){float z=abs(dot(normalize(n),normalize(v))),f=1.-z;vec3 k=mix(c,vec3(1.,.22,.16),low*(.5+.5*sin(t*14.)));
         float wob=.03*sin(p.y*5.+t*3.)+.02*sin(p.x*7.-t*4.);float rim=cut(f-.74-wob*.6),in2=cut(f-.52-wob)*.5,hl=cut(.20-length((p.xy-vec2(-.42,.50))*vec2(1.,1.5)))*(1.-rim)+cut(.07-length((p.xy-vec2(-.20,.72))*vec2(1.,1.4)));
         vec3 q=mix(k,vec3(1.),.18+.25*in2);q=mix(q,mix(k,vec3(1.),.62),rim);q=mix(q,vec3(1.),clamp(hl*step(0.,p.z)+hit*.55,0.,1.));float a=.16+.16*in2+.62*rim+hl*.55*step(0.,p.z)+hit*.3;gl_FragColor=vec4(q,clamp(a*(p.z<0.?.0:1.),0.,.92));}`}));
-    v.trail = new Trail(scene, charId === 'elfin' ? '#d9ffb0' : '#ffd98a'); slashMat(v.trail, charId === 'elfin' ? 'staff' : 'sword');   // 武器の光の跡（10の試練と同じもの）
+    v.trail = new Trail(scene, charId === 'elfin' ? '#d9ffb0' : '#ffd98a'); slashMat(v.trail, charId === 'elfin' ? 'staff' : 'blade');   // 武器の光の跡（10の試練と同じもの）
     if (charId === 'elfin') { v.halo = makeHalo(); scene.add(v.halo); }
     if (charId === 'astral') { v.shield = makeShield(); scene.add(v.shield); }
     v.stars = makeStars(); scene.add(v.stars);
@@ -156,7 +156,7 @@ export class FighterView {
     this.sflash = Math.max(0, (this.sflash || 0) - dt * 5); this.st = (this.st || 0) + dt; S.userData.set(this.st, this.sflash + (1 - w) * .7, w);
   }
   // 跡の出だしを細くする（四角く切れた端を見せない）
-  fadeIn(dt) { this.tin = Math.min(1, (this.tin || 0) + dt * 26); const h = this.trail.p[0]; h[6] = Math.min(h[6], this.tin);
+  fadeIn(dt) { this.tin = Math.min(1, (this.tin || 0) + dt * 15); const h = this.trail.p[0]; h[6] = Math.min(h[6], this.tin);
     // 通り道の角ばりを、前後の点とならしてなめらかな弧にする
     const P = this.trail.p; for (let i = 1; i < Math.min(16, P.length - 1); i++) { if (P[i + 1][6] <= .01 || P[i - 1][6] <= .01) continue; for (let j = 0; j < 6; j++) P[i][j] = (P[i - 1][j] + P[i][j] * 2 + P[i + 1][j]) / 4; }
   }
@@ -190,7 +190,7 @@ export class FighterView {
     let gone = false; if (flashing(f)) { const q = flashPos(f); gone = q.hide; if (this.fi !== q.i) { this.fi = q.i; if (q.i) { this.yaw = q.face * YAW; this.last = {x: q.x, y: q.y}; if (this.plant) this.plant = null; this.step = null; } } f = {...f, x: q.x, y: q.y, face: q.face, ground: q.ground}; } else this.fi = 0;
     const b = this.bubble, on = f.st === 'shield'; b.visible = on;
     if (on) { const r = this.h * (.3 + .32 * f.sh / GUARD.max), u = b.material.uniforms; this.bt += dt; b.scale.setScalar(r); { const [sx, sy] = shieldAt(f), e = 1 - Math.exp(-dt * 30); this.bx = this.wasOn ? this.bx + (sx - f.x - this.bx) * e : sx - f.x; this.by2 = this.wasOn ? this.by2 + (sy - f.y - this.by2) * e : sy - f.y; b.position.set((f.x + this.bx) / 1000, (f.y + this.by2) / 1000, 0); } u.t.value = this.bt; u.hit.value = f.hitstun > 0 || f.hitlag > 0 ? .8 : 0; u.low.value = f.sh < GUARD.max * .25 ? 1 : 0; } this.wasOn = on;
-    const reach = f.st === 'attack' && /^jab/.test(f.move) && f.move + f.t !== this.lastAt; this.lastAt = f.move + f.t;   /* 弱は速いので、当たる姿勢まで進めてから止める */ const frozen = f.hitlag > 0 && !reach, adt = frozen ? 0 : dt; if (!frozen) this.lastLag = 0;
+    const reach = f.st === 'attack' && f.move + f.t !== this.lastAt; this.lastAt = f.move + f.t;   /* 当たったコマの姿勢と剣の跡まで進めてから止める */ const frozen = f.hitlag > 0 && !reach, adt = frozen ? 0 : dt; if (!frozen) this.lastLag = 0;
     if (this.landT > 0) this.landT -= adt;
     if (!this.idler) this.idler = new Idler(f.slot); this.fid = this.idler.update(f.st === 'idle' && !LG && f.tt !== 1 && Math.abs(f.vx) < 4 && !(this.landT > 0), adt, f.char);
     const {key, seg} = this.choose(f);
@@ -283,8 +283,8 @@ export class FighterView {
     const mv = f.st === 'attack' && !LG ? MOVES[f.char][f.move] : null, swing = !!mv && (mv.hits.some(h => f.t >= h.f0 - (/^u/.test(f.move) ? 6 : 3) && f.t <= h.f1 + 2) || (!!mv.shoot && mv.shoot.kind !== 'ember' && f.t >= mv.shoot.f - 4 && f.t <= mv.shoot.f + 4));
     const w = this.k.nodes.weaponR, tip = () => [w.localToWorld(new THREE.Vector3(0, 0, .25)), w.localToWorld(new THREE.Vector3(0, -.03, 1.12))];
     if (f.char === 'elfin' && f.st === 'attack') tintTrail(this.trail, ENCHANT[f.move] || 'staff');
-    if (swing && adt > 0) { const n = 8, sf = Math.min(1, adt * 60); for (let q = 1; q <= n; q++) { if (syn && syn.raw && this.rig.clip) this.rig.clip.t = Math.min(this.rig.clip.end, Math.max(0, f.t - sf + sf * q / n) / 60); opt.cloth = q === n; this.rig.update(adt / n, opt); this.blend.apply(adt / n); g.updateMatrixWorld(true); aimWeapon(this.k.nodes, f, f.t - sf + sf * q / n); if (q < n) { this.trail.push(1, ...tip(), adt / n); this.fadeIn(adt / n); } } this.trail.push(1, ...tip(), adt / n); this.fadeIn(adt / n); this.trail.update(1); }
-    else { this.rig.update(rdt, opt); this.blend.apply(adt); if (f.char === 'astral') { g.updateMatrixWorld(true); (this.heavy || (this.heavy = new Heavy(this.k.nodes, g))).update(f.st === 'dash' && !step && !frozen, adt); } g.updateMatrixWorld(true); this.settle(f, bodyT, adt); if (mv) aimWeapon(this.k.nodes, f, f.t); this.up = Math.max(0, Math.min(1, (this.up || 0) + (f.char === 'elfin' && (!LG && (UPRIGHT[f.st] || this.key === 'landK') || (f.move === 'uspecial' && f.st === 'attack' && f.t < 14)) ? 1 : -1) * adt * 12)); if (this.up > 0) holdUp(this.k.nodes, f.face, this.up); this.tin = 0; if (!frozen) this.trail.update(0, ...tip(), dt); }
+    if (swing && adt > 0) { const n = 8, sf = Math.min(1, adt * 60); for (let q = 1; q <= n; q++) { if (syn && syn.raw && this.rig.clip) this.rig.clip.t = Math.min(this.rig.clip.end, Math.max(0, f.t - sf + sf * q / n) / 60); opt.cloth = q === n; this.rig.update(adt / n, opt); this.blend.apply(adt / n); g.updateMatrixWorld(true); aimWeapon(this.k.nodes, f, f.t - sf + sf * q / n); if (q < n) { this.trail.push(1, ...tip(), adt / n); this.fadeIn(adt / n); } } this.trail.push(1, ...tip(), adt / n); this.fadeIn(adt / n); this.trail.update(1); fatten(this.trail); }
+    else { this.rig.update(rdt, opt); this.blend.apply(adt); if (f.char === 'astral') { g.updateMatrixWorld(true); (this.heavy || (this.heavy = new Heavy(this.k.nodes, g))).update(f.st === 'dash' && !step && !frozen, adt); } g.updateMatrixWorld(true); this.settle(f, bodyT, adt); if (mv) aimWeapon(this.k.nodes, f, f.t); this.up = Math.max(0, Math.min(1, (this.up || 0) + (f.char === 'elfin' && (!LG && (UPRIGHT[f.st] || this.key === 'landK') || (f.move === 'uspecial' && f.st === 'attack' && f.t < 14)) ? 1 : -1) * adt * 12)); if (this.up > 0) holdUp(this.k.nodes, f.face, this.up); this.tin = 0; if (!frozen) { this.trail.update(0, ...tip(), dt); fatten(this.trail); } }
     // 止まっていても生きて見せる: 4 秒の呼吸と、くり返しの読めない小さなゆれ。胸 → 肩 → 頭 → 手 と少しずつ遅れて伝わる
     { const on = this.aw = THREE.MathUtils.clamp((this.aw || 0) + (f.st === 'idle' && !frozen && !edge ? 2.5 : -9) * dt, 0, 1); if (on > 0) { const T = (this.at = (this.at || f.slot * 1.7) + dt), NN = this.k.nodes, R = Math.PI / 180 * on, br = d => Math.sin((T - d) * 1.571), no = (d, k) => (Math.sin((T - d) * .83 + k) + Math.sin((T - d) * 1.37 + k * 2.3) * .7 + Math.sin((T - d) * 2.11 + k * 4.1) * .4) / 2.1;
       const go = (n, x, y, z) => { if (NN[n]) { NN[n].rotateX(x * R); NN[n].rotateY(y * R); NN[n].rotateZ(z * R); } };

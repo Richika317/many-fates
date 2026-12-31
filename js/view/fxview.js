@@ -7,11 +7,11 @@ import {FX} from '../../ra/fx.js';
 import * as au from '../../ra/audio.js';
 import {SLOT_COLOR, chargeBeat, STAR_FLY} from './fighterview.js';
 import {MOVES} from '../sim/moves.js';
+import {lethal} from './lethal.js';
+import {band} from './smoke.js';
 import {Vfx, makeShot, dropShot, ENCHANT} from './vfx.js';
 
 const KEEP = 240;   // 何フレーム前まで「再生済み」を覚えておくか
-// 撃墜の光の柱
-const beam = (col, o) => new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({color: col, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, side: 2}));
 export class FxView {
   constructor(scene) { this.scene = scene; this.projs = new Map(); this.fx = new FX(scene); this.v = new Vfx(scene); this.trailT = {}; this.seen = new Map(); this.shake = 0; this.views = []; }
   resize(h, pr) { if (this.fx.pm?.uniforms?.h) this.fx.pm.uniforms.h.value = h * pr * .9; }
@@ -39,8 +39,8 @@ export class FxView {
     const pal = a.char === 'elfin' ? 'staff' : 'sword', gp = this.views[a.slot]?.gripP, id = a.st === 'throw' ? a.dk.slice(1) : 'k', at = gp ? new THREE.Vector3(gp.x, gp.y, .5) : p;
     if (id !== 'k' && this.views[e.slot]) this.views[e.slot].hitY = .9;   // 投げは、投げる人から離れるほうへのけぞって飛ぶ
     if (id === 'k') { at.y -= .42; this.v.impact(at, a.face > 0 ? .3 : 2.84, .05, pal); this.views[e.slot]?.flash(.6); this.shake = Math.max(this.shake, .06); au.sfx('hit', {v: .6}); return; }
-    if (id === 'd') { const c = new THREE.Vector3(at.x, a.y / 1000, 0); this.v.slam(c, 1.7); this.v.dust(c, 12, {v: 6, size: .34}); this.v.quad('ring', pal, new THREE.Vector3(c.x, c.y + .12, .5), .6, 1.0, Math.PI / 2, .26); this.shake = Math.max(this.shake, .34); au.sfx('impact', {v: .55}); au.sfx('hit', {v: .6}); }
-    else { const f = id === 'f'; if (f) this.v.impact(at, ang, .16, pal); else this.v.quad('lines', pal, at, 1.1, 1.1, ang, .2); for (let i = 0; i < 9; i++) this.v.spark(at, ang + (Math.random() - .5) * .9, 4 + Math.random() * 6, pal); this.v.dust(new THREE.Vector3(a.x / 1000, a.y / 1000, 0), 6, {v: 3.6}); this.shake = Math.max(this.shake, f ? .2 : .12); au.sfx('hit', {v: f ? .8 : .5}); au.sfx('dash', {v: .6}); }
+    if (id === 'd') { const c = new THREE.Vector3(at.x, a.y / 1000, 0); this.v.crown(c, 1.9, .55, a.char === 'elfin' ? 'staff' : 'guard', .36); this.v.dust(c, 14, {v: 7, size: .36}); this.v.quad('ring', pal, new THREE.Vector3(c.x, c.y + .12, .5), .6, 1.0, Math.PI / 2, .26); this.shake = Math.max(this.shake, .34); au.sfx('impact', {v: .55}); au.sfx('hit', {v: .6}); }
+    else { const f = id === 'f'; if (f) this.v.impact(at, ang, .16, pal); else this.v.quad('lines', pal, at, 1.1, 1.1, ang, .2); for (let i = 0; i < 9; i++) this.v.spark(at, ang + (Math.random() - .5) * .9, 4 + Math.random() * 6, pal); const foot = new THREE.Vector3(a.x / 1000, a.y / 1000, 0); this.v.dust(foot, 6, {v: 3.6}); if (id === 'u') this.v.crown(foot, 1.15, .50, 'light', .32); this.shake = Math.max(this.shake, f ? .2 : id === 'u' ? .22 : .12); au.sfx('hit', {v: f ? .8 : .5}); au.sfx('dash', {v: .6}); }
     this.views[e.slot]?.flash(.5);
   }
   play(e, state) {
@@ -53,6 +53,8 @@ export class FxView {
       const ang = f.ls > 0 ? f.la * Math.PI / 180 : Math.atan2(f.vy || 1, f.vx || 1);
       // 投げ・つかみ攻撃: 動きを隠さないよう光は小さくし、投げ方に合った所へ出す
       const th = state.fighters.find(q => q.slot !== e.slot && (q.st === 'throw' && q.partner < 0 || q.st === 'hold' && q.partner === e.slot)); if (th) { this.toss(th, state.fighters[e.slot], e, ang, p); return; }
+      // 撃墜になる一撃（原作）: 赤い稲妻が走り、そのあとの煙も赤く光る
+      if (f.st === 'tumble' && e.v >= 50 && lethal(state, e.slot)) { (this.doom || (this.doom = {}))[e.slot] = 1; const Z = .7, at = p.clone().setZ(Z); for (let i = 0; i < 6; i++) { const g = ang + Math.PI * (i % 2) + (Math.random() - .5) * 1.1, L = 2 + Math.random() * 2.2; this.v.bolt(at, new THREE.Vector3(p.x + Math.cos(g) * L, p.y + Math.sin(g) * L, Z), .62, .28 + Math.random() * .14, 'doom'); } this.v.quad('lines', 'doom', at, 3.4, 3.4, ang, .34, null, 7); this.v.quad('glow', 'doom', at, 3, 3, 0, .34, null, 5); this.shake = Math.max(this.shake, .7); }
       this.v.impact(p, ang, pow, pal); if (f.ground && mid) this.v.dust(new THREE.Vector3(f.x / 1000, f.y / 1000, 0), 4, {v: 4});
       this.views[e.slot]?.flash(big ? .7 : .5);   // 白く光らせすぎると、当たった形が見えない
        this.shake = Math.max(this.shake, big ? .5 : mid ? .22 : .06);
@@ -64,11 +66,8 @@ export class FxView {
       fx.glow?.(p, {r: 9, c, life: .6}); this.shake = 1; au.sfx('impact', {v: 1});
       // 撃墜の光の柱: 飛んでいった場所から台の中心へ向けて、その人の色の光が走る
       const to = new THREE.Vector3(0, 2, 0), dir = to.clone().sub(p), len = Math.min(46, dir.length() * 1.6) || 20, ang = Math.atan2(dir.y, dir.x);
-      for (const [w, col, o] of [[5.5, c, .55], [2.2, '#ffffff', .9]]) {
-        const m = beam(col, o);
-        m.position.set(p.x + Math.cos(ang) * len / 2, p.y + Math.sin(ang) * len / 2, 1); m.rotation.z = ang; m.scale.set(len, w, 1); m.renderOrder = 20; this.scene.add(m);
-        (this.beams || (this.beams = [])).push({m, w, o, t: 0, life: .55});
-      }
+      const at = new THREE.Vector3(p.x + Math.cos(ang) * len / 2, p.y + Math.sin(ang) * len / 2, 1); this.v.quad('pillar', 'sky', at, len / 2, 2.5, ang, .62, null, 20); this.v.quad('glow', 'guard', p.clone().setZ(1.1), 4, 4, 0, .4, null, 21);
+      for (let i = 0; i < 26; i++) { const u = Math.random() * len * .8, w = (Math.random() - .5) * 3.4; this.v.D.emit(p.x + Math.cos(ang) * u - Math.sin(ang) * w, p.y + Math.sin(ang) * u + Math.cos(ang) * w, 1.2, ang, 6 + Math.random() * 16, .03 + Math.random() * .05, .5 + Math.random() * .5, ['volt', 'guard', 'fire', 'staff', 'grav'][i % 5], i % 3 ? 0 : 1, 2, 2); }
     } else if (e.k === 'land') { p.z = 0; this.v.dust(p, 6, {v: 3.4, size: .24}); au.sfx('land', {v: .45}); }
     else if (e.k === 'guard') { const h = e.v >= 100; this.v.quad('ring', 'guard', p, h ? 1.1 : .7, h ? 1.1 : .7, 0, .26); this.v.quad('lines', 'guard', p, h ? 1.3 : .8, h ? 1.3 : .8, state.fighters[e.slot].face > 0 ? 0 : Math.PI, .2); this.shake = Math.max(this.shake, h ? .25 : .08); au.sfx('guard', {v: h ? .9 : .6}); }
     else if (e.k === 'break') { p.y += .9; for (let i = 0; i < 3; i++) fx.burst(36, p, {c: i ? '#ffffff' : SLOT_COLOR[e.slot], v: 9 + i * 5, up: 1, life: .7, size: .5, g: -3}); fx.glow?.(p, {r: 4, c: '#ffffff', life: .4}); this.shake = .8; au.sfx('gshat', {v: 1}); }
@@ -104,7 +103,6 @@ export class FxView {
   update(dt, camera) {
     this.fx.update(dt); this.v.update(dt);
     if (this.stars) this.stars = this.stars.filter(s => { if ((s.t -= dt) > 0) { if (s.v && s.v.sky) s.p = s.v.sky.p.clone(); return true; } if (!s.p) return false; for (const [w, a] of [[7, 0], [4.4, .785]]) this.v.quad('star', 'light', s.p, w, w, a, .5, null, 9); this.fx.glow?.(s.p, {r: 4, c: s.c, life: .5}); au.sfx('gshat', {v: .9, rate: 1.7}); return false; });   // 星が光る
-    if (this.beams) this.beams = this.beams.filter(b => { b.t += dt; const k = 1 - b.t / b.life; if (k <= 0) { this.scene.remove(b.m); b.m.geometry.dispose(); b.m.material.dispose(); return false; } b.m.scale.y = b.w * k * k; b.m.material.opacity = b.o * k; return true; });
     if (this.shake > .01) { camera.position.x += (Math.random() - .5) * this.shake * .5; camera.position.y += (Math.random() - .5) * this.shake * .5; this.shake *= Math.exp(-dt * 9); }
   }
   // アストラルの必殺技: コマに合わせて出す。同じコマで 2 回出さない
@@ -266,7 +264,7 @@ export class FxView {
     }
     this.dropHolds(state); if (state) for (const f of state.fighters) if (f.st === 'attack' && f.charge > 0 && f.hitlag <= 0) this.smash(f, state.frame);
     // 100％ を超えると、体から湯気が立つ（原作のほかほか）。高いほど多い
-    if (state) for (const f of state.fighters) if (f.dmg >= 1000 && f.st !== 'dead' && f.st !== 'revive' && state.frame !== this.steamF && (state.frame + f.slot * 5) % (f.dmg >= 1500 ? 6 : 10) === 0) this.v.ball(new THREE.Vector3(f.x / 1000 + (Math.random() - .5) * .5, f.y / 1000 + 1.0 + Math.random() * .7, -.5), .07 + Math.random() * .06, .6, (Math.random() - .5) * .3, 1.1); if (state) this.steamF = state.frame;
+    if (state) for (const f of state.fighters) if (f.dmg >= 1000 && f.st !== 'dead' && f.st !== 'revive' && state.frame !== this.steamF && (state.frame + f.slot * 5) % (f.dmg >= 1500 ? 6 : 10) === 0) this.v.steam(new THREE.Vector3(f.x / 1000 + (Math.random() - .5) * .5, f.y / 1000 + 1.0 + Math.random() * .7, -.5), .07 + Math.random() * .06, .6, (Math.random() - .5) * .3, 1.1); if (state) this.steamF = state.frame;
     if (state) for (const f of state.fighters) if (f.st === 'attack') (f.char === 'astral' ? this.special(f, state.frame) : /smash/.test(f.move) ? this.spell(f, state.frame) : ENCHANT[f.move] ? this.enchant(f, state.frame) : this.magic(f, state.frame)); this.gales(state, dt);
     // 振っている間、武器の先からきらめきと火の粉（エルフィンは若葉）がこぼれる
     if (state) for (const f of state.fighters) {
@@ -280,8 +278,10 @@ export class FxView {
       if (this.views[f.slot]?.padGone) { this.views[f.slot].padGone = false; const p = this.views[f.slot].pad.position; this.v.glitter(new THREE.Vector3(p.x, p.y, .3), 22, .9, 'light'); }   // 復活の足場から降りた
       if (f.hitlag > 0 || f.st === 'dead') continue; const sp = Math.hypot(f.vx, f.vy), T = this.trailT, now = state.frame;
 // 強く飛ばされた人は、通った道すじに、途切れない太い煙を残す。煙は体の後ろから、決まった間隔で置く
-      const S = this.smoke || (this.smoke = {}), k = f.slot; if (f.st !== 'tumble' || f.hitstun <= 0 || f.hitlag > 0) S[k] = null; else if (!S[k]) S[k] = {x: f.x / 1000, y: f.y / 1000 + .85, on: sp > 215, n: 0};
-      if (S[k] && S[k].on && sp > 95) { const o = S[k], x = f.x / 1000, y = f.y / 1000 + .85; let d = Math.hypot(x - o.x, y - o.y); const gap = .22; for (let q = 0; d > gap && q < 18; q++) { o.x += (x - o.x) / d * gap; o.y += (y - o.y) / d * gap; d -= gap; o.n++; const r = Math.random; const w = (r() - .5) * .42, nx = -f.vy / (sp || 1), ny = f.vx / (sp || 1); this.v.ball(new THREE.Vector3(o.x + nx * w, o.y + ny * w, -.35 - (o.n % 5) * .07), .22 + .13 * r() + .14 * (o.n % 3 === 0), .30 + .34 * r(), f.vx * .0012 + nx * w * 1.6, f.vy * .0012 + ny * w * 1.6 + .3); } }
+      const S = this.smoke || (this.smoke = {}), k = f.slot; if (f.st !== 'tumble' || f.hitstun <= 0 || f.hitlag > 0) S[k] = null; else if (!S[k]) S[k] = {x: f.x / 1000, y: f.y / 1000 + .85, on: sp > 215, n: 0, hot: (this.doom || {})[k] ? 1 : 0}; if (f.st !== 'tumble' && f.hitlag <= 0 && this.doom) this.doom[k] = 0;
+      if (S[k] && S[k].on && sp > 95) { const o = S[k], x = f.x / 1000, y = f.y / 1000 + .85, r = Math.random, nx = -f.vy / (sp || 1), ny = f.vx / (sp || 1), x0 = o.x, y0 = o.y;
+        band(o, x, y, (X, Y, R, n) => { const w = (r() - .5) * (o.hot ? .10 : .26); this.v.S.put(X + nx * w, Y + ny * w, -.35, R * (o.hot ? .75 : 1), (o.hot ? .34 : .42) + .22 * r(), f.vx * .0010 + nx * w * 1.2, f.vy * .0010 + ny * w * 1.2 + .25, o.hot);
+          if (o.hot && n % 5 === 0) { const q = (r() - .5) * .9, L = .8 + r() * 1.3, c = f.vx / (sp || 1), z = f.vy / (sp || 1); this.v.streak(new THREE.Vector3(X + nx * q - c * L, Y + ny * q - z * L, .2), new THREE.Vector3(X + nx * q, Y + ny * q, .2), 'doom', .05 + r() * .06, .22 + r() * .2); } }); }
       if (f.ground && f.hitlag <= 0 && Math.abs(f.vx) > 70 && (f.st === 'turn' || f.st === 'idle') && now % 2 === 0 && T['s' + k] !== now) { T['s' + k] = now; const w = Math.sign(f.vx); this.v.puff(new THREE.Vector3(f.x / 1000 + w * (.25 + Math.random() * .2), f.y / 1000 + .10, .25), {v: [w * 1.6, .7], size: .16 + .06 * Math.random(), life: .34}); }   // 止まる・切り返すとき、足もとで土が立つ
       if (f.st === 'dash' && f.ground && f.t === 3 && T['d' + f.slot] !== now) { T['d' + f.slot] = now; this.v.dust(new THREE.Vector3(f.x / 1000 - f.face * .3, f.y / 1000, 0), 11, {dir: -f.face, v: 5.5, size: .36}); }   // 蹴り出しの土煙
     }
@@ -290,13 +290,13 @@ export class FxView {
   // 試合前の準備: 飛び道具・バリア・光の粒などを一度だけ描いておき、初めて出た瞬間に画面が引っかからないようにする
   // 描き方は「ふつうの絵」と「光のにじみ」の 2 通りずつ要るので、両方を描く
   warm(view) {
-    const {renderer, camera} = view, ice = iceBlock(), grip = makeHalo(), pillar = beam('#fff', .01); grip.visible = true; for (const o of [ice, grip, pillar]) { o.position.set(0, -60, 0); this.scene.add(o); }
+    const {renderer, camera} = view, ice = iceBlock(), grip = makeHalo(); grip.visible = true; for (const o of [ice, grip]) { o.position.set(0, -60, 0); this.scene.add(o); }
     const tmp = ['fire', 'ember', 'icebolt', 'tornado'].map(k => { const m = makeShot(k); m.o.position.set(0, -60, 0); this.scene.add(m.o); return m; });
-    const p = new THREE.Vector3(0, -60, 0); this.v.all(p); this.fx.iceSpikes(p, {n: 5, r: .1, h: .1, life: .05}, -60); this.fx.shards(p, {n: 2, life: .05}); this.v.impact(p, 0, 1, 'sword'); this.v.dust(p, 2); this.v.slam(p, 1);  this.v.bolt(p, p.clone().setX(1), .3, .1); this.fx.burst(4, p, {life: .05}); this.fx.glow?.(p, {r: 1, life: .05}); this.fx.ring?.(p, {r: 1, life: .05, y: -60});
+    const p = new THREE.Vector3(0, -60, 0); this.v.all(p); this.fx.iceSpikes(p, {n: 5, r: .1, h: .1, life: .05}, -60); this.fx.shards(p, {n: 2, life: .05}); this.v.impact(p, 0, 1, 'sword'); this.v.dust(p, 2); this.v.slam(p, 1); this.v.S.put(0, -60, 0, .1, .05); this.v.S.update(.001);  this.v.bolt(p, p.clone().setX(1), .3, .1); this.fx.burst(4, p, {life: .05}); this.fx.glow?.(p, {r: 1, life: .05}); this.fx.ring?.(p, {r: 1, life: .05, y: -60});
     for (const v of this.views) { v.bubble.visible = true; v.bubble.position.set(0, -60, 0); if (v.shield) { v.shield.visible = true; v.shield.position.set(0, -60, 0); } }
     const cull = []; this.scene.traverse(o => { if (o.isMesh && o.frustumCulled && o.getWorldPosition(p).y < -40) { cull.push(o); o.frustumCulled = false; } });
     try { renderer.compile(this.scene, camera); view.render(true); } catch (e) { console.warn(e); }
-    for (const o of cull) o.frustumCulled = true; this.scene.remove(ice); this.scene.remove(grip); this.scene.remove(pillar);
+    for (const o of cull) o.frustumCulled = true; this.scene.remove(ice); this.scene.remove(grip);
     for (const m of tmp) dropShot(this.scene, m); this.v.clear();
     for (const v of this.views) { v.bubble.visible = false; if (v.shield) v.shield.visible = false; }
     this.fx.clear();

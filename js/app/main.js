@@ -4,6 +4,7 @@ import {createScene} from '../view/scene.js';
 import {buildStage, lightStage, LOOKS} from '../view/stageview.js';
 import {FighterView, SLOT_COLOR, STRIDE} from '../view/fighterview.js';
 import {FxView} from '../view/fxview.js';
+import {scoreOf} from '../view/score.js';
 import {Hud} from '../view/hud.js';
 import * as au from '../../ra/audio.js';
 import {setFine} from '../../ra/cape.js';
@@ -128,12 +129,12 @@ function finish() {
     if (a === 'again') start(); else if (a === 'nagain') net.room.start(); else if (a === 'nroom') net.room.lobby(); else if (a === 'nquit') { net = null; online.quit(); restore(); toMenu('online'); } else if (a !== 'wait') toMenu(a); });
 }
 // 撃墜・ダメージの、画面の揺れや数の記録
-function react(e, count = true) {
+function react(e, count = true, s = state) {
   const pad = net ? (e.slot === net.room.slot ? 0 : -1) : e.slot;   // 通信対戦では、自分のコントローラーは 1 台目
   if (e.k === 'hit') { if (count) stats[e.slot].taken += e.v; hud.hurt(e.slot, e.v); controls.rumble(pad, Math.min(1, .25 + e.v / 180), 90 + e.v); }
   else if (e.k === 'clash' || e.k === 'guard') controls.rumble(pad, .25, 70);
   else if (e.k === 'ko') {
-    stats[e.slot].falls++; hud.ko(e.slot); controls.rumble(pad, 1, 420);
+    stats[e.slot].falls++; hud.ko(e.slot); { const n = !sudden && scoreOf(s); if (n) hud.score(n); } controls.rumble(pad, 1, 420);
     if (e.v) return;   // 星になる撃墜は、光が差さない
     // 撃墜の光: 飛ばされた側の色で、画面のその方向から光が差す
     const b = STAGES[state.stageId].blast, px = (e.x - b.x0) / (b.x1 - b.x0) * 100, py = (1 - (e.y - b.y0) / (b.y1 - b.y0)) * 100;
@@ -146,7 +147,7 @@ function netStep() {
   controls.takeLost(); const P = net.play, r = P.tick(controls.poll(1, [true])[0]); before = r.moved ? state : r.state; state = r.state;
   netwait.hidden = P.stall < 40; if (state.frame % 30 === 0) netbar.firstChild.textContent = net.room.rtt ? `通信 ${Math.round(net.room.rtt)}ミリ秒` : '';
   for (const q of r.plays) if (q.e.k !== 'ko') { fx.play(q.e, q.state); react(q.e, false); }
-  for (const s of r.final) { for (const e of s.events) if (e.k === 'hit') stats[e.slot].taken += e.v; else if (e.k === 'ko') { fx.play(e, s); react(e); } if (s.over) { state = s; before = null; P.sealed = true; break; } }
+  for (const s of r.final) { for (const e of s.events) if (e.k === 'hit') stats[e.slot].taken += e.v; else if (e.k === 'ko') { fx.play(e, s); react(e, true, s); } if (s.over) { state = s; before = null; P.sealed = true; break; } }
 }
 function stepFn() {
   if (net && net.play && mode !== 'fight') net.play.pump();

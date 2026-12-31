@@ -27,6 +27,10 @@ html,body{margin:0;height:100%;overflow:hidden;background:#14132c;color:#fff;fon
 .hud .big{position:absolute;top:30%;left:0;right:0;text-align:center;font:italic 900 clamp(70px,18vh,170px) var(--disp);color:var(--gold);text-shadow:0 6px 0 var(--ink),0 0 50px rgba(0,0,0,.55);opacity:0}
 .hud .big.in{animation:pop .75s ease-out forwards}.hud .big.go{color:#fff}
 @keyframes pop{0%{opacity:0;transform:scale(1.7)}16%{opacity:1;transform:scale(1)}80%{opacity:1}100%{opacity:0;transform:scale(.95)}}
+.hud .pts{position:absolute;top:27%;left:0;right:0;display:flex;justify-content:center;align-items:center;gap:clamp(28px,7vw,120px);font:italic 900 clamp(80px,21vh,210px) var(--disp);line-height:1;color:#fff;opacity:0;pointer-events:none;-webkit-text-stroke:3px var(--ink);text-shadow:0 7px 0 var(--ink),0 0 40px rgba(0,0,0,.5)}
+.hud .pts b{border-bottom:clamp(5px,1vh,10px) solid var(--c);padding:0 .12em .02em}.hud .pts i{font-size:.6em}
+.hud .pts.in{animation:pts 1.7s ease-out forwards}@keyframes pts{0%{opacity:0;transform:scale(1.5)}9%{opacity:1;transform:scale(1)}80%{opacity:1}100%{opacity:0}}
+.hud.fin .pts{display:none}
 .hud .bar{position:absolute;left:0;right:0;bottom:14px;display:flex;justify-content:center;gap:clamp(24px,10vw,170px)}
 .pl{position:relative;display:flex;align-items:center;gap:10px;min-width:230px;height:84px;padding:0 20px 0 0;background:linear-gradient(100deg,color-mix(in srgb,var(--c) 55%,#15132f) 0 22%,var(--panel) 22.2%);border:2px solid var(--c);border-radius:44px 10px 10px 44px;box-shadow:0 8px 22px rgba(0,0,0,.45);transform:skewX(-6deg)}
 .pl>*{transform:skewX(6deg)}
