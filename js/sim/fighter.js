@@ -12,6 +12,7 @@ const LAND_LAG = 4, SHORT_LAND_LAG = 2;    // 着地の硬直（大ジャンプ�
 const DROP_FRAMES = 12;                    // 床を降りたあと、床を無視するフレーム数
 const SMASH_WINDOW = 3;                    // 方向を入れてからこのフレーム以内の攻撃はスマッシュになる
 const DASH_ATTACK_FRICTION = 5;
+const RECOIL_STOP = 12;                    // ガードさせた反動の減り方（アイクの踏ん張り 0.114 × 1.1）
 const KB_DECAY = 6;                        // 吹っ飛び中の横速度の減り方
 const WALL_MIN = 130;                      // これより速くぶつかると跳ね返る
 const TOP_FALL = 180;                      // 真上（70〜110°）へ飛ばされている間の落ちる速さは、どのキャラも同じ（原作 1.8）
@@ -71,7 +72,7 @@ export function newFighter(slot, charId, spawn, stocks) {
   return {slot, char: charId, x: spawn.x, y: spawn.y, vx: 0, vy: 0, rush: 0, rk: 0, fi: 0, tip: 0, rise: 0, face: spawn.x > 0 ? -1 : 1, ground: true, plat: -1,
     st: 'idle', t: 0, jumps: 1, dmg: 0, stocks, inv: 0, hitlag: 0, hitstun: 0, move: '', hitIds: [], gauge: 0,
     dropT: 0, lag: 0, ff: false, charge: 0, chold: 0, tapX: 99, tapY: 99, tapD: 0,
-    dk: '', di0: 0, di1: 0, ddx: 0, ddy: 0, airDodged: false, stale: 0, staleT: 0, dcan: 0, dmx: 0, sh: GUARD.max, q: [], shot: false, noUp: false, help: 0, partner: -1, pc: 0, sj: false, lc: 0, lgT: 0, tkT: 0, tkL: 0, bi: 0, bt: 0, bx: 99, by: 99, fr: 0, rs: 0, la: 0, ls: 0, sdT: 0, ae: 0, airT: 0, fa: 0, out: 0, star: 0, tum: 0, lk: 0, tt: 0, gi: 0, lt: 0, sjq: 0, gx: 0, gy: 0, adk: 1000, lastInp: 0};
+    dk: '', di0: 0, di1: 0, ddx: 0, ddy: 0, airDodged: false, stale: 0, staleT: 0, dcan: 0, dmx: 0, sh: GUARD.max, q: [], shot: false, noUp: false, help: 0, partner: -1, pc: 0, sj: false, lc: 0, lgT: 0, tkT: 0, tkL: 0, bi: 0, bt: 0, bx: 99, by: 99, fr: 0, rs: 0, la: 0, ls: 0, sdT: 0, ae: 0, airT: 0, fa: 0, out: 0, star: 0, tum: 0, lk: 0, tt: 0, gi: 0, lt: 0, sjq: 0, gx: 0, gy: 0, adk: 1000, pb: 0, lastInp: 0};
 }
 
 // 今立っている面（地面か床）
@@ -440,6 +441,7 @@ function move(f, inp, prevInp, stage, ev, use) {
   }
 
   const px = f.x, py = f.y;
+  if (f.pb !== 0) { if (f.ground) { f.x += f.pb; f.pb = approach(f.pb, 0, RECOIL_STOP); if (f.st !== 'attack') f.pb = 0; const s = surface(f, stage); f.x = clamp(f.x, s.x0, s.x1); } else f.pb = 0; }   // ガードさせた反動
   if (f.ground) {
     f.x += f.vx;
     const s = surface(f, stage);

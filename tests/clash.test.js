@@ -17,7 +17,7 @@ test('ダメージの差が 9％ を超えると、強いほうだけが勝っ�
 test('空中攻撃どうしは相殺しない（相打ちになる）', () => {
   const air = {ground: false, plat: -2, y: 3000}; const [, ev] = go(mk({...atk('nair', 0), ...air}, {...atk('nair', 0), ...air}, 1500), 4); assert.ok(!ev.some(e => e.k === 'clash')); assert.ok(ev.filter(e => e.k === 'hit').length === 2);
 });
-const shot = (s, kind, x, dir, owner) => { s.projs.push({id: ++s.pid, owner, kind, x, y: PROJ[kind].y, dir, t: 0, hit: [], pw: 1000}); return s; };
+const shot = (s, kind, x, dir, owner) => { s.projs.push({id: ++s.pid, owner, kind, x, y: PROJ[kind].y, dir, t: 0, hit: [], pw: 1000, mv: '', rep: 100000}); return s; };
 test('地上の技は飛び道具を打ち消せる。空中攻撃は打ち消して、そのまま続く', () => {
   const g = shot(mk(atk('ftilt', 0), {}, 6000), 'fire', 2700, -1, 1); const [s, ev] = go(g, 3); assert.ok(ev.some(e => e.k === 'clash')); assert.equal(s.projs.length, 0); assert.equal(s.fighters[0].dmg, 0); assert.equal(s.fighters[0].dk, 'clash');
   const f = shot(mk({...atk('fair', 0), ground: false, plat: -2, y: 400}, {}, 6000), 'ember', 2300, -1, 1); const [t] = go(f, 4); assert.equal(t.projs.length, 0); assert.equal(t.fighters[0].st, 'attack');

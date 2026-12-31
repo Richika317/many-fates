@@ -35,9 +35,22 @@ export function knockback(dmgAfter, weight, hit, chargeMul) {
 const STALE = [9000, 8545, 7635, 6790, 5945, 5035, 4255, 3345, 2500];
 export function staleMul(q, move) {
   let cut = 0;
-  for (let i = 0; i < q.length && i < STALE.length; i++) if (q[q.length - 1 - i] === move) cut += STALE[i];
+  for (let i = 0; i < q.length && i < STALE.length; i++) { const m = q[q.length - 1 - i]; if (m === move) cut += STALE[i]; else if (m === move + '~') cut += div(STALE[i] * 85, 100); }   // ~ はガードされた記録。弱まり方は 0.85 倍（原作）
   return cut === 0 ? 105000 : 100000 - cut;
 }
+// 当てた技を記録する。guarded: ガード（ジャストガードも）された
+export const guarded = v => v.st === 'shield' || (v.st === 'shieldoff' && v.t < GUARD.just);
+export function note(a, move, guard = false) { a.q.push(guard ? move + '~' : move); if (a.q.length > REPEAT_MEMORY) a.q.shift(); }
+// 当たった瞬間に止まる長さ（原作）: INT(ダメージ × 0.65 + 6) × 技の倍率 × 電撃 1.5 × ガード 0.67、最大 30F。
+// 3 人以上なら 10F を超えた分から人数で縮み、しゃがんで受けると両者とも 0.67 倍
+const STOP = {max: 30, crowd: [1000, 1000, 1000, 925, 862], low: 67};
+export function stopFrames(dmg, h, {guard = false, crouch = false, people = 2} = {}) {
+  const k = h.hl || 100; let n = div((dmg * 65 + 6000) * (guard && k < 100 ? 100 : k) * (h.elec ? 15 : 10), 1000000); if (guard) n = div(n * 67, 100); if (n > STOP.max) n = STOP.max;
+  if (n > 10) n = div(n * (20000 - (n - 10) * (1000 - STOP.crowd[people > 4 ? 4 : people])), 20000);
+  return crouch ? div(n * STOP.low, 100) : n;
+}
+// ガードさせた側の反動: 地上の技だけ。はじめの速さ = ダメージ × 0.04 + 0.025（原作 X の式。SP の式は資料に無い）
+const RECOIL = {mul: 4, add: 2};
 // 吹っ飛ばしの計算に使うダメージの倍率: 相殺で変わったぶんの 0.3 倍だけ変わる
 export const kbDamageMul = rep => 100000 + div(3 * (rep - 100000), 10);
 const FREEZE = 90;   // 凍っている長さ
@@ -54,7 +67,7 @@ const LOCK = {kb: 55, max: 3};   // ダウン連: 倒れている相手に弱い
 function hurt(state, v, dmg) { const d = v.dmg + (state.duel ? div(dmg * 12, 10) : dmg); v.dmg = d > MAX_DMG ? MAX_DMG : d; }
 export function land(state, a, v, h, mul, dir, hx, hy, proj = false, kbMul = mul) {
   // ヒットストップ = INT(ダメージ × 0.65 + 6)。ガード硬直 = INT(ダメージ × 0.8 + 2)、最大 59F。どちらも補正は今はどの技も 1
-  const dmg = div(h.dmg * mul, 1000), lag = div((dmg * 65 + 6000) * (h.hl || 100) * (h.elec ? 15 : 10), 1000000);   // 補正 = 技ごとの倍率 hl（％）× 電撃なら 1.5
+  const dmg = div(h.dmg * mul, 1000), people = proj ? 2 : state.fighters.length, lag = stopFrames(dmg, h, {crouch: v.st === 'crouch', people});   // 飛び道具を受けたときは、人数で縮まない
   if (v.st === 'shieldoff' && v.t < GUARD.just) {
     // ジャストガード: ガードを解いた直後に受けた。無傷で、受けた側が先に動ける
     if (!proj) a.hitlag = lag + 14; v.hitlag = lag + 3; v.st = 'idle'; v.t = 0; v.lag = 0; v.vx = 0;
@@ -66,8 +79,8 @@ export function land(state, a, v, h, mul, dir, hx, hy, proj = false, kbMul = mul
     // ガード硬直は攻撃の種類で変わる（原作）: 空中攻撃 0.33 倍、スマッシュ 0.725 倍、飛び道具 0.29 倍。空中攻撃や飛び道具はガードされると反撃されやすい
     const kind = proj ? 290 : /air$/.test(a.move) ? 330 : /smash$/.test(a.move) ? 725 : 1000, st = div(dmg * 8 * kind, 100000) + 2;
     v.sh -= div(dmg * GUARD.dmgMul, 10); v.hitstun = st > 59 ? 59 : st; v.vx = dir * (40 + div(dmg * 6, 10));
-    const gl = div(lag * 67, 100);   // ガードさせたときは 0.67 倍
-    if (!proj) { a.hitlag = gl; stopMove(a, 'stopAt'); } v.hitlag = gl;
+    const gl = stopFrames(dmg, h, {guard: true, people});
+    if (!proj) { a.hitlag = gl; stopMove(a, 'stopAt'); if (a.ground) a.pb = -dir * div(dmg * RECOIL.mul + RECOIL.add * 10, 10); } v.hitlag = gl;
     state.events.push({k: 'guard', slot: v.slot, x: hx, y: hy, v: dmg});
     if (v.sh <= 0) { v.hitlag = 0; breakGuard(v, state.events); }
     return;
@@ -100,7 +113,7 @@ export function land(state, a, v, h, mul, dir, hx, hy, proj = false, kbMul = mul
   v.vy = div(sp * sind(ang), 1024);
   const bounce = v.ground && v.vy < 0; if (bounce) v.vy = div(-v.vy * 4, 5);   // 地上で下向きに打たれたら跳ね返る
   if (v.vy > 0) { v.ground = false; v.plat = -2; }
-  v.hitstun = (div(kb * STUN, 10) < STUN_MIN ? STUN_MIN : div(kb * STUN, 10)) + (h.more || 0); v.ae = h.elec && (ang <= 70 || ang >= 110) ? 1 : 0;
+  v.hitstun = (div(kb * STUN, 10) < STUN_MIN ? STUN_MIN : div(kb * STUN, 10)) + (h.more || 0); v.ae = h.elec && !h.link && (ang <= 70 || ang >= 110) ? 1 : 0;
   // ベクトル変更の対象: 強く飛ばされて空中にいて、角度が浅すぎないとき。ヒットストップが終わる瞬間に applyDI がかける
   const h0 = ((ang % 360) + 360) % 360, ha = bounce ? 360 - h0 : h0;   // 床で跳ねたら、跳ねたあとの向きで計算する
   v.ls = kb > TUMBLE_KB && !v.ground && ha >= DI.minAngle && ha <= 360 - DI.minAngle ? (bounce ? div(sp * 9, 10) : sp) : 0; v.la = dir > 0 ? ha : (540 - ha) % 360; v.sdT = 0;
@@ -235,8 +248,8 @@ export function resolveGrabs(state, inputs, prev) {
       // 投げの動きに入る。相手が手を離れるのは THROWS[id].at フレーム目（後ろ投げはその瞬間に振り向く）
       a.st = 'throw'; a.t = 0; a.dk = 't' + id; a.lag = THROWS[a.char][id].total;
     } else if ((inp & 16) && !(old & 16) && a.pc === 0) {
-      hurt(state, v, GRABS[a.char].pummel); a.pc = GRABS[a.char].pummelGap;
-      state.events.push({k: 'hit', slot: v.slot, x: v.x, y: v.y + 1000, v: GRABS[a.char].pummel});
+      const pd = div(GRABS[a.char].pummel * staleMul(a.q, 'pummel'), 100000); note(a, 'pummel'); hurt(state, v, pd); a.pc = GRABS[a.char].pummelGap;
+      state.events.push({k: 'hit', slot: v.slot, x: v.x, y: v.y + 1000, v: pd});
     } else if (a.t >= a.lag) release(a, v);
   }
   stepThrows(state);
@@ -246,7 +259,8 @@ export function resolveGrabs(state, inputs, prev) {
 export const DI = {turn: 10, minAngle: 10, lsiBelow: 65, up: 1095, down: 920};
 // ヒットストップずらし: shift 1 回で動く距離、gap 次のずらしまでの間隔、auto 最後のフレームに自動で動く距離
 // 原作（SP）の値: 1 回 2 単位。倒しているだけでずれるのは電撃の攻撃だけ（1.33 単位 × 2）
-export const SDI = {shift: 200, gap: 4, auto: 266};
+// guard: ガード中は 1 回がふつうの 3 分の 2 で、横だけ。続けて入れる間隔の決まりは無い
+export const SDI = {shift: 200, gap: 4, auto: 266, guard: 133};
 const stick = inp => [inp & 1 ? -1 : inp & 2 ? 1 : 0, inp & 4 ? 1 : inp & 8 ? -1 : 0];
 // 吹っ飛ぶ向きと速さを、倒している方向で変える（ヒットストップが終わる瞬間に 1 回）
 export function applyDI(f, inp) {
@@ -267,8 +281,9 @@ function nudge(f, x, y, dist, ground) {
 // ヒットストップ中の 1 フレーム（match から呼ぶ）: ずらしと、終わる瞬間のベクトル変更
 export function hitlagFrame(f, inp, prev, ground, ev = null) {
   if (f.sdT > 0) f.sdT--;
-  if (f.st !== 'hitstun' && f.st !== 'tumble') return;
   const [x, y] = stick(inp), [px, py] = stick(prev);
+  if (f.st === 'shield' && f.hitlag > 0 && x !== 0 && x !== px) f.x += x * SDI.guard;
+  if (f.st !== 'hitstun' && f.st !== 'tumble') return;
   if (f.hitlag > 0) { if ((x !== 0 || y !== 0) && (x !== px || y !== py) && f.sdT === 0) { nudge(f, x, y, SDI.shift, ground); f.sdT = SDI.gap; if (ev) ev.push({k: 'sdi', slot: f.slot, x: f.x, y: f.y + 850, v: (x + 1) * 3 + y + 1}); } return; }
   if (f.ae && (x !== 0 || y !== 0)) nudge(f, x, y, SDI.auto, ground); f.ae = 0;
   const vx = f.vx, vy = f.vy; applyDI(f, inp); if (ev && (f.vx !== vx || f.vy !== vy)) ev.push({k: 'di', slot: f.slot, x: f.x, y: f.y + 850, v: 0});
@@ -285,7 +300,7 @@ function stepThrows(state) {
     if (id === 'b') { a.face = -a.face; v.x = a.x + a.face * GRABS.offset; }
     a.partner = -1; v.partner = -1; v.st = 'hitstun'; v.gi = GRABS.immune;
     state.events.push({k: 'throw', slot: a.slot, x: v.x, y: v.y + 1000, v: 0});
-    land(state, a, v, T, 1000, a.face, v.x, v.y + 1000);
+    const rep = staleMul(a.q, 'throw' + id); note(a, 'throw' + id); land(state, a, v, T, div(rep, 100), a.face, v.x, v.y + 1000, false, div(kbDamageMul(rep), 100));
   }
 }
 
@@ -318,9 +333,11 @@ export function resolveHits(state) {
       }
     }
   }
-  for (const {a, v, h, m, hx, hy, key} of found) {
+  const leaks = e => pokes(e.v, e.hx, e.hy, BLADES[e.a.char] && BLADES[e.a.char][e.a.move] && !e.h.free ? 40 : e.h.r);
+  for (const e of found) {
+    const {a, v, h, m, hx, hy, key} = e;
     // 同じ技を続けて当てるほど弱くなる。1 回の振りにつき記録は 1 つ
-    if (a.rep === undefined || a.repT !== a.move + ':' + state.frame) { a.rep = staleMul(a.q, a.move); a.repT = a.move + ':' + state.frame; if (a.hitIds.length === 0) { a.q.push(a.move); if (a.q.length > REPEAT_MEMORY) a.q.shift(); } }
+    if (a.rep === undefined || a.repT !== a.move + ':' + state.frame) { a.rep = staleMul(a.q, a.move); a.repT = a.move + ':' + state.frame; if (a.hitIds.length === 0) note(a, a.move, found.every(e => e.a !== a || (guarded(e.v) && !leaks(e)))); }
     // 小ジャンプから出した空中攻撃は 0.85 倍（原作）
     const cm0 = m.charge ? 1000 + div((m.charge.bonus || CHARGE_BONUS) * a.charge, m.charge.max) : a.sj && /air$/.test(a.move) ? 850 : 1000;
     const mul = div(cm0 * a.rep, 100000), kbMul = div(cm0 * kbDamageMul(a.rep), 100000);
@@ -333,7 +350,7 @@ export function resolveHits(state) {
       land(state, v, a, {dmg: back < 80 ? 80 : back, angle: 45, kb: 45, kbg: 85}, 1000, dir, a.x, a.y + 1000);
       continue;
     }
-    land(state, a, v, pokes(v, hx, hy, BLADES[a.char] && BLADES[a.char][a.move] && !h.free ? 40 : h.r) ? {...h, poke: true} : h, mul, a.face, hx, hy, false, kbMul);
+    land(state, a, v, leaks(e) ? {...h, poke: true} : h, mul, a.face, hx, hy, false, kbMul);
   }
   for (const f of fs) { delete f.rep; delete f.repT; }
 }
