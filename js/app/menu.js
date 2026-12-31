@@ -17,7 +17,7 @@ const KEYS = `<table class="keys">
 const NOTE = {altar: '足場が3枚。上を取り合う、読み合いの多いステージ', summit: '足場のない平らな床。まっすぐ向き合って戦うステージ'};
 const FACE = {astral: 46, elfin: 53};   // 立ち絵の中で、顔のまん中がある位置（左から %）
 
-export function createMenu({ui, cfg, controls, profiles, useProfiles, players, au, music, view, stages, showStage, showOverlay, hideOverlay, onStart}) {
+export function createMenu({ui, cfg, controls, profiles, useProfiles, players, au, music, view, stages, showStage, showOverlay, hideOverlay, onStart, hair}) {
   const box = document.createElement('div'); ui.append(box);
   let screen = 'title', active = 0, shots = null, T = 0, padWas = {}, padAt = 0, picked = -1;
   const who = (p, i) => p.kind === 'cpu' ? 'CPU' : i + 1 + 'P', M = {};
@@ -40,7 +40,7 @@ export function createMenu({ui, cfg, controls, profiles, useProfiles, players, a
           <div class="ctl"><div class="seg"><button data-kind="${i}:human" class="${p.kind === 'human' ? 'on' : ''}">人</button><button data-kind="${i}:cpu" class="${p.kind === 'cpu' ? 'on' : ''}">CPU</button></div>
           ${p.kind === 'cpu' ? `<div class="lv" aria-label="CPUのつよさ"><span>つよさ <b>${p.lv}</b></span><div>${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button data-lvset="${i}:${n}" class="${n <= p.lv ? 'on' : ''}" aria-label="つよさ ${n}"></button>`).join('')}</div></div>`
             : `<div class="cfg"><select data-prof="${i}" aria-label="使う操作設定">${profiles.names().map(n => `<option ${n === profiles.selected(i) ? 'selected' : ''}>${n}</option>`).join('')}</select><button data-cfg="${i}">変更</button></div>`}</div></div></div></section>`;
-      return top('home', 'ファイターを選ぶ', `<span>人数</span>${seg('count', [2, 3, 4], '人')}<span>ストック</span>${seg('stocks', [2, 3], '')}<span class="dim">制限時間 8分</span>`)
+      return top('home', 'ファイターを選ぶ', `<span>人数</span>${seg('count', [2, 3, 4], '人')}<span>ストック</span>${seg('stocks', [2, 3], '')}<div class="seg" role="group" aria-label="髪の作り">${[['old', '今までの髪'], ['new', '新しい髪']].map(([v, n]) => `<button data-hair="${v}" class="${hair.get() === v ? 'on' : ''}">${n}</button>`).join('')}</div><span class="dim">制限時間 8分</span>`)
         + `<div class="lanes n${cfg.count}">${P.map(lane).join('')}</div><svg class="threads" aria-hidden="true"></svg>
         <footer class="base"><p class="msg" style="--c:${SLOT_COLOR[active]}"><b>${who(P[active], active)}</b>のファイターを選んでください${hum === 0 ? '<small>全員CPUなので観戦になります</small>' : hum > 1 && need > 0 ? `<small>コントローラーがあと${need}台必要です</small>` : ''}</p>
         <div class="roster">${Object.keys(CHARS).map(c => `<button class="tile ${P[active].char === c ? 'on' : ''}" data-pick="${c}" style="--c:${SLOT_COLOR[active]}"><img src="./img/fc_${c}.webp" alt=""><b>${CHARS[c].name}</b></button>`).join('')}</div>
@@ -98,6 +98,7 @@ export function createMenu({ui, cfg, controls, profiles, useProfiles, players, a
     else if (d.kind) { const [i, k] = d.kind.split(':'); cfg.slots[+i].kind = k; active = +i; }
     else if (d.lvset) { const [i, n] = d.lvset.split(':'); cfg.slots[+i].lv = +n; active = +i; }
     else if (d.stage) { if (cfg.stage === d.stage && keyed) return go('fight'); cfg.stage = d.stage; showStage(cfg.stage); au.sfx('ok', {v: .4}); }
+    else if (d.hair) { hair.set(d.hair); au.sfx('ok', {v: .4}); }
     else if (d.k) { cfg[d.k] = +d.v; if (active >= cfg.count) active = 0; }
     draw();
   }
