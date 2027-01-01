@@ -5,7 +5,7 @@ import {STAGES} from '../sim/stage.js';
 import {solveLeg} from './footlock.js';
 import {point} from './aim.js';
 import {smooth} from './heavy.js';
-const v = () => new THREE.Vector3(), T = v(), P = v(), D = v(), sm = THREE.MathUtils.smoothstep, ATK = 13, SPRING = 19;   // SPRING: 攻撃上がりで、宙返りから着地するコマ
+const v = () => new THREE.Vector3(), T = v(), P = v(), D = v(), sm = THREE.MathUtils.smoothstep, ATK = 13, VAULT = 12, SPRING = 19;   // SPRING: 攻撃上がりで、宙返りから着地するコマ
 // 台の手前の角につかまる（まん中だと、腕が台の石に隠れて見えない）。上がりながら、まん中へ戻る
 const FRONT = 1.52, depth = L => FRONT * (L.u === 0 ? Math.min(1, (L.t + 1) / 5) : 1 - sm(L.u, .58, 1));
 
@@ -26,7 +26,9 @@ export function ledgeAt(f, state, from) {
   // アストラルは、その場上がりも攻撃上がりも、手をついて前へ宙返りする。from0 コマ目までは引き上げ、そのあとは体ごとの動き（body.js の ledgeS）
   const hop = (t, a, b, k, c) => t <= a ? {u: t / a * .60, t, ex, gy, S} : {roll: true, f: {...f, st: 'getup', dk: 'spring', move: '', t: 12 + (t - a) * k, lag: 32, ground: true, y: G.y, x: (ex + S * (.14 + (c - .14) * Math.min(1, (t - a) / (b - a)))) * 1000, inv: f.inv}};
   if (f.char === 'astral') { if (f.st === 'getup' && f.dk === 'up') return hop(f.t, 12, 27, 1, .50); if (from && f.st === 'attack' && f.move === 'getupatk' && f.t <= SPRING) return hop(f.t, 8, SPRING, (27 - 12) / (SPRING - 8), .60); }
-  if (f.st === 'getup') { const roll = f.dk === 'roll', half = f.lag / 2; if (roll && f.t >= half) return {roll: true, f: {...f, st: 'dodge', dk: 'rollF', t: f.t - half, lag: half, ground: true, y: G.y, x: (ex + S * (.12 + (2.0 - .12) * (f.t - half) / half)) * 1000, inv: f.inv}}; return {u: roll ? f.t / half * .74 : f.t / f.lag, t: f.t, ex, gy, S}; }
+  // 回避上がり（ledgerolls/Marth・Robin の GIF）: 立ち上がらない。腕で引き上げた勢いのまま、床すれすれで前転 → しゃがんだ低い姿勢で少し止まり、ゆっくり立つ（body.js の ledgeV）
+  if (f.st === 'getup' && f.dk === 'roll') return f.t <= VAULT ? {u: f.t / VAULT * .60, t: f.t, ex, gy, S} : {roll: true, f: {...f, dk: 'vault', lag: f.lag, ground: true, y: G.y, x: (ex + S * (.14 + 1.86 * sm(f.t, VAULT - 4, 37))) * 1000}};
+  if (f.st === 'getup') return {u: f.t / f.lag, t: f.t, ex, gy, S};
   if (from && f.st === 'attack' && f.move === 'getupatk' && f.t <= ATK) return {u: f.t / ATK * .76, t: f.t, ex, gy, S, atk: true};
   return null;
 }

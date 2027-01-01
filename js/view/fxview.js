@@ -97,6 +97,7 @@ export class FxView {
     else if (e.k === 'clash') { const b = Math.min(1.5, .7 + e.v / 200); this.v.quad('star', 'light', p, b, b, Math.random() * 3, .2, null, 8); this.v.quad('ring', 'sword', p, .3 * b, 1.3 * b, 0, .24); for (let i = 0; i < 14; i++) this.v.spark(p, Math.random() * 6.3, 5 + Math.random() * 8, 'light'); this.shake = Math.max(this.shake, .12 + e.v / 900); au.sfx('bash', {v: .7, rate: 1.35}); au.sfx('guard', {v: .5, rate: 1.7}); }   // 相殺
     else if (e.k === 'parry') { this.v.quad('star', 'guard', p, 1.1, 1.1, .4, .24, null, 8); this.v.quad('ring', 'guard', p, 1.5, 1.5, 0, .34); this.shake = Math.max(this.shake, .2); au.sfx('guard', {v: .9, rate: 1.5}); }
     else if (e.k === 'ledge') { this.v.quad('star', 'light', p, .4, .4, 0, .16); au.sfx('land', {v: .5, rate: 1.3}); }
+    else if (e.k === 'kick') { p.z = 0; p.y += .5; this.v.quad('ring', 'guard', p, .3, 1, Math.PI, .24); this.v.dust(p, 7, {v: 4.5}); au.sfx('jump', {v: .6}); }
     else if (e.k === 'tech') { p.z = 0; this.v.dust(p, 6, {v: 5}); this.v.quad('ring', 'guard', p, .8, .8, 0, .28); au.sfx('dodge', {v: .7, rate: 1.2}); }
     else if (e.k === 'down') { p.z = 0; this.v.crown(p, 1.7, .52, 'guard', .38); this.v.dust(p, 8, {v: 5, size: .34}); this.shake = Math.max(this.shake, .15); }
     else if (e.k === 'warp') { const n = e.v ? 'light' : 'staff'; this.v.quad('star', n, p, e.v ? 1 : .6, e.v ? 1.5 : 1.1, Math.PI / 2, .26, null, 8); this.v.quad('ring', n, p, e.v ? 1.5 : .8, e.v ? 1.5 : .8, 0, .32); au.sfx(e.v ? 'cast' : 'dodge', {v: .7}); }

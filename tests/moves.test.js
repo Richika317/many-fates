@@ -112,7 +112,7 @@ test('アストラルの技の発生とダメージは設計の表どおり（�
 test('空中攻撃の発生・全体・着地の隙は表どおり（全体は原作に近づけ、着地すれば早く動ける）', () => {
   const row = (c, id) => { const m = MOVES[c][id]; return [m.hits[0].f0, m.total, m.landLag]; };
   assert.deepEqual(['nair', 'fair', 'bair', 'uair', 'dair'].map(id => row('astral', id)), [[7, 44, 6], [8, 28, 4], [10, 50, 11], [9, 42, 7], [13, 50, 14]]);
-  assert.deepEqual(['nair', 'fair', 'bair', 'uair', 'dair'].map(id => row('elfin', id)), [[4, 40, 6], [7, 36, 9], [9, 40, 11], [10, 45, 11], [7, 44, 11]]);
+  assert.deepEqual(['nair', 'fair', 'bair', 'uair', 'dair'].map(id => row('elfin', id)), [[4, 40, 6], [7, 36, 9], [9, 40, 11], [10, 45, 11], [13, 59, 16]]);
 });
 
 test('スマッシュは最大まで溜めたあとも、押している間は 2 秒まで構えていられる。威力は 1.4 倍のまま', () => {
