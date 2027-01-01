@@ -28,9 +28,10 @@ export const DODGE = {
 };
 // ガード: 体を包むバリア。max 耐久の上限、drain 出している間に毎フレーム減る量、regen 出していない間に毎フレーム戻る量、
 // dmgMul 受けた技のダメージ × この値だけ耐久が減る、minHold 最低限出るフレーム、release 解くときの隙、
+// grabLate ガードで受けて固まりが解けたあと、つかみを出せるまでのフレーム（原作）、
 // pop 割れたときに打ち上がる速さ、stun 割れて着地したあと動けないフレーム、after 動けるようになったときの耐久
 const TILT_STEP = 250;   // 盾は 4F で傾ききる
-export const GUARD = {max: 5000, drain: 15, regen: 8, dmgMul: 119, minHold: 3, release: 11, just: 5, pop: 300, stun: 360, stunMin: 90, mash: 4, after: 3750};
+export const GUARD = {max: 5000, drain: 15, regen: 8, dmgMul: 119, minHold: 3, release: 11, just: 5, grabLate: 4, pop: 300, stun: 360, stunMin: 90, mash: 4, after: 3750};
 // 崖つかまり: lock つかまってから動けないフレーム、noInv 無敵のない最初のフレーム数、max 着地せずにつかめる回数、
 // 無敵は原作の式: 空中にいた時間 a（最大 300F）と ％ p（最大 120）で 60a/300 + 44 − 44p/120 + 19F。着地せずにつかみ直したら無敵なし。
 // getup: 上がるときの無敵の倍率（％）。つかみ直すほど減り、4 回目からは無い。
@@ -77,7 +78,7 @@ export function newFighter(slot, charId, spawn, stocks) {
   return {slot, char: charId, x: spawn.x, y: spawn.y, vx: 0, vy: 0, rush: 0, rk: 0, fi: 0, tip: 0, rise: 0, face: spawn.x > 0 ? -1 : 1, ground: true, plat: -1,
     st: 'idle', t: 0, jumps: 1, dmg: 0, stocks, inv: 0, hitlag: 0, hitstun: 0, move: '', hitIds: [], gauge: 0,
     dropT: 0, lag: 0, ff: false, charge: 0, chold: 0, tapX: 99, tapY: 99, tapD: 0,
-    dk: '', wt: 0, di0: 0, di1: 0, ddx: 0, ddy: 0, airDodged: false, stale: 0, staleT: 0, dcan: 0, dmx: 0, sh: GUARD.max, q: [], shot: false, noUp: false, help: 0, partner: -1, pc: 0, sj: false, lc: 0, lgT: 0, tkT: 0, tkL: 0, bi: 0, bt: 0, bx: 99, by: 99, fr: 0, rs: 0, la: 0, ls: 0, sdT: 0, ae: 0, airT: 0, fa: 0, out: 0, star: 0, tum: 0, lk: 0, tt: 0, gi: 0, lt: 0, sjq: 0, gx: 0, gy: 0, adk: 1000, pb: 0, lj: 0, lastInp: 0};
+    dk: '', wt: 0, di0: 0, di1: 0, ddx: 0, ddy: 0, airDodged: false, stale: 0, staleT: 0, dcan: 0, dmx: 0, sh: GUARD.max, q: [], shot: false, noUp: false, help: 0, partner: -1, pc: 0, sj: false, lc: 0, lgT: 0, tkT: 0, tkL: 0, bi: 0, bt: 0, bx: 99, by: 99, fr: 0, rs: 0, la: 0, ls: 0, sdT: 0, ae: 0, airT: 0, fa: 0, out: 0, star: 0, tum: 0, lk: 0, tt: 0, gi: 0, lt: 0, sjq: 0, gx: 0, gy: 0, adk: 1000, pb: 0, lj: 0, sg: 0, lastInp: 0};
 }
 
 // 今立っている面（地面か床）
@@ -342,7 +343,7 @@ function move(f, inp, prevInp, stage, ev, use) {
   if (f.st === 'ledge') { ledgeControl(f, I, P, c, stage); return; }
   if (f.st === 'getup') { getupStep(f, stage); return; }
   if (f.st === 'held') { f.vx = 0; f.vy = 0; return; }   // つかまれている間は動けない（位置はつかんだ側に合わせる）
-  if (f.st !== 'shield') { f.gx = 0; f.gy = 0; }
+  if (f.st !== 'shield') { f.gx = 0; f.gy = 0; f.sg = 0; }
   if (f.st !== 'shield' && f.st !== 'break' && f.st !== 'stun' && f.sh < GUARD.max) f.sh = f.sh + GUARD.regen > GUARD.max ? GUARD.max : f.sh + GUARD.regen;
   if (I.x !== 0 && I.x !== P.x) f.tapD = I.x;
   f.tapX = I.x !== 0 && I.x !== P.x ? 0 : f.tapX < 99 ? f.tapX + 1 : 99;
@@ -363,7 +364,11 @@ function move(f, inp, prevInp, stage, ev, use) {
       }
     } else if (f.st === 'land' || f.st === 'shieldoff' || f.st === 'throw') {
       f.vx = approach(f.vx, 0, c.friction);
-      if (f.t >= f.lag) { f.dk = ''; f.st = 'idle'; f.t = 0; f.lag = 0; }
+      // ガードを解く隙は、ジャンプ・上必殺技・上スマッシュだけで打ち切れる（原作）
+      const cut = f.st === 'shieldoff' ? pickMove(f, inp, prevInp) : '';
+      if (cut === 'uspecial' || cut === 'usmash') { f.lag = 0; startAttack(f, cut, I); }
+      else if (f.st === 'shieldoff' && I.jump && !P.jump) { f.lag = 0; f.st = 'jumpsquat'; f.t = 0; }
+      else if (f.t >= f.lag) { f.dk = ''; f.st = 'idle'; f.t = 0; f.lag = 0; }
     } else if (f.st === 'down') {
       f.vx = approach(f.vx, 0, c.friction);
       if (f.t >= TECH.downAuto) rise(f, 'riseS', 0);
@@ -390,14 +395,16 @@ function move(f, inp, prevInp, stage, ev, use) {
     } else if (f.st === 'shield') {
       f.vx = approach(f.vx, 0, c.friction);
       { const k = I.x !== 0 && I.y !== 0 ? 707 : 1000; f.gx = approach(f.gx, I.x * k, TILT_STEP); f.gy = approach(f.gy, I.y * k, TILT_STEP); }   // 盾を傾ける
-      if (f.hitstun > 0) f.hitstun--;   // 攻撃を受けた直後は、解くことも動くこともできない
+      if (f.hitstun > 0) { f.hitstun--; f.sg = GUARD.grabLate; }   // 攻撃を受けた直後は、解くことも動くこともできない
       else {
-        const dg = pickDodge(f, I, P), oos = pickMove(f, inp, prevInp);
+        // 固まっている間に押したボタンも、解けた最初のコマに使う（方向は今の入力で見る）
+        const kept = f.bt > 0 && (inp & ~prevInp & EDGE) === 0, bi = kept ? f.bi : inp, bp = kept ? f.bi & ~EDGE : prevInp, B = unpack(bi), Q = unpack(bp), wait = f.sg > 0; if (wait) f.sg--;
+        const dg = pickDodge(f, I, P), oos = pickMove(f, bi, bp);
         // ガードから直接出せる技: 上必殺技と、スマッシュ方向での上スマッシュ
-        if (oos === 'uspecial' || (oos === 'usmash' && I.cy > 0 && !I.ctilt)) startAttack(f, oos, I);
-        else if ((I.attack && !P.attack) || (I.grab && !P.grab)) startGrab(f, I);
+        if (oos === 'uspecial' || (oos === 'usmash' && B.cy > 0 && !B.ctilt)) startAttack(f, oos, B);
+        else if (!wait && ((B.attack && !Q.attack) || (B.grab && !Q.grab))) startGrab(f, B);
         else if (dg) startDodge(f, dg, I, ev);
-        else if (I.jump && !P.jump) { f.st = 'jumpsquat'; f.t = 0; }
+        else if (B.jump && !Q.jump) { f.st = 'jumpsquat'; f.t = 0; }
         else if (!I.shield && f.t >= GUARD.minHold) { f.st = 'shieldoff'; f.t = 0; f.lag = GUARD.release; }
       }
       if (f.st === 'shield') { f.sh -= GUARD.drain; if (f.sh <= 0) breakGuard(f, ev); }

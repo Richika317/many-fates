@@ -52,7 +52,9 @@ export class Controls {
     if (Math.abs(sy) < FLICK_FROM) s.lowY = this.frame;
     s.py = sy;
     const cx = ax(2), cy = -ax(3);
-    return {x, y, soft, attack: b(PAD.attack), special: b(PAD.special), jump: b(PAD.jump) || this.frame - s.jumpAt < 3 || !!s.upHeld, shield: b(PAD.shield), grab: b(PAD.grab),
+    // ジャンプボタンの 2 つ同時押しは小ジャンプ（原作）: 1 コマだけ押して離したことにする
+    const jn = PAD.jump.filter(i => b([i])).length; if (jn === 0) s.hop = false; else if (!s.jn) s.jnAt = this.frame; if (jn >= 2 && (s.jn || 0) < 2 && this.frame - s.jnAt <= 2) s.hop = true; s.jn = jn;
+    return {x, y, soft, attack: b(PAD.attack), special: b(PAD.special), jump: (jn > 0 && (!s.hop || this.frame === s.jnAt)) || this.frame - s.jumpAt < 3 || !!s.upHeld, shield: b(PAD.shield), grab: b(PAD.grab),
       cx: cx > TILT ? 1 : cx < -TILT ? -1 : 0, cy: cy > TILT ? 1 : cy < -TILT ? -1 : 0, run: a.run, ctilt: prof.cStick === 'tilt', lv: dx ? 3 : Math.abs(sx) < .5 ? 1 : Math.abs(sx) < FLICK_TO ? 2 : 3};
   }
   // スロットごとの入力整数。humans: 人が操作するスロット数（先頭から）、または スロットごとに「人が操作するか」の配列。人でないスロットは 0

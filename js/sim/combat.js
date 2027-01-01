@@ -6,8 +6,8 @@ import {MOVES, GRABS, THROWS} from './moves.js';
 import {intangible, breakGuard, GUARD} from './fighter.js';
 
 const SPEED = 300;        // 吹っ飛ばしの強さ → 速度（kb × SPEED / 100 単位/フレーム）
-const STUN_MIN = 6;       // ひるみの最低フレーム
-const STUN = 4;           // ひるみ = kb × STUN / 10
+const STUN_MIN = 4;       // ひるみの最低フレーム（原作）
+const STUN = 4;           // ひるみ = kb × STUN / 10 − 1（原作）
 const CROUCH_KB = 85;     // しゃがんでいる相手への吹っ飛ばしは 0.85 倍
 const TUMBLE_KB = 80;
 // 原作の実機映像を 1 コマずつ測ると、飛ぶ距離の半分以上を最初の 3 コマほどで進む。ひるみの 35％ ぶんの動きを、はじめの数コマにまとめる
@@ -70,7 +70,8 @@ export function land(state, a, v, h, mul, dir, hx, hy, proj = false, kbMul = mul
   const dmg = div(h.dmg * mul, 1000), people = proj ? 2 : state.fighters.length, lag = stopFrames(dmg, h, {crouch: v.st === 'crouch', people});   // 飛び道具を受けたときは、人数で縮まない
   if (v.st === 'shieldoff' && v.t < GUARD.just) {
     // ジャストガード: ガードを解いた直後に受けた。無傷で、受けた側が先に動ける
-    if (!proj) a.hitlag = lag + 14; v.hitlag = lag + 3; v.st = 'idle'; v.t = 0; v.lag = 0; v.vx = 0;
+    // 止まる長さは原作の値: 攻めた側 +14、守った側 +11。飛び道具なら守った側が 1F 短い。止まっている間は無敵（原作も無敵が付くが長さは資料に無い）
+    if (!proj) a.hitlag = lag + 14; v.hitlag = proj ? lag - 1 : lag + 11; if (v.inv < 1) v.inv = 1; v.st = 'idle'; v.t = 0; v.lag = 0; v.vx = 0;
     state.events.push({k: 'parry', slot: v.slot, x: hx, y: hy, v: dmg});
     return;
   }
@@ -113,7 +114,7 @@ export function land(state, a, v, h, mul, dir, hx, hy, proj = false, kbMul = mul
   v.vy = div(sp * sind(ang), 1024);
   const bounce = v.ground && v.vy < 0; if (bounce) v.vy = div(-v.vy * 4, 5);   // 地上で下向きに打たれたら跳ね返る
   if (v.vy > 0) { v.ground = false; v.plat = -2; }
-  v.hitstun = (div(kb * STUN, 10) < STUN_MIN ? STUN_MIN : div(kb * STUN, 10)) + (h.more || 0); v.ae = h.elec && !h.link && (ang <= 70 || ang >= 110) ? 1 : 0;
+  v.hitstun = (div(kb * STUN, 10) - 1 < STUN_MIN ? STUN_MIN : div(kb * STUN, 10) - 1) + (h.more || 0); v.ae = h.elec && !h.link && (ang <= 70 || ang >= 110) ? 1 : 0;
   // ベクトル変更の対象: 強く飛ばされて空中にいて、角度が浅すぎないとき。ヒットストップが終わる瞬間に applyDI がかける
   const h0 = ((ang % 360) + 360) % 360, ha = bounce ? 360 - h0 : h0;   // 床で跳ねたら、跳ねたあとの向きで計算する
   v.ls = kb > TUMBLE_KB && !v.ground && ha >= DI.minAngle && ha <= 360 - DI.minAngle ? (bounce ? div(sp * 9, 10) : sp) : 0; v.la = dir > 0 ? ha : (540 - ha) % 360; v.sdT = 0;

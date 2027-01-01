@@ -4,7 +4,7 @@ import {MOVES, GRABS, THROWS} from '../sim/moves.js';
 import {CHARS} from '../sim/chars.js';
 import {STAGES} from '../sim/stage.js';
 import {BLADES} from '../sim/blades.js';
-const PROTO = 7;   // 通信のやり取りの決まりを変えたら、1 つ増やす
+const PROTO = 8;   // 通信のやり取りの決まりを変えたら、1 つ増やす
 let id = 0;
 export function simId() {
   if (id) return id; let h = 2166136261; const mix = n => { h = Math.imul(h ^ n, 16777619) >>> 0; };
