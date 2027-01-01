@@ -92,6 +92,7 @@ function land(f, plat, y, ev, ix = 0) {
   // オートキャンセル: 空中攻撃の出始め（3F 未満）か終わり際に着地したら、ふつうの小さい着地になる
   const auto = am && f.move.slice(-3) === 'air' && (f.t < 3 || f.t >= (lastHit + 1 > am.total - 7 ? lastHit + 1 : am.total - 7));
   const lag = auto ? SHORT_LAND_LAG : f.st === 'air' && f.help ? HELP_LAND_LAG : f.st === 'attack' ? (MOVES[f.char][f.move].landLag || LAND_LAG) : f.st === 'tumble' ? TUMBLE_LAND_LAG : f.st === 'dodge' ? (f.dk !== 'airDir' ? AIR_DODGE_LAND_LAG : f.t <= 6 ? AIR_DIR_LAND_MAX : AIR_DIR_LAND_MAX + 6 - f.t < AIR_DIR_LAND_MIN ? AIR_DIR_LAND_MIN : AIR_DIR_LAND_MAX + 6 - f.t) : f.sj && !f.ff ? SHORT_LAND_LAG : LAND_LAG;
+  if (am && am.turn && f.t >= am.turn) f.face = -f.face;   // 体ごと振り向く技（マルスの空中後ろ）: 着地しても、向きは変わったまま
   const iced = f.st === 'frozen' ? f.lag - f.t : 0;
   const stunned = f.st === 'hitstun' && f.hitstun > 0 ? f.hitstun : 0;   // 弱い攻撃でひるんだまま着地した: ひるみは残りの時間だけ続く
   f.hitstun = 0; f.dk = ''; f.airDodged = false; f.noUp = false; f.help = 0; f.tum = 0;
@@ -156,7 +157,7 @@ function attackControl(f, I, P, c) {
   if (m.charge && f.t === m.charge.from && held && f.charge < m.charge.max) { f.charge++; f.chold = 0; }   // ためている間は進めない
   else if (m.charge && !m.charge.sp && f.t === m.charge.from && held && f.charge > 0 && f.chold < CHARGE_HOLD) f.chold++;   // ためきっても、押している間はさらに 2 秒まで構えていられる
   else f.t++;
-  if (f.t >= m.total) { if (m.helpless && !f.ground) f.help = 1; f.st = f.ground ? 'idle' : 'air'; f.t = 0; f.move = ''; f.hitIds = []; }
+  if (f.t >= m.total) { if (m.turn) f.face = -f.face; if (m.helpless && !f.ground) f.help = 1; f.st = f.ground ? 'idle' : 'air'; f.t = 0; f.move = ''; f.hitIds = []; }
 }
 
 // 必殺技の「決まった速さで進む」区間。進んでいる間は true（落ちない）

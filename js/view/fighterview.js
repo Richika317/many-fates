@@ -221,6 +221,7 @@ export class FighterView {
     this.rig.cs = charging ? 1e-4 : this.speed;
     // 向き: ゆっくり振り向く。後ろ向きに出す技はその間だけ反転
     const want = (f.st === 'dodge' && f.dk === 'rollF' && f.t > f.lag * .7 ? -f.face : f.face) * YAW + (seg.back ? Math.PI * f.face : 0);
+    if (this.bk && !seg.back && f.face === -this.bk) this.yaw -= Math.PI * 2 * this.bk; this.bk = seg.back ? f.face : 0;   // 振り向いたまま終わった: 回りなおさずに、そのままつなぐ
     this.yaw += (want - this.yaw) * (1 - Math.exp(-adt * 22));
     // 投げ: 体ごと振り向く。後ろ投げは手を離した瞬間に向きが入れかわるので、その前後がつながるようにする
     if (f.st === 'throw') { const id = f.dk.slice(1), T = THROWS[f.char][id], u = turnAt(id, throwClock(f.char, id, f.t)); this.yaw = id === 'b' && f.t >= T.at && f.partner < 0 ? f.face * YAW : f.face * YAW * (1 - 2 * u); }
@@ -291,7 +292,7 @@ export class FighterView {
     const syn = !LG && f.st === 'attack' && this.rig.clip && this.rig.set[seg.pose]; if (syn && syn.sync && !frozen) { this.rig.clip.t = Math.min(this.rig.clip.end, Math.max(0, f.t - (syn.from || 0)) / 60); this.rig.cs = 1e-6; if (syn.raw) opt.look = 0; }   // 体がどれだけ回っても顔は相手のほうへ
     if (this.rig.clip && !frozen && (f.st === 'grab' || f.st === 'throw' || f.st === 'hold')) { this.rig.clip.t = Math.min(this.rig.clip.end, (f.st === 'grab' ? grabClock(f) : f.st === 'hold' && f.pc > 0 ? GRABS[f.char].pummelGap - f.pc : f.st === 'throw' ? throwClock(f.char, f.dk.slice(1), f.t) : f.t) / 60); this.rig.cs = 1e-6; }
     // 振っている間は武器の先に光の跡を引く。速い振りでも跡がなめらかになるよう、1 フレームを細かく刻む
-    const mv = f.st === 'attack' && !LG ? MOVES[f.char][f.move] : null, swing = !!mv && !(f.move === 'downatk' && f.t > 23) && (mv.hits.some(h => f.t >= h.f0 - (/^u/.test(f.move) ? 6 : 3) && f.t <= h.f1 + 2) || (!!mv.shoot && mv.shoot.kind !== 'ember' && f.t >= mv.shoot.f - 4 && f.t <= mv.shoot.f + 4));
+    const mv = f.st === 'attack' && !LG ? MOVES[f.char][f.move] : null, swing = !!mv && !(f.move === 'downatk' && f.t > 23) && (mv.hits.some(h => !h.late && f.t >= h.f0 - (/^u/.test(f.move) ? 6 : 3) && f.t <= h.f1 + 2) || (!!mv.shoot && mv.shoot.kind !== 'ember' && f.t >= mv.shoot.f - 4 && f.t <= mv.shoot.f + 4));
     const w = this.k.nodes.weaponR, tip = () => [w.localToWorld(new THREE.Vector3(0, 0, .25)), w.localToWorld(new THREE.Vector3(0, -.03, 1.12))];
     if (f.char === 'elfin' && f.st === 'attack') tintTrail(this.trail, ENCHANT[f.move] || 'staff');
     if (swing && adt > 0) { const n = 8, sf = Math.min(1, adt * 60); for (let q = 1; q <= n; q++) { if (syn && syn.raw && this.rig.clip) this.rig.clip.t = Math.min(this.rig.clip.end, Math.max(0, f.t - sf + sf * q / n) / 60); opt.cloth = q === n; this.rig.update(adt / n, opt); this.blend.apply(adt / n); g.updateMatrixWorld(true); aimWeapon(this.k.nodes, f, f.t - sf + sf * q / n); if (q < n) { this.trail.push(1, ...tip(), adt / n); this.fadeIn(adt / n); } } this.trail.push(1, ...tip(), adt / n); this.fadeIn(adt / n); this.trail.update(1); fatten(this.trail); }
@@ -318,7 +319,7 @@ export class FighterView {
     if (a && a.st === 'hold') { const q = state.frame * .26, s = Math.sin(q) * .075; for (const [k, d] of [['chest', s], ['head', Math.sin(q - .8) * .09], ['armR', Math.sin(q - 1.2) * .16]]) if (N[k]) N[k].rotateX(d); }
     if (this.halo) { haloUpdate(this.halo, !!vic, frozen ? 0 : dt, f.st === 'hold' && f.pc > 0 ? Math.max(0, 1 - (GRABS[f.char].pummelGap - f.pc) / 7) : 0); }
     if (this.launch) this.launch.limbs(N, f, adt, (this.lt0 = (this.lt0 || 0) + adt), ramp('ln', this.launch.on && !frozen, 10));
-    gripTwo(N, ramp('tw2', f.st === 'attack' && f.char === 'elfin' && (f.move === 'dair' && f.t < 20 || f.move === 'dsmash' && f.t < 49) || f.char === 'astral' && f.st === 'attack' && (f.move === 'fsmash' && f.t < 50 || f.move === 'dsmash' && f.t < 46 || f.move === 'usmash' && f.t < 21 || f.move === 'ftilt' && f.t < 14 || f.move === 'dash' && f.t < 17 || f.move === 'uspecial' && (f.t < 13 || f.t > 27) && f.t < 58 || f.move === 'sspecial' && f.t < 13), 8));
+    gripTwo(N, ramp('tw2', f.st === 'attack' && f.char === 'elfin' && (f.move === 'dair' && f.t < 20 || f.move === 'dsmash' && f.t < 49) || f.char === 'astral' && f.st === 'attack' && (f.move === 'fsmash' && f.t < 50 || f.move === 'dsmash' && f.t < 46 || f.move === 'usmash' && f.t < 21 || f.move === 'ftilt' && f.t < 14 || f.move === 'uspecial' && (f.t < 13 || f.t > 27) && f.t < 58 || f.move === 'sspecial' && f.t < 13), 8));
     layWeapon(N, ramp('lw', f.st === 'down' && f.t > 3, 9)); if (LG) ledgeGrip(N, LG); else if (f.ground) { if (f.move === 'downatk' && f.t < 12) settle(N, g, f.y / 1000); clearFloor(N, f.char, f.y / 1000); }
     // 盾を傾けると、上半身もそちらへ少し寄る
     { const e = 1 - Math.exp(-dt * 14), sh = f.st === 'shield'; this.lx = (this.lx || 0) + ((sh ? f.gx / 1000 : 0) - (this.lx || 0)) * e; this.ly = (this.ly || 0) + ((sh ? f.gy / 1000 : 0) - (this.ly || 0)) * e;

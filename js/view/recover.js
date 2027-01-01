@@ -13,7 +13,7 @@ export class Recover {
     if (f.st !== this.was) { this.stop = f.st === 'idle' && this.was === 'dash'; this.was = f.st; }
     // 何コマ目から戻し始めるか。-1 は戻す場面ではない
     let from = -1, id = f.st;
-    if (m) { const last = Math.max(0, ...m.hits.map(h => h.f1), m.shoot ? m.shoot.f : 0); from = Math.max(last + 3, m.total - 12); id = f.move; }
+    if (m) { const last = Math.max(0, ...m.hits.map(h => h.f1), m.shoot ? m.shoot.f : 0); from = f.move === 'dash' ? -1 : Math.max(last + 3, m.total - 12); id = f.move; }   // ダッシュ攻撃は、原作のルフレのように前へ出したまま起こす（aim.js の表）
     else if (f.st === 'dodge' && f.dk === 'spot') from = f.lag - 11; else if (f.st === 'shieldoff') from = 1; else if (f.st === 'tech' || f.st === 'getup') from = f.lag - 10; else if (this.stop) from = 9;
     const tail = from >= 0 && f.ground && f.t >= from && f.hitlag <= 0;
     if (this.t < 0 && tail && this.key !== id) { this.key = id; this.t = 0; this.grab(n, f); }
