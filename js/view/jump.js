@@ -24,3 +24,6 @@ export const FLIP = {astral: .56, elfin: .44};   // 2 回目のジャンプで 1
 export const AIR_AIM = {astral: [-.80, -.46, .38], elfin: [-.36, .90, .24]};
 // 前宙の角度（ラジアン）。u: 残り 1 → 0。はじめは伸び上がり、まん中で速く回って、最後に止まる
 export const flipAt = u => { const t = 1 - u, k = Math.max(0, (t - .12) / .88); return Math.PI * 2 * k * k * (3 - 2 * k); };
+// アストラルの空中上: 斬り上げた勢いで後ろへ 1 回転（ラジアン）。t: 技の何コマ目か
+const SALTO = [19, 41];
+export const saltoAt = t => { const k = Math.max(0, Math.min(1, (t - SALTO[0]) / (SALTO[1] - SALTO[0]))); return Math.PI * 2 * k * k * (3 - 2 * k); };
