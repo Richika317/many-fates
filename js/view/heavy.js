@@ -49,7 +49,10 @@ export function chain(K, scale = 1, hit = 0, sway = 1, snap = null) {
   if (A.length < 3 || A.some(([, p]) => [...J].some(j => j !== 'M' && !Array.isArray(p[j])))) return K;
   const T = [X[0]]; for (let f = Math.ceil(X[0] + 1); f <= end - 1; f++) T.push(f); if (end - T[T.length - 1] >= .999) T.push(end); else T[T.length - 1] = end;
   for (const f of T) { const o = {}; for (const j of J) { const d = (LEAD[j] ?? LEAD[j.replace(/[RL]$/, '')] ?? 0) * scale; o[j] = A[0][1][j] ? A[0][1][j].map((_, e) => Math.round(smooth(X, A.map(([, p]) => (p[j] || [0, 0, 0])[e] || 0), f + d) * (j === 'M' ? 1000 : 10)) / (j === 'M' ? 1000 : 10)) : [0, 0]; } out.push([F(f), o]); }
+  // 振りきったあとも止めきらない: 勢いの残りで、腰と胸が同じ向きへゆっくり流れ、腕があとから落ちてくる
+  const last = out[out.length - 1][1], turnS = Math.sign((last.chest ? last.chest[1] : 0) + (last.hips ? last.hips[1] : 0)) || 1;
   for (const [t, o] of out) {
+    const d = hit ? t - hit / 60 - .05 : -1; if (d > 0) { const u = 1 - Math.exp(-d * 5), r = Math.sin(d * 7.5) * Math.exp(-d * 1.6); if (o.hips) { o.hips[0] += 2.5 * u; o.hips[1] += turnS * 6 * u; } if (o.chest) { o.chest[0] += 4 * u + 2 * r; o.chest[1] += turnS * 5 * u; } if (o.armL) o.armL[0] += 12 * u + 5 * r; if (o.foreL) o.foreL[0] = Math.min(4, o.foreL[0] + 10 * u); }
     // 体のひねりには、横への傾きがついてくる（左右がまったく同じだと、機械に見える）
     if (o.hips && o.chest) { const hy = c(o.hips[1], -60, 60), y = c(o.chest[1], -50, 50); if (!o.hips[2]) o.hips[2] = -hy * .085; if (!o.chest[2]) o.chest[2] = hy * .06 + y * .16; if (o.head && !o.head[2]) o.head[2] = -(hy * .03 + y * .10); }
     const s = hit ? t - hit / 60 : -1; if (s <= 0) continue; const w = (k, d) => s > d ? Math.sin(k * (s - d)) * Math.exp(-6.2 * (s - d)) * sway : 0, a = w(15, 0), b = w(15, .035), e = w(13, .08);

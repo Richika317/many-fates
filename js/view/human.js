@@ -48,3 +48,18 @@ export class Heavy {
     T.copy(p).lerp(this.P, w).applyMatrix4(this.g.matrixWorld); solveLeg(n.armR, n.foreR, n.handR, T); const want = gq.multiply(hq.slerp(this.Q, w)); n.foreR.getWorldQuaternion(pq); n.handR.quaternion.copy(pq.invert().multiply(want)); n.handR.updateMatrixWorld(true);
   }
 }
+
+// 4. やわらかさ: 走り出し・急停止・着地・押されたときに、上半身と空いた腕が遅れてついてきて、行き過ぎてから戻る
+//    体の速さと、遅れて追う速さの差を、ばねで胸 → 頭 → 腕へ伝える
+const PART = [['chest', 1, 17, .42], ['head', -.75, 13, .36], ['armL', -1.9, 11, .30], ['foreL', -1.5, 9, .28], ['armR', -.8, 13, .42]], R0 = Math.PI / 180;
+export class Soft {
+  constructor(n) { this.n = n; this.v = [0, 0]; this.s = PART.map(() => [0, 0]); }
+  // vx: 前へ、vy: 上への速さ（m/秒）。sword: 剣の腕は技のとおりに動かす
+  update(vx, vy, dt, on, sword) {
+    if (dt <= 0) return; const k = 1 - Math.exp(-dt * 8), c = (x, m) => Math.max(-m, Math.min(m, x)); this.v[0] += (vx - this.v[0]) * k; this.v[1] += (vy - this.v[1]) * k;
+    const fx = c(vx - this.v[0], 9), fy = c(vy - this.v[1], 9), goal = on ? [-fx * 1.25 + Math.max(0, fy) * 1.1 - Math.max(0, -fy) * .5, fy] : [0, 0], N = 3, h = Math.min(dt, .05) / N;
+    PART.forEach(([name, m, w, z], i) => { const s = this.s[i], g = name.startsWith('chest') || name === 'head' ? goal[0] * m : goal[0] * m * .55 + goal[1] * (name === 'armL' ? 1.6 : name === 'foreL' ? -1.4 : .6); for (let q = 0; q < N; q++) { s[1] += (w * w * (g - s[0]) - 2 * z * w * s[1]) * h; s[0] += s[1] * h; }
+      const o = this.n[name]; if (o && !(sword && name === 'armR') && Math.abs(s[0]) > .05) o.rotateX(c(s[0], 20) * (sword ? .5 : 1) * R0); });
+  }
+}
+
