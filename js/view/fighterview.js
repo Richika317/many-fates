@@ -25,6 +25,7 @@ import {ledgeAt, ledgeRoot, ledgeGrip} from './ledge.js';
 import {Blend, blendTime, Step, Heavy, Soft} from './human.js';
 import {Launch, launchKind, flinchKind} from './launch.js';
 import {ENTER_AIM, LAST, enterLift, enterGlow} from './enter.js';
+import {bladeRoll} from './hasuji.js';
 import {aimKeys, point, aimWeapon, holdUp, stance, reachL, clearFloor, layWeapon, gripTwo, STANCE} from './aim.js';
 import {slashMat, tintTrail, ENCHANT, fatten} from './vfx.js';
 import {makeShield} from './shield.js';
@@ -321,6 +322,8 @@ export class FighterView {
     if (this.halo) { haloUpdate(this.halo, !!vic, frozen ? 0 : dt, f.st === 'hold' && f.pc > 0 ? Math.max(0, 1 - (GRABS[f.char].pummelGap - f.pc) / 7) : 0); }
     if (this.launch) this.launch.limbs(N, f, adt, (this.lt0 = (this.lt0 || 0) + adt), ramp('ln', this.launch.on && !frozen, 10));
     gripTwo(N, ramp('tw2', f.st === 'attack' && f.char === 'elfin' && (f.move === 'dair' && f.t < 20 || f.move === 'dsmash' && f.t < 49) || f.char === 'astral' && f.st === 'attack' && (f.move === 'fsmash' && f.t < 50 || f.move === 'dsmash' && f.t < 46 || f.move === 'usmash' && f.t < 21 || f.move === 'ftilt' && f.t < 14 || f.move === 'uspecial' && (f.t < 13 || f.t > 27) && f.t < 58 || f.move === 'sspecial' && f.t < 13), 8));
+    // 刃すじ: 剣の刃を、振る向きへ立てる
+    if (f.char === 'astral' && this.k.roll) { const want = f.st === 'attack' && !LG ? bladeRoll(f.char, f.move, f.t) : 0, lim = (f.st === 'attack' ? 50 : 24) * adt * 60; this.br = (this.br || 0) + c(want - (this.br || 0), -lim, lim); this.k.roll.rotation.z = (this.rig.rs || 0) + this.br * D2R; }
     layWeapon(N, ramp('lw', f.st === 'down' && f.t > 3, 9)); if (LG) ledgeGrip(N, LG, f.char === 'elfin', f.st === 'ledge'); else if (f.ground) { if (f.move === 'downatk' && f.t < 12) settle(N, g, f.y / 1000); clearFloor(N, f.char, f.y / 1000); }
     // 盾を傾けると、上半身もそちらへ少し寄る
     { const e = 1 - Math.exp(-dt * 14), sh = f.st === 'shield'; this.lx = (this.lx || 0) + ((sh ? f.gx / 1000 : 0) - (this.lx || 0)) * e; this.ly = (this.ly || 0) + ((sh ? f.gy / 1000 : 0) - (this.ly || 0)) * e;
