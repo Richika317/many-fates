@@ -18,9 +18,9 @@ export class Hud {
     this.box.append(this.clock, this.big, this.pts, this.bar); this.bar.className = 'bar n' + state.fighters.length;
     this.ps = state.fighters.map(f => {
       const p = el('div', 'pl'); p.style.setProperty('--c', SLOT_COLOR[f.slot]);
-      const face = el('img', 'face'); face.src = `./img/fc_${f.char}.webp`; face.alt = '';
+      const face = el('div', 'face', `<svg class="ring" viewBox="-50 -50 100 100"><circle r="48" class="bg"/><circle r="43" class="tk"/><circle r="43" class="vl" pathLength="150" stroke-dasharray="0 400"/></svg><img src="./img/fc_${f.char}.webp" alt="">`);
       const info = el('div', 'info'), name = el('div', 'nm', `<b>${labels[f.slot] || f.slot + 1 + 'P'}</b>${CHARS[f.char].name}`), dmg = el('div', 'dmg'), st = el('div', 'st');
-      info.append(dmg, name); p.append(face, info, st); this.bar.append(p); return {p, dmg, st, last: -1, stocks: -1, char: f.char};
+      info.append(dmg, name); p.append(face, info, st); this.bar.append(p); return {p, dmg, st, ring: face.querySelector('.vl'), last: -1, stocks: -1, char: f.char};
     });
     // 画面の外に出た人の虫めがね
     this.glass = state.fighters.map(f => { const g = el('div', 'glass', `<i></i><img src="./img/fc_${f.char}.webp" alt="">`); g.style.setProperty('--c', SLOT_COLOR[f.slot]); g.hidden = true; this.box.append(g); return g; });
@@ -41,7 +41,7 @@ export class Hud {
     this.clock.classList.toggle('low', state.timer <= 600);
     state.fighters.forEach((f, i) => {
       const o = this.ps[i];
-      if (f.dmg !== o.last) { const p = f.dmg / 10; o.dmg.innerHTML = Math.floor(p) + '<small>.' + (f.dmg % 10) + '%</small>'; o.dmg.style.color = dmgColor(f.dmg); if (f.dmg > o.last && o.last >= 0) { o.dmg.classList.remove('pop'); void o.dmg.offsetWidth; o.dmg.classList.add('pop'); } o.last = f.dmg; }
+      if (f.dmg !== o.last) { const p = f.dmg / 10; o.dmg.innerHTML = Math.floor(p) + '<small>.' + (f.dmg % 10) + '%</small>'; o.dmg.style.color = o.ring.style.stroke = dmgColor(f.dmg); o.ring.setAttribute('stroke-dasharray', Math.min(150, p) + ' 400'); if (f.dmg > o.last && o.last >= 0) { o.dmg.classList.remove('pop'); void o.dmg.offsetWidth; o.dmg.classList.add('pop'); } o.last = f.dmg; }
       if (f.stocks !== o.stocks) { o.st.innerHTML = `<i style="background-image:url(./img/fc_${o.char}.webp)"></i>`.repeat(Math.max(0, f.stocks)); o.stocks = f.stocks; o.p.classList.toggle('out', f.stocks <= 0); }
     });
   }

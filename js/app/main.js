@@ -17,7 +17,8 @@ import {CpuLine, wake} from './cpuline.js';
 const MANUAL = new URLSearchParams(location.search).has('manual');   // 動作確認用: 自動では進めない
 import {makeLoop} from './loop.js';
 import {Profiles} from './profiles.js';
-import {createMenu} from './menu.js';
+import {dial} from './deco.js';
+import {createMenu, HELP} from './menu.js';
 import {createMusic} from './music.js';
 import {createOnline} from './online.js';
 import {Victory} from '../view/victory.js';
@@ -65,6 +66,17 @@ function restore() { if (!keep) return; cfg.slots.splice(0, 4, ...keep.slots); c
 const nameOf = i => cfg.slots[i].kind === 'cpu' ? 'CPU Lv.' + cfg.slots[i].lv : cfg.slots[i].kind === 'net' && cfg.slots[i].name !== 'ななし' ? cfg.slots[i].name : i + 1 + 'P';
 const netbar = el('div', 'netbar', '<span></span><button>やめる</button>'), netwait = el('div', 'netwait', '通信を待っています…'); netbar.hidden = netwait.hidden = true; ui.append(netbar, netwait);
 const askQuit = () => { if (net && /^(count|fight|sudden|end)$/.test(mode)) showOverlay('<h2>試合をやめますか</h2><p>やめると、部屋からも出ます。試合は止まりません。</p><button data-a="go">続ける</button><button data-a="quit">やめる</button>', a => { overlay.hidden = true; if (a === 'quit') { net = null; online.quit(); restore(); toMenu('online'); } }); };
+// ポーズ（1 台で遊ぶとき）。Esc かコントローラーの右の小さいボタン。通信対戦は止められないので、やめるかどうかだけ聞く
+let padPause = false;
+function pause() {
+  if (net || paused || mode !== 'fight') return; paused = true; au.sfx('step', {v: .5});
+  const go = () => { paused = false; overlay.hidden = true; loop.reset(); document.activeElement?.blur(); };
+  showOverlay(`<div class="pz"><h2>ポーズ</h2><p>${STAGES[cfg.stage].name}</p>${[['go', '続ける'], ['again', 'はじめからやり直す'], ['help', 'あそびかた'], ['chars', 'ファイター選択へ'], ['stage', 'ステージ選択へ']].map(([a, t], i) => `<button data-a="${a}" style="--n:${i}">${t}</button>`).join('')}</div>`, a => {
+    if (a === 'go') go(); else if (a === 'again') { paused = false; start(); } else if (a === 'help') showOverlay(`<div class="help"><h3>あそびかた</h3>${HELP}<button data-a="x">とじる</button></div>`, () => { paused = false; pause(); }); else { paused = false; toMenu(a); } });
+  pause.go = go;
+}
+addEventListener('keydown', e => { if (e.code !== 'Escape' || e.repeat || net || mode !== 'fight') return; e.preventDefault(); if (!paused) pause(); else if (overlay.querySelector('.pz')) pause.go(); });
+function padMenu() { let on = false; for (const i of controls.padList()) if (navigator.getGamepads()[i]?.buttons[9]?.pressed) on = true; if (on && !padPause && mode === 'fight' && !paused && !net) pause(); padPause = on; }
 netbar.querySelector('button').onclick = e => { e.currentTarget.blur(); askQuit(); };
 addEventListener('keydown', e => { if (e.code === 'Escape' && net && mode !== 'menu' && mode !== 'result') { if (overlay.hidden) askQuit(); else overlay.hidden = true; } });
 const menu = createMenu({online, ui, cfg, controls, profiles, useProfiles, players, au, music, view, stages, showStage, showOverlay, hideOverlay: () => { overlay.hidden = true; }, onStart: () => start()});
@@ -105,7 +117,7 @@ async function start() {
   const who = nameOf;
   const side = i => `<div class="sp sp${i}" style="--c:${SLOT_COLOR[i]}"><img src="./img/cut_${cfg.chars[i]}.webp" alt=""><div class="spn"><b>${who(i)}</b>${CHARS[cfg.chars[i]].name}</div></div>`;
   splash.className = 'splash n' + cfg.count;
-  splash.innerHTML = `${players().map((_, i) => side(i)).join('')}<div class="spv">VS</div><div class="sps">${STAGES[cfg.stage].name}</div>`; splash.hidden = false; splash.classList.remove('out'); void splash.offsetWidth; splash.classList.add('in');
+  splash.innerHTML = `${players().map((_, i) => side(i)).join('')}${dial('', {num: false})}<div class="spv">VS</div><div class="sps">${STAGES[cfg.stage].name}</div>`; splash.hidden = false; splash.classList.remove('out'); void splash.offsetWidth; splash.classList.add('in');
   splash.querySelector('.sps').insertAdjacentHTML('beforeend', `<small>♪ ${music.battle(cfg.stage)}</small>`);
   hud.box.classList.add('pre'); au.sfx('ready', {v: .7});
   sudden = false; mode = 'count'; countdown = INTRO + ENTRY + COUNT; for (const v of views) v.ent = -1; paused = false; loop.reset();
@@ -125,7 +137,7 @@ function finish() {
   const win = winner(), state = final, why = state.timer <= 0 ? 'タイムアップ' : 'ゲームセット', list = order(), rank = f => win < 0 ? '-' : list.indexOf(f) + 1; victory.shown = true; bigname.hidden = true;
   const row = f => `<div class="rrow ${f.slot === win ? 'win' : ''}" style="--c:${SLOT_COLOR[f.slot]}"><span class="rk">${rank(f)}</span><img src="./img/fc_${f.char}.webp" alt=""><div class="rn"><b>${nameOf(f.slot)}</b>${CHARS[f.char].name}</div>
       <dl><dt>残りストック</dt><dd>${f.stocks}</dd><dt>撃墜された回数</dt><dd>${stats[f.slot].falls}</dd><dt>受けたダメージ</dt><dd>${(stats[f.slot].taken / 10).toFixed(1)}%</dd></dl></div>`;
-  showOverlay(`<div class="res ${win < 0 ? 'draw' : ''}" style="--c:${win >= 0 ? SLOT_COLOR[win] : '#f3d58a'}"><div class="rbg"></div>
+  showOverlay(`<div class="res ${win < 0 ? 'draw' : ''}" style="--c:${win >= 0 ? SLOT_COLOR[win] : '#f3d58a'}"><div class="rbg"></div>${dial()}
       <div class="rmain"><p class="why">${why}</p><h2>${win >= 0 ? `<small>${cfg.slots[win].kind === 'cpu' ? 'CPU' : nameOf(win)} の勝ち</small>${CHARS[state.fighters[win].char].name}` : '引き分け'}</h2>
       <div class="rrows">${list.map(row).join('')}</div>
       <div class="rbtn">${net ? (net.room.host ? '<button data-a="nagain">もう一度</button><button data-a="nroom">部屋に戻る</button>' : '<button data-a="wait" disabled>部屋を作った人が次を選んでいます</button>') + '<button data-a="nquit">部屋を出る</button>' : '<button data-a="again">もう一度</button><button data-a="chars">ファイター選択へ</button><button data-a="stage">ステージ選択へ</button>'}</div></div></div>`, a => {
@@ -201,7 +213,7 @@ function renderFn(dt, k = 0) {
   // 重いパソコンでは、描く細かさを自動で少しずつ下げる
   if (dt > 0 && dt < .2 && mode === 'fight') { ema += (dt * 1000 - ema) * .04; slow = ema > 21 ? slow + 1 : 0; if (slow > 80 && view.q > .5) { view.q *= .8; if (view.q < .7 && !lite) { lite = true; for (const k in stages) stages[k].lite(); } slow = 0; ema = 16.7; size(); } }
   if (mode === 'end') k = slowK; else if (ema > 13.5 || mode !== 'fight') k = 0;
-  dt = Math.min(dt, .05); menu.pad();
+  dt = Math.min(dt, .05); const wasPad = padPause; padMenu(); if (padPause === wasPad) menu.pad(); if (paused && mode === 'fight') dt = 0;
   for (const k in stages) if (stages[k].group.visible) stages[k].update(dt);
   if (victory) { victory.update(dt); victory.camera(view.camera, dt); if (!victory.shown && victory.t > victory.show) finish(); }
   else if (state) {

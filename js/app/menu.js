@@ -5,18 +5,22 @@ import {STAGES} from '../sim/stage.js';
 import {STOCKS, TIMES} from '../sim/match.js';
 import {CHARS} from '../sim/chars.js';
 import {openKeyConfig} from './keyconfig.js';
+import {dial} from './deco.js';
 
-const KEYS = `<table class="keys">
-  <tr><th></th><th>キーボード</th><th>コントローラー</th></tr>
-  <tr><td>移動</td><td>A D でダッシュ、左Shift を押しながらで歩き</td><td>左スティック。はじくとダッシュ</td></tr>
-  <tr><td>攻撃</td><td>J。方向を入れたままで強攻撃</td><td>右のボタン</td></tr>
-  <tr><td>ジャンプ</td><td>スペース</td><td>上・左のボタン、スティック上はじき</td></tr>
-  <tr><td>必殺技</td><td>K。方向なし・横・上・下で4種類</td><td>下のボタン</td></tr>
-  <tr><td>スマッシュ</td><td>矢印キー。方向と J の同時押しでも</td><td>右スティック、はじいて攻撃</td></tr>
-  <tr><td>ガード・回避</td><td>L。押しながら左右・下で回避</td><td>ガードのボタンと左スティック</td></tr>
-  <tr><td>盾を傾ける</td><td>L を押したまま K か左Shift を足して、方向</td><td>ガード中にスティックをゆっくり倒す。下のボタンを足せば速く倒してもよい</td></tr>
-  <tr><td>床を降りる・急降下</td><td>S</td><td>スティック下</td></tr></table>`;
+const k = t => t.split(' ').map(x => `<kbd>${x}</kbd>`).join(''), b = (t, c = '') => `<i class="pb ${c}">${t}</i>`;
+export const HELP = `<p>攻撃を当てて％をためるほど、相手は遠くへ飛びます。画面の外まで飛ばすと撃墜。先にストックがなくなった人の負けです。</p>
+  <table class="keys"><tr><th></th><th>キーボード</th><th>コントローラー</th></tr>
+  <tr><td>移動・ダッシュ</td><td>${k('A D')}<small>歩きは ${k('左Shift')} を足す</small></td><td>${b('左スティック', 'w')}<small>はじくとダッシュ</small></td></tr>
+  <tr><td>攻撃</td><td>${k('J')}<small>方向を足すと強攻撃</small></td><td>${b('右')}</td></tr>
+  <tr><td>スマッシュ</td><td>${k('← → ↑ ↓')}<small>長く押すとため</small></td><td>${b('右スティック', 'w')}</td></tr>
+  <tr><td>必殺技</td><td>${k('K')}<small>方向なし・横・上・下の4種類</small></td><td>${b('下')}</td></tr>
+  <tr><td>ジャンプ</td><td>${k('スペース')}<small>空中でもう1回</small></td><td>${b('上')}${b('左')}</td></tr>
+  <tr><td>つかみ</td><td>${k('U')}<small>つかんだら方向で投げ</small></td><td>${b('L1')}${b('R1')}</td></tr>
+  <tr><td>ガード・回避</td><td>${k('L')}<small>押しながら左右・下で回避</small></td><td>${b('L2')}${b('R2')}</td></tr>
+  <tr><td>盾を傾ける</td><td>${k('L K')}<small>を押したまま方向</small></td><td>ガード中にスティックをゆっくり倒す</td></tr>
+  <tr><td>床を降りる・急降下</td><td>${k('S')}</td><td>スティック下</td></tr></table>`;
 const NOTE = {altar: '足場が3枚。上を取り合う、読み合いの多いステージ', summit: '足場のない平らな床。まっすぐ向き合って戦うステージ'};
+const MODES = [['対戦', '1台で2〜4人。CPUだけの観戦もできます', 'data-go="chars"'], ['オンライン', 'はなれた人と2〜4人で', 'data-go="online"'], ['操作設定', 'キーとボタンの割り当て', 'data-cfg="0"'], ['あそびかた', '操作と基本のルール', 'data-help="1"'], ['音量', '曲と効果音の大きさ', 'data-vol="1"']];
 const FACE = {astral: 46, elfin: 53};   // 立ち絵の中で、顔のまん中がある位置（左から %）
 
 export function createMenu({ui, cfg, controls, profiles, useProfiles, players, au, music, view, stages, showStage, showOverlay, hideOverlay, onStart, online}) {
@@ -27,16 +31,14 @@ export function createMenu({ui, cfg, controls, profiles, useProfiles, players, a
   const top = (back, title, right = '') => `<header class="top"><button class="back" data-go="${back}">もどる</button><h2>${title}</h2><div class="opts">${right}</div></header>`;
 
   const DRAW = {
-    title: () => `<div class="logo"><h1><span>メニー</span><span>フェイツ</span></h1><p>宿命の塔の頂で、決着を。</p></div><button class="start" data-go="home">はじめる</button>`,
-    home: () => `<div class="modes">
-        <button class="mode m1" data-go="chars" style="--c:#c8283c"><i><img src="./img/cut_elfin.webp" alt="" class="b"><img src="./img/cut_astral.webp" alt=""></i><b>対戦</b><small>1台で2〜4人。CPUだけの観戦もできます</small></button>
-        <button class="mode m2" data-go="online" style="--c:#2b59b8"><b>オンライン</b><small>はなれた人と2〜4人で</small></button>
-        <button class="mode m3" data-cfg="0" style="--c:#e0a021"><b>操作設定</b><small>キーとボタンの割り当て</small></button>
-        <button class="mode m4" data-help="1" style="--c:#2f8f63"><b>あそびかた</b><small>操作と基本のルール</small></button></div>
-      <button class="back float" data-go="title">もどる</button><button class="back float snd" data-vol="1">音量</button>`,
+    title: () => `${dial('td')}<div class="tart"><img src="./img/cut_elfin.webp" alt="" class="b"><img src="./img/cut_astral.webp" alt="" class="a"></div>
+      <div class="logo"><h1><span>メニー</span><span>フェイツ</span></h1><p>MANY FATES</p></div><button class="start" data-go="home">はじめる</button>`,
+    home: () => `${dial('hd')}<div class="hart"><img src="./img/cut_elfin.webp" alt="" class="b"><img src="./img/cut_astral.webp" alt="" class="a"></div>
+      <nav class="wheel">${MODES.map((m, i) => `<button class="mode m${i + 1}" ${m[2]} style="--i:${i}"><b>${m[0]}</b><small>${m[1]}</small></button>`).join('')}</nav>
+      <button class="back float" data-go="title">もどる</button>`,
     chars: () => {
       const P = players(), hum = P.filter(p => p.kind === 'human').length, need = hum - 1 - controls.padCount();
-      const lane = (p, i) => `<section class="lane ${i === active ? 'act' : ''} ${i === picked ? 'new' : ''}" data-panel="${i}" style="--c:${SLOT_COLOR[i]}"><div class="in">
+      const lane = (p, i) => `<section class="lane ${i === active ? 'act' : ''} ${i === picked ? 'new' : ''}" data-panel="${i}" style="--c:${SLOT_COLOR[i]}"><div class="in"><s class="ghost" aria-hidden="true">${p.char}</s>
           <img class="art" src="./img/cut_${p.char}.webp" alt="" style="--fx:${FACE[p.char]}%">
           <div class="info"><div class="nm"><em>${who(p, i)}</em><b>${CHARS[p.char].name}</b></div>
           <div class="ctl"><div class="seg"><button data-kind="${i}:human" class="${p.kind === 'human' ? 'on' : ''}">人</button><button data-kind="${i}:cpu" class="${p.kind === 'cpu' ? 'on' : ''}">CPU</button></div>
@@ -78,7 +80,7 @@ export function createMenu({ui, cfg, controls, profiles, useProfiles, players, a
     const f = box.contains(document.activeElement) ? sig(document.activeElement) : null;
     box.className = `menu scr-${screen}${enter ? ' enter' : ''}`; box.innerHTML = DRAW[screen]();
     if (screen === 'stage') { const S = shoot(); for (const c of box.querySelectorAll('[data-shot]')) c.getContext('2d').drawImage(S[c.dataset.shot], 0, 0); }
-    if (screen === 'chars') threads(); picked = -1;
+    if (screen === 'chars') threads(); if (screen === 'home') mark(); picked = -1;
     if (f) { const b = [...box.querySelectorAll('button,select,input')].find(e => sig(e) === f); if (b) b.focus({preventScroll: true}); }
   }
   const FIRST = {online: '[data-net="make"]', room: '.tile.on', title: '.start', home: '.m1', chars: '.tile.on', stage: '.scard.on'};
@@ -88,16 +90,16 @@ export function createMenu({ui, cfg, controls, profiles, useProfiles, players, a
   }
   function volume(focus) {
     const row = (k, name) => `<div class="vrow"><span>${name}</span><div class="pips">${Array.from({length: 11}, (_, n) => `<button data-a="${k}:${n}" class="${n && n <= Math.round(music.get(k) * 10) ? 'on' : ''}" aria-label="${name} ${n}">${n ? '' : '×'}</button>`).join('')}</div></div>`;
-    showOverlay(`<div class="help"><h3>音量</h3>${row('bgm', '曲')}${row('sfx', '効果音')}<button data-a="x">とじる</button></div>`, a => { if (a === 'x') { hideOverlay(); box.querySelector('.snd')?.focus(); return; } const [k, n] = a.split(':'); music.set(k, n / 10); if (k === 'sfx') au.sfx('hit', {v: .6}); volume(a); });
+    showOverlay(`<div class="help"><h3>音量</h3>${row('bgm', '曲')}${row('sfx', '効果音')}<button data-a="x">とじる</button></div>`, a => { if (a === 'x') { hideOverlay(); box.querySelector('.m5')?.focus(); return; } const [k, n] = a.split(':'); music.set(k, n / 10); if (k === 'sfx') au.sfx('hit', {v: .6}); volume(a); });
     ui.querySelector(`.overlay [data-a="${focus || 'bgm:' + Math.round(music.get('bgm') * 10)}"]`)?.focus();
   }
   function act(b) {
     const d = b.dataset;
     if (d.net) return online.act(d.net);
     if (d.go) return go(d.go, keyed);
-    if (d.help) return showOverlay(`<div class="help"><h3>あそびかた</h3><p>攻撃を当てて％をためるほど、相手は遠くへ飛びます。画面の外まで飛ばすと撃墜です。先にストックがなくなった人の負け、8分たったら残りのストックが多い人の勝ちです。</p>${KEYS}<button data-a="x">とじる</button></div>`, () => { hideOverlay(); box.querySelector('.m4')?.focus(); });
+    if (d.help) return showOverlay(`<div class="help"><h3>あそびかた</h3>${HELP}<button data-a="x">とじる</button></div>`, () => { hideOverlay(); box.querySelector('.m4')?.focus(); });
     if (d.vol) return volume();
-    if (d.cfg !== undefined) { box.hidden = true; openKeyConfig({root: ui, profiles, controls, slot: +d.cfg, onClose: () => { useProfiles(); box.hidden = false; draw(); }}); return; }
+    if (d.cfg !== undefined) { box.hidden = true; openKeyConfig({root: ui, profiles, controls, slot: +d.cfg, onClose: () => { useProfiles(); box.hidden = false; draw(); if (screen === 'home') box.querySelector('.m3')?.focus(); }}); return; }
     if (d.pick) { cfg.slots[active].char = d.pick; picked = active; active = (active + 1) % cfg.count; au.sfx('ok', {v: .5}); }
     else if (d.kind) { const [i, k] = d.kind.split(':'); cfg.slots[+i].kind = k; active = +i; }
     else if (d.lvset) { const [i, n] = d.lvset.split(':'); cfg.slots[+i].lv = +n; active = +i; }
@@ -105,7 +107,11 @@ export function createMenu({ui, cfg, controls, profiles, useProfiles, players, a
     else if (d.k) { cfg[d.k] = +d.v; if (active >= cfg.count) active = 0; }
     draw();
   }
-  let keyed = false;
+  let keyed = false, sel = 0;
+  // モード選択: 選んでいる項目へ、札がせり出して、絵が替わる
+  const aim = b => { const i = b && b.classList.contains('mode') ? +b.style.getPropertyValue('--i') : -1; if (i < 0) return; if (i !== sel) au.sfx('step', {v: .2}); sel = i; mark(); };
+  const mark = () => { box.dataset.sel = sel; box.querySelectorAll('.mode').forEach((m, i) => m.classList.toggle('cur', i === sel)); };
+  box.addEventListener('pointerover', e => aim(e.target.closest('.mode'))); box.addEventListener('focusin', e => aim(e.target.closest('.mode')));
   box.addEventListener('pointerdown', () => { keyed = false; });
   box.addEventListener('click', e => { const b = e.target.closest('button'), p = e.target.closest('[data-panel]'); if (e.detail === 0) keyed = true; if (b) act(b); else if (p && !e.target.closest('select')) { active = +p.dataset.panel; draw(); } });
   box.addEventListener('change', e => { if (e.target.dataset.prof !== undefined) { profiles.select(+e.target.dataset.prof, e.target.value); useProfiles(); } });

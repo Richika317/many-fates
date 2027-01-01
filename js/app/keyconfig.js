@@ -30,10 +30,9 @@ export function openKeyConfig({root, profiles, controls, slot, onClose}) {
   function draw() {
     const names = profiles.names(), cell = (kind, a, text) => `<button class="bind ${waiting && waiting.kind === kind && waiting.action === a ? 'wait' : ''}" data-kind="${kind}" data-a="${a}" ${locked() ? 'disabled' : ''}>${waiting && waiting.kind === kind && waiting.action === a ? '入力待ち…' : text}</button>`;
     box.innerHTML = `<div class="kc-in">
-      <h2>キーコンフィグ <small>${slot + 1}P</small></h2>
-      <div class="kc-top"><label>名前</label><select class="kc-sel">${names.map(n => `<option ${n === prof.name ? 'selected' : ''}>${n}</option>`).join('')}</select>
+      <div class="kc-head"><button data-do="close" class="main">決定</button><h2>操作設定<small>${slot + 1}P</small></h2><select aria-label="使う設定"  class="kc-sel">${names.map(n => `<option ${n === prof.name ? 'selected' : ''}>${n}</option>`).join('')}</select>
         <input class="kc-new" maxlength="12" placeholder="新しい名前"><button data-do="new">この名前で作る</button>
-        <button data-do="del" ${locked() ? 'disabled' : ''}>消す</button></div>
+        <button data-do="del" ${locked() ? 'disabled' : ''}>消す</button><button data-do="reset" ${locked() ? 'disabled' : ''}>初期設定に戻す</button></div>
       <p class="kc-msg">${msg || (locked() ? '「標準」は変更できません。名前を入れて「この名前で作る」を押すと、自分用の設定を作れます。' : '変えたい操作の枠を押してから、キーかコントローラーのボタンを押してください。')}</p>
       <div class="kc-body">
         <div class="kc-pad">${padSvg()}<p>押したボタンが光ります。</p>
@@ -41,8 +40,7 @@ export function openKeyConfig({root, profiles, controls, slot, onClose}) {
           <div class="kc-cs"><span>右スティック</span>${[['smash', 'はじきスマッシュ'], ['tilt', '強攻撃']].map(([v, l]) => `<button data-cs="${v}" class="${prof.cStick === v ? 'on' : ''}" ${locked() ? 'disabled' : ''}>${l}</button>`).join('')}<small>倒した方向の技が出ます</small></div></div>
         <table class="kc-table"><tr><th>操作</th><th>キーボード</th><th>コントローラー</th></tr>
           ${ACTIONS.map(a => `<tr data-row="${a.id}"><td>${a.id.startsWith('c') && prof.cStick === 'tilt' ? a.label.replace('スマッシュ', '強攻撃 ') : a.label}</td><td>${cell('kb', a.id, keyLabel(prof.kb[a.id]))}</td><td>${PAD_ACTIONS.includes(a.id) ? cell('pad', a.id, prof.pad[a.id].map(padLabel).join('・') || '—') : `<span class="fix">${a.id.startsWith('c') ? '右スティック' : '左スティック・十字'}</span>`}</td></tr>`).join('')}
-        </table></div>
-      <div class="kc-foot"><button data-do="reset" ${locked() ? 'disabled' : ''}>初期設定に戻す</button><button data-do="close" class="main">決定して戻る</button></div></div>`;
+        </table></div></div>`;
     // 絵の各ボタンに、割り当てた操作を書く
     box.querySelector('.pad .cs').textContent = prof.cStick === 'tilt' ? '強攻撃' : 'スマッシュ';
     for (const g of box.querySelectorAll('.gb')) { const b = +g.dataset.b, a = PAD_ACTIONS.find(x => prof.pad[x].includes(b)), t = g.querySelector('text'); if (t) t.textContent = a ? SHORT[a] : ''; g.classList.toggle('used', !!a); }
