@@ -36,10 +36,13 @@ export function ledgeRoot(L, out) {
   out.set(L.ex + L.S * x, L.gy + y, depth(L)); return r * L.S;
 }
 // 手と足を、台の決まった場所へ着ける
-export function ledgeGrip(n, L) {
+const SWAY = .8;
+export function ledgeGrip(n, L, two = false, hang = false) {
   const z0 = depth(L), at = (x, y, z) => T.set(L.ex + L.S * x, L.gy + y, z0 + z * L.S), put = (a, b, h, t, w) => { if (w <= 0) return; h.getWorldPosition(P); solveLeg(a, b, h, t.lerp(P, 1 - w)); };
   put(n.armL, n.foreL, n.handL, at(.055, .035, -.13), 1 - sm(L.u, .60, .74));
-  const w = sm(L.u, .10, .26) * (1 - sm(L.u, .64, .78)); if (w > 0) { put(n.armR, n.foreR, n.handR, at(.13, .06, .17), w); point(n, D.set(L.S, .10, .34 * L.S).normalize(), w); } else if (L.u < .1) point(n, D.set(-.22 * L.S, -1, .16).normalize(), 1);
+  // エルフィン（原作のルフレ）: 両手でつかまり、ときどき両足を後ろへぶらっと振る。杖は右手に持ったまま、台の上へ寝かせる
+  if (two && hang) { const q = Math.max(0, Math.min(1, ((L.t + 44) % 64 - 8) / 46)), k = Math.sin(q * Math.PI) ** 2 * Math.min(1, L.t / 30); for (const S of 'RL') { n['leg' + S].rotateX(SWAY * k * (S === 'R' ? 1 : .8)); n['shin' + S].rotateX(SWAY * .8 * k); n['leg' + S].updateMatrixWorld(true); } }
+  const w = (two ? (hang ? sm(L.t / 6, 0, 1) : 1) : sm(L.u, .10, .26)) * (1 - sm(L.u, .64, .78)); if (w > 0) { put(n.armR, n.foreR, n.handR, at(.13, .06, .17), w); point(n, D.set(L.S, .10, .34 * L.S).normalize(), w); } else if (L.u < .1) point(n, D.set(-.22 * L.S, -1, .16).normalize(), 1);
   const foot = (S, x, z, k) => { if (k <= 0) return; const F = n['foot' + S], q = F.getWorldQuaternion(new THREE.Quaternion()); put(n['leg' + S], n['shin' + S], F, at(x, .09, z), k); F.quaternion.copy(F.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(q)); F.updateMatrixWorld(true); };
   foot('R', .22, .10, sm(L.u, .42, .56) * (1 - sm(L.u, .88, 1)));
 }
