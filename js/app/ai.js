@@ -301,7 +301,7 @@ export class Cpu {
       if (me.t < 30) add('つかみ攻撃', [[ATTACK, 1], [0, 14]]);
       return o;
     }
-    if (me.st === 'ledge') { const f = me.face > 0 ? RIGHT : LEFT, b = me.face > 0 ? LEFT : RIGHT; add('崖待つ', [[0, 1, 1]], 8); add('崖上がり', [[f, 1], [0, 1]]); add('崖攻撃', [[ATTACK, 1], [0, 1]]); add('崖回避', [[SHIELD, 1], [0, 1]]); add('崖ジャンプ', [[JUMP, 1], [f, 1, 1]]); add('崖ジャンプ前', [[JUMP, 1], [f, 5], [(me.face > 0 ? C_RIGHT : C_LEFT) | f, 1], [f, 1, 1]]); add('崖離しJ', [[b, 1], [f, 2], [JUMP | f, 8], [f, 1, 1]]); return o; }
+    if (me.st === 'ledge') { const f = me.face > 0 ? RIGHT : LEFT, b = me.face > 0 ? LEFT : RIGHT; add('崖待つ', [[0, 1, 1]], 8); add('崖上がり', [[f, 1], [0, 1]]); add('崖攻撃', [[ATTACK, 1], [0, 1]]); add('崖回避', [[SHIELD, 1], [0, 1]]); add('崖ジャンプ', [[JUMP, 1], [f, 1, 1]]); add('崖ジャンプ前', [[JUMP, 1], [f, 14], [(me.face > 0 ? C_RIGHT : C_LEFT) | f, 1], [f, 1, 1]]); add('崖離しJ', [[b, 1], [f, 2], [JUMP | f, 8], [f, 1, 1]]); return o; }
     if (me.ground) {
       add('待つ', [[0, 1, 1]], 2); add('歩く', [[tw, 1, 1]], 3); add('走る', [[tw | RUN, 1, 1]], 3); add('下がる', [[aw | RUN, 1, 1]], 4);
       add('ガード', [[SHIELD, 1, 1]], 2);

@@ -25,7 +25,7 @@ export function ledgeAt(f, state, from) {
   if (f.st === 'ledge') return {u: 0, t: f.t, ex, gy, S};
   // アストラルは、その場上がりも攻撃上がりも、手をついて前へ宙返りする。from0 コマ目までは引き上げ、そのあとは体ごとの動き（body.js の ledgeS）
   const hop = (t, a, b, k, c) => t <= a ? {u: t / a * .60, t, ex, gy, S} : {roll: true, f: {...f, st: 'getup', dk: 'spring', move: '', t: 12 + (t - a) * k, lag: 32, ground: true, y: G.y, x: (ex + S * (.14 + (c - .14) * Math.min(1, (t - a) / (b - a)))) * 1000, inv: f.inv}};
-  if (f.char === 'astral') { if (f.st === 'getup' && f.dk === 'up') return hop(f.t, 12, 27, 1, .50); if (from && f.st === 'attack' && f.move === 'getupatk' && f.t <= SPRING) return hop(f.t, 8, SPRING, (27 - 12) / (SPRING - 8), .60); }
+  if (f.char === 'astral') { if (f.st === 'getup' && f.dk === 'up') return hop(f.t, 12, 28.5, 20 / 22, .50); if (from && f.st === 'attack' && f.move === 'getupatk' && f.t <= SPRING) return hop(f.t, 8, SPRING, (27 - 12) / (SPRING - 8), .60); }
   // 回避上がり（ledgerolls/Marth・Robin の GIF）: 立ち上がらない。腕で引き上げた勢いのまま、床すれすれで前転 → しゃがんだ低い姿勢で少し止まり、ゆっくり立つ（body.js の ledgeV）
   if (f.st === 'getup' && f.dk === 'roll') return f.t <= VAULT ? {u: f.t / VAULT * .60, t: f.t, ex, gy, S} : {roll: true, f: {...f, dk: 'vault', lag: f.lag, ground: true, y: G.y, x: (ex + S * (.14 + 1.86 * sm(f.t, VAULT - 4, 37))) * 1000}};
   if (f.st === 'getup') return {u: f.t / f.lag, t: f.t, ex, gy, S};

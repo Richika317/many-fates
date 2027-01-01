@@ -37,7 +37,8 @@ export const GUARD = {max: 5000, drain: 15, regen: 8, dmgMul: 119, minHold: 3, r
 // slow: 着地せずにつかみ直すと、3 回目からつかまる動きが遅くなる（原作 0.9375 / 0.875 / 0.8125 / 0.75 倍）ぶんの追加フレーム。
 // rollInv 回避上がりで無敵なのは、はじめのこのフレームだけ（原作。転がり終わって起き上がる間は殴れる）
 // regrab 離してからつかみ直せるまで、hang つかまっていられる上限、up その場上がり・roll 回避上がりの全体フレーム、jumpInv ジャンプ上がりの無敵
-export const LEDGE = {lock: 19, noInv: 2, max: 6, getup: [100, 80, 50, 0], slow: [0, 0, 1, 3, 4, 6], regrab: 60, trump: 25, hang: 390, up: 32, roll: 46, rollInv: 26, jumpInv: 12, hangX: 350, hangY: 1650, reachX: 750, back: 450, upX: 500, rollX: 2000, atkX: 600};
+// jumpLag ジャンプ上がりのあと、攻撃・回避・ジャンプができないフレーム（原作は 15F 目から動ける。左右へ流れることはできる）
+export const LEDGE = {lock: 19, noInv: 2, max: 6, getup: [100, 80, 50, 0], slow: [0, 0, 1, 3, 4, 6], regrab: 60, trump: 25, hang: 390, up: 34, roll: 46, rollInv: 26, jumpInv: 12, jumpLag: 14, hangX: 350, hangY: 1650, reachX: 750, back: 450, upX: 500, rollX: 2000, atkX: 600};
 // 受け身とダウン: early 接触の何フレーム前までの入力が有効か、lockout 一度押してから次を受け付けないフレーム、
 // spot その場受け身・roll 移動受け身の全体、inv どちらも無敵のフレーム、downWait ダウンしてから起き上がれるまで、downAuto 放置で自動的に起き上がるまで、
 // riseS その場起き上がり・riseR 転がり起き上がりの全体、riseInv 起き上がりの無敵
@@ -76,7 +77,7 @@ export function newFighter(slot, charId, spawn, stocks) {
   return {slot, char: charId, x: spawn.x, y: spawn.y, vx: 0, vy: 0, rush: 0, rk: 0, fi: 0, tip: 0, rise: 0, face: spawn.x > 0 ? -1 : 1, ground: true, plat: -1,
     st: 'idle', t: 0, jumps: 1, dmg: 0, stocks, inv: 0, hitlag: 0, hitstun: 0, move: '', hitIds: [], gauge: 0,
     dropT: 0, lag: 0, ff: false, charge: 0, chold: 0, tapX: 99, tapY: 99, tapD: 0,
-    dk: '', wt: 0, di0: 0, di1: 0, ddx: 0, ddy: 0, airDodged: false, stale: 0, staleT: 0, dcan: 0, dmx: 0, sh: GUARD.max, q: [], shot: false, noUp: false, help: 0, partner: -1, pc: 0, sj: false, lc: 0, lgT: 0, tkT: 0, tkL: 0, bi: 0, bt: 0, bx: 99, by: 99, fr: 0, rs: 0, la: 0, ls: 0, sdT: 0, ae: 0, airT: 0, fa: 0, out: 0, star: 0, tum: 0, lk: 0, tt: 0, gi: 0, lt: 0, sjq: 0, gx: 0, gy: 0, adk: 1000, pb: 0, lastInp: 0};
+    dk: '', wt: 0, di0: 0, di1: 0, ddx: 0, ddy: 0, airDodged: false, stale: 0, staleT: 0, dcan: 0, dmx: 0, sh: GUARD.max, q: [], shot: false, noUp: false, help: 0, partner: -1, pc: 0, sj: false, lc: 0, lgT: 0, tkT: 0, tkL: 0, bi: 0, bt: 0, bx: 99, by: 99, fr: 0, rs: 0, la: 0, ls: 0, sdT: 0, ae: 0, airT: 0, fa: 0, out: 0, star: 0, tum: 0, lk: 0, tt: 0, gi: 0, lt: 0, sjq: 0, gx: 0, gy: 0, adk: 1000, pb: 0, lj: 0, lastInp: 0};
 }
 
 // 今立っている面（地面か床）
@@ -134,7 +135,7 @@ export function pickMove(f, inp, prevInp) {
   return y > 0 ? 'uair' : y < 0 ? 'dair' : x === 0 ? 'nair' : x === f.face ? 'fair' : 'bair';
 }
 
-const TURN_B = 5, HELP_LAND_LAG = 20;
+const TURN_B = 5, HELP_LAND_LAG = 20, STICK_JUMP = 2;   // STICK_JUMP: 上に倒してからこのフレーム以内のジャンプは、スティックのはじきで跳んだとみなす
 function startAttack(f, id, I) {
   if (f.ground) { const d = I.cx !== 0 ? I.cx : I.x; if (d !== 0 && (id === 'fsmash' || id === 'ftilt')) f.face = d; }
   if ((id === 'sspecial' || MOVES[f.char][id].up) && I.x !== 0) f.face = I.x;   // 横必殺技と、斜めに入れた上必殺技は、倒した方を向く
@@ -285,7 +286,7 @@ function ledgeControl(f, I, P, c, stage) {
     // 崖上がり攻撃: 台の上に上がって攻撃する。判定が消えるまで無敵
     f.inv = inv(MOVES[f.char].getupatk.hits[0].f1); f.x = ex + f.face * LEDGE.atkX; f.y = g.y; f.ground = true; f.plat = -1; f.lc = 0; f.jumps = 1;
     f.st = 'attack'; f.move = 'getupatk'; f.t = 0; f.hitIds = []; f.charge = 0; f.shot = false;
-  } else if (I.jump && !P.jump) { off(); f.vy = c.jumpV; f.rise = 4; f.vx = f.face * 70; f.inv = inv(LEDGE.jumpInv); }
+  } else if (I.jump && !P.jump) { off(); f.vy = c.jumpV; f.rise = 4; f.vx = f.face * 70; f.inv = inv(LEDGE.jumpInv); f.lj = LEDGE.jumpLag; }
   else if (I.shield && !P.shield) { f.st = 'getup'; f.dk = 'roll'; f.t = 0; f.lag = LEDGE.roll; f.inv = inv(LEDGE.rollInv); }
   else if ((freshX && I.x === f.face) || (freshY && I.y > 0)) { f.st = 'getup'; f.dk = 'up'; f.t = 0; f.lag = LEDGE.up; f.inv = inv(LEDGE.up); }
   else if ((freshX && I.x === -f.face) || (freshY && I.y < 0) || f.t >= LEDGE.hang) { off(); f.inv = 0; if (I.x === -f.face) f.vx = -f.face * 60; }
@@ -304,7 +305,7 @@ function getupStep(f, stage) {
 
 // 1 フレーム進める。ev を渡すと、着地などの出来事を積む
 export function stepMovement(f, inp, prevInp, stage, ev) {
-  const st0 = f.st, fresh = bufferInput(f, inp, prevInp), free = FREE[f.st] === 1;
+  const st0 = f.st, fresh = bufferInput(f, inp, prevInp), free = FREE[f.st] === 1 && f.lj === 0;
   let use = false;
   if (free) {
     if (fresh) f.bt = 0;   // 動けるときに押したボタンは、そのまま今の入力として使う
@@ -327,7 +328,7 @@ function move(f, inp, prevInp, stage, ev, use) {
   const c = CHARS[f.char], I = unpack(inp), P = unpack(prevInp);
   if (f.st !== 'attack') f.t++;   // 攻撃中の時間は attackControl が進める（ためで止まるため）
   if (f.inv > 0) f.inv--;
-  if (f.dropT > 0) f.dropT--; if (f.st !== 'air') f.tum = 0; if (f.st !== 'down') f.lk = 0;
+  if (f.dropT > 0) f.dropT--; if (f.st !== 'air') { f.tum = 0; f.lj = 0; } if (f.st !== 'down') f.lk = 0;
   f.airT = f.ground ? 0 : f.airT < 300 ? f.airT + 1 : 300;   // 空中にいた時間（崖の無敵に使う）
   if (f.stale > 0 && --f.staleT <= 0) f.stale = 0;
   let noGravity = false;
@@ -351,7 +352,10 @@ function move(f, inp, prevInp, stage, ev, use) {
   if (f.ground) {
     if (f.st === 'jumpsquat') {
       f.vx = approach(f.vx, 0, c.friction >> 1);
-      if (f.t >= c.jumpSquat) {
+      // 踏み切りの間はまだ地上なので、上必殺技は地上から出る。上はじきで跳んだときの攻撃は上スマッシュになる（原作。ジャンプボタンのときは空中攻撃のまま）
+      const sid = f.t < c.jumpSquat ? pickMove(f, inp, prevInp) : '', flick = f.tapY - f.t;
+      if (sid === 'uspecial' || (sid !== '' && I.attack && !P.attack && I.y > 0 && flick >= 0 && flick <= STICK_JUMP)) { f.sjq = 0; startAttack(f, sid === 'uspecial' ? sid : 'usmash', I); }
+      else if (f.t >= c.jumpSquat) {
         const full = I.jump && f.sjq === 0; f.sjq = 0;
         leaveGround(f); f.st = 'air'; f.vy = full ? c.jumpV : c.shortV; f.rise = full ? 4 : 0; f.jumps = 1; f.sj = !full;
         f.vx = clamp(f.vx, -c.airSpeed, c.airSpeed);
@@ -407,7 +411,7 @@ function move(f, inp, prevInp, stage, ev, use) {
     } else if (f.st === 'idle' || f.st === 'walk' || f.st === 'dash' || f.st === 'crouch') {
       const early = f.st === 'dash' && f.t < DASH_INIT;   // 走り出しの間はガードも回避も出せない
       let id = pickMove(f, inp, prevInp);
-      if (early && id !== 'dash' && id !== 'usmash' && id !== 'fsmash') id = '';   // 走り出しの間に出せる技は限られる
+      if (early && id.slice(-7) !== 'special' && id !== 'dash' && id !== 'usmash' && id !== 'fsmash') id = '';   // 走り出しの間は、強攻撃と下スマッシュだけ出せない
       const dg = id || early ? '' : pickDodge(f, I, P);
       const stickNow = (I.cx !== 0 && P.cx === 0) || (I.cy !== 0 && P.cy === 0);
       // ジャンプと攻撃を同時に押した: 小ジャンプして、空中に出た最初のフレームに空中攻撃を出す
@@ -435,6 +439,7 @@ function move(f, inp, prevInp, stage, ev, use) {
       if (--f.hitstun <= 0) { f.hitstun = 0; f.tum = f.st === 'tumble' ? 1 : 0; f.st = 'air'; f.t = 0; }
       else if (f.hitstun <= 4) { const id = pickMove(f, inp, prevInp); if (id) { f.hitstun = 0; startAttack(f, id, I); } }   // 硬直が切れる少し前から空中攻撃は出せる
     } else if (f.st === 'air' && f.help) { airDrift(f, I, P, c);   // 尻もち落下: 左右に流れることと急降下だけ
+    } else if (f.st === 'air' && f.lj > 0) { f.lj--; airDrift(f, I, P, c);   // 崖ジャンプの出だし: 左右に流れることだけ
     } else if (f.st === 'air') {
       const id = pickMove(f, inp, prevInp), dg = id ? '' : pickDodge(f, I, P);
       if (f.tum && (id || dg || (I.jump && !P.jump) || (I.x !== 0 && I.x !== P.x))) f.tum = 0;

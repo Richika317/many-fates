@@ -13,10 +13,10 @@ test('走り出してすぐ（2F 以内）のつかみは、滑りながらの�
   const f = dashing(2); const vx = f.vx; run(f, 1, RIGHT | RUN | GRAB); assert.equal(f.dk, 'stand'); assert.ok(f.vx > vx / 2, '勢いが残る');
   const g = dashing(5); run(g, 1, RIGHT | RUN | GRAB); assert.equal(g.dk, 'dash');
 });
-test('走り出しの 10F は、ダッシュ攻撃・上スマッシュ・横スマッシュ・つかみ・ジャンプしか出せない', () => {
+test('走り出しの 10F は、強攻撃と下スマッシュ・ガードが出せない', () => {
   const m = inp => { const f = dashing(4); run(f, 1, RIGHT | RUN | inp); return f.st === 'attack' ? f.move : f.st; };
   assert.equal(m(ATTACK), 'dash'); assert.equal(m(C_UP), 'usmash'); assert.equal(m(C_RIGHT), 'fsmash'); assert.equal(m(JUMP), 'jumpsquat'); assert.equal(m(GRAB), 'grab');
-  assert.equal(m(C_DOWN), 'dash'); assert.equal(m(SPECIAL), 'dash'); assert.equal(m(C_UP | CTILT), 'dash');
+  assert.equal(m(C_DOWN), 'dash'); assert.equal(m(SPECIAL), 'sspecial'); assert.equal(m(C_UP | CTILT), 'dash');
   const r = inp => { const f = dashing(14); run(f, 1, RIGHT | RUN | inp); return f.st === 'attack' ? f.move : f.st; };
   assert.equal(r(C_DOWN), 'dsmash'); assert.equal(r(SPECIAL), 'sspecial'); assert.equal(r(C_UP | CTILT), 'utilt', '走り始めたら何でも出せる');
 });
