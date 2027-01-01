@@ -51,12 +51,18 @@ const EDGE = ATTACK | SPECIAL | JUMP | SHIELD | GRAB | C_LEFT | C_RIGHT | C_UP |
 const FREE = {idle: 1, walk: 1, dash: 1, crouch: 1, turn: 1, air: 1};                        // 自由に動ける状態
 const BUSY = {land: 1, shieldoff: 1, attack: 1, dodge: 1, hitstun: 1, tumble: 1, throw: 1, tech: 1, getup: 1, grab: 1, stun: 1};   // 終わると動けるようになる状態
 const ACTED = {jumpsquat: 1, attack: 1, grab: 1, dodge: 1, tech: 1, getup: 1};
-// 動けない間に押したボタンを覚える（ヒットストップ中も呼ぶ）
+// 覚えるボタンの優先（原作）: 地上は つかみ > 盾 > 必殺技 > 攻撃 > ジャンプ、空中は 必殺技 > 回避 > 攻撃 > ジャンプ。ジャンプ + 攻撃は両方残して小ジャンプ攻撃にする
+const HIT = ATTACK | C_LEFT | C_RIGHT | C_UP | C_DOWN, ORDER_G = [GRAB, SHIELD, SPECIAL, HIT, JUMP], ORDER_A = [SPECIAL, SHIELD, HIT, JUMP, GRAB], KEEP = 3;
+function pickButtons(bits, ground) { if (ground && (bits & JUMP) !== 0 && (bits & HIT) !== 0 && (bits & (GRAB | SHIELD | SPECIAL)) === 0) return bits; for (const k of ground ? ORDER_G : ORDER_A) if ((bits & k) !== 0) return bits & k; return 0; }
+// 動けない間に押したボタンを覚える（ヒットストップ中も呼ぶ）。押し続けている間は忘れない（原作の長押し）。離したら、あと KEEP フレームで忘れる
 export function bufferInput(f, inp, prevInp) {
-  if (f.bt > 0) f.bt--;
-  if ((inp & ~prevInp & EDGE) === 0) return false;
+  if (f.bt > 0) { f.bt--; const b = f.bi & EDGE; if (f.bt < KEEP && ((b & ~inp) === 0 || (b === GRAB && (inp & SHIELD) !== 0 && (inp & ATTACK) !== 0))) f.bt = KEEP; }
+  let now = inp & ~prevInp & EDGE; if (now === 0) return false;
+  const stand = f.ground && f.st !== 'jumpsquat';
+  if (stand && (now & ATTACK) !== 0 && (inp & SHIELD) !== 0) now = now & ~(ATTACK | SHIELD) | GRAB;   // 盾を押しながらの攻撃は、つかみ
+  const old = f.bt > 0 ? f.bi & EDGE : 0, top = pickButtons(now | old, stand); if ((top & now) === 0) return true;   // 前に押したボタンのほうが優先
   const x = inp & LEFT ? -1 : inp & RIGHT ? 1 : 0, y = inp & UP ? 1 : inp & DOWN ? -1 : 0, px = prevInp & LEFT ? -1 : prevInp & RIGHT ? 1 : 0, py = prevInp & UP ? 1 : prevInp & DOWN ? -1 : 0;
-  f.bi = inp; f.bt = BUFFER.frames; f.bx = x !== 0 && x !== px ? 0 : f.tapX; f.by = y !== 0 && y !== py ? 0 : f.tapY;
+  f.bi = (inp & ~EDGE) | ((now & top) !== 0 && (top & JUMP) === 0 ? top & now : top); f.bt = BUFFER.frames; f.bx = x !== 0 && x !== px ? 0 : f.tapX; f.by = y !== 0 && y !== py ? 0 : f.tapY;
   return true;
 }
 const ROLL_SPEED = 110, ROLL_FROM = 4, ROLL_TO = 19;   // 前後回避で進む速さと、進むフレームの範囲
@@ -192,13 +198,14 @@ function specialMove(f, ix = 0, iy = 0, ev = null, g = null) {
   return true;
 }
 
-// 空中での横移動と急降下（空中攻撃中も使う）
+// 空中での横移動と急降下（空中攻撃中も使う）。下は、落ち始める 3F 前から押し続けていれば効く（原作）。床を降りたときと必殺技の入力では効かない
+const FF_EARLY = 4;
 function airDrift(f, I, P, c) {
   if (I.x !== 0) {
     if (abs(f.vx) <= c.airSpeed || sign(f.vx) !== I.x) f.vx = clamp(f.vx + I.x * c.airAccel, -c.airSpeed, c.airSpeed);
     else f.vx = approach(f.vx, I.x * c.airSpeed, AIR_OVER_DECAY);
   } else f.vx = approach(f.vx, 0, AIR_FRICTION);
-  if (I.y < 0 && P.y >= 0 && f.vy < 0) { f.ff = true; f.vy = -c.fastFall; }
+  if (I.y < 0 && f.vy < 0 && (P.y >= 0 || (!f.ff && f.tapY <= FF_EARLY && f.dropT === 0 && f.move.slice(-7) !== 'special'))) { f.ff = true; f.vy = -c.fastFall; }
 }
 
 
@@ -291,7 +298,7 @@ function ledgeControl(f, I, P, c, stage) {
   else if (I.shield && !P.shield) { f.st = 'getup'; f.dk = 'roll'; f.t = 0; f.lag = LEDGE.roll; f.inv = inv(LEDGE.rollInv); }
   else if ((freshX && I.x === f.face) || (freshY && I.y > 0)) { f.st = 'getup'; f.dk = 'up'; f.t = 0; f.lag = LEDGE.up; f.inv = inv(LEDGE.up); }
   else if ((freshX && I.x === -f.face) || (freshY && I.y < 0) || f.t >= LEDGE.hang) { off(); f.inv = 0; if (I.x === -f.face) f.vx = -f.face * 60; }
-  if (f.st !== st0) f.bt = 0;   // 使った入力は残さない（残すと、崖ジャンプのすぐあとに空中ジャンプまで出てしまう）
+  f.bt = 0;   // 使った入力も、関係のない入力も残さない（残すと、崖ジャンプのすぐあとに空中ジャンプまで出てしまう）
 }
 // 崖上がりの動き: 前半で台の高さまで上がり、後半で台の上へ進む
 function getupStep(f, stage) {
@@ -313,9 +320,9 @@ export function stepMovement(f, inp, prevInp, stage, ev) {
     else if (f.bt > 0) { inp = f.bi; prevInp = f.bi & ~EDGE; f.bt = 0; use = true; }   // 覚えていた入力を、今押したものとして使う
     else if (f.fr === 1) {
       // 押しっぱなし: 動ける最初のフレームに、ジャンプ・弱攻撃（方向なし）・空中回避が出る
-      let m = inp & JUMP;
-      if (!f.ground) m |= inp & SHIELD;
-      else if ((inp & (LEFT | RIGHT | UP | DOWN | C_LEFT | C_RIGHT | C_UP | C_DOWN)) === 0) m |= inp & ATTACK;
+      // 空中では、動けない間に押したものだけが出る（覚えた入力のほうで扱う）。跳んだときから押したままのジャンプで、空中ジャンプは出さない
+      let m = f.ground ? inp & JUMP : 0;
+      if (f.ground && (inp & (LEFT | RIGHT | UP | DOWN | C_LEFT | C_RIGHT | C_UP | C_DOWN)) === 0) m |= inp & ATTACK;
       prevInp &= ~m;
       // ダッシュ: 動ける少し前から倒し始めて、倒し続けているときだけ
       if (f.ground && (inp & (LEFT | RIGHT)) !== 0 && f.tapX + 1 >= BUFFER.dashHold - 1 && f.tapX + 1 <= BUFFER.dashFrom && (inp & (LEFT | RIGHT)) === (prevInp & (LEFT | RIGHT))) inp |= RUN;
@@ -356,6 +363,8 @@ function move(f, inp, prevInp, stage, ev, use) {
       // 踏み切りの間はまだ地上なので、上必殺技は地上から出る。上はじきで跳んだときの攻撃は上スマッシュになる（原作。ジャンプボタンのときは空中攻撃のまま）
       const sid = f.t < c.jumpSquat ? pickMove(f, inp, prevInp) : '', flick = f.tapY - f.t;
       if (sid === 'uspecial' || (sid !== '' && I.attack && !P.attack && I.y > 0 && flick >= 0 && flick <= STICK_JUMP)) { f.sjq = 0; startAttack(f, sid === 'uspecial' ? sid : 'usmash', I); }
+      // 踏み切りの間に攻撃を足すと、ジャンプを押し続けていても小ジャンプ攻撃になる（原作）
+      else if (f.t < c.jumpSquat && f.sjq === 0 && (inp & ~prevInp & HIT) !== 0) { f.sjq = 1; f.bi = inp & ~EDGE | inp & ~prevInp & HIT; f.bt = BUFFER.frames; f.bx = 99; f.by = 99; }
       else if (f.t >= c.jumpSquat) {
         const full = I.jump && f.sjq === 0; f.sjq = 0;
         leaveGround(f); f.st = 'air'; f.vy = full ? c.jumpV : c.shortV; f.rise = full ? 4 : 0; f.jumps = 1; f.sj = !full;
@@ -405,7 +414,8 @@ function move(f, inp, prevInp, stage, ev, use) {
         else if (!wait && ((B.attack && !Q.attack) || (B.grab && !Q.grab))) startGrab(f, B);
         else if (dg) startDodge(f, dg, I, ev);
         else if (B.jump && !Q.jump) { f.st = 'jumpsquat'; f.t = 0; }
-        else if (!I.shield && f.t >= GUARD.minHold) { f.st = 'shieldoff'; f.t = 0; f.lag = GUARD.release; }
+        else if (!I.shield && f.t >= GUARD.minHold) { f.st = 'shieldoff'; f.t = 0; f.lag = GUARD.release; f.bt = 0; }
+        else if (!wait) f.bt = 0;   // 盾のままでは使えないボタンは忘れる
       }
       if (f.st === 'shield') { f.sh -= GUARD.drain; if (f.sh <= 0) breakGuard(f, ev); }
     } else if (f.st === 'turn') {
@@ -422,7 +432,7 @@ function move(f, inp, prevInp, stage, ev, use) {
       const dg = id || early ? '' : pickDodge(f, I, P);
       const stickNow = (I.cx !== 0 && P.cx === 0) || (I.cy !== 0 && P.cy === 0);
       // ジャンプと攻撃を同時に押した: 小ジャンプして、空中に出た最初のフレームに空中攻撃を出す
-      if (I.jump && !P.jump && (stickNow || (I.attack && !P.attack && I.y <= 0))) { f.st = 'jumpsquat'; f.t = 0; f.sjq = 1; f.bi = inp & ~JUMP; f.bt = BUFFER.frames; f.bx = 99; f.by = 99; }
+      if (I.jump && !P.jump && (stickNow || (I.attack && !P.attack && I.y <= 0))) { f.st = 'jumpsquat'; f.t = 0; f.sjq = 1; f.bi = inp & ~EDGE | inp & ~prevInp & HIT; f.bt = BUFFER.frames; f.bx = 99; f.by = 99; }
       else if (I.grab && !P.grab) startGrab(f, I); else if (id) startAttack(f, id, I); else if (dg) startDodge(f, dg, I, ev); else if (I.shield && !early) { f.st = 'shield'; f.t = 0; } else groundControl(f, I, P, c, ev);
     } else if (f.st === 'dodge') {
       // 前後回避は決まった間だけ進む。前方回避は終わると振り向く

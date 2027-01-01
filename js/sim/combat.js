@@ -282,6 +282,7 @@ function nudge(f, x, y, dist, ground) {
 // ヒットストップ中の 1 フレーム（match から呼ぶ）: ずらしと、終わる瞬間のベクトル変更
 export function hitlagFrame(f, inp, prev, ground, ev = null) {
   if (f.sdT > 0) f.sdT--;
+  if (f.st === 'attack' && !f.ground && (inp & 8) !== 0 && (prev & 8) === 0) f.tapY = 0;   // 空中攻撃を当てて止まっている間の下は、動き出したら急降下になる（原作）
   const [x, y] = stick(inp), [px, py] = stick(prev);
   if (f.st === 'shield' && f.hitlag > 0 && x !== 0 && x !== px) f.x += x * SDI.guard;
   if (f.st !== 'hitstun' && f.st !== 'tumble') return;

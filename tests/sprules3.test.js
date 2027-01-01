@@ -30,8 +30,8 @@ test('崖ジャンプは、15F 目まで攻撃も回避もジャンプもでき�
   }
 });
 test('崖ジャンプの終わり際に押したボタンは、動ける最初のコマに出る。早すぎる入力は消える', () => {
-  const t = n => { const f = ready('astral'); run(f, 1, JUMP); run(f, n - 1, 0); run(f, 1, ATTACK); run(f, 14 - n, ATTACK); assert.equal(f.st, 'air'); run(f, 1, ATTACK); return f.st; };
-  assert.equal(t(10), 'attack'); assert.equal(t(2), 'air');
+  const t = (n, b = ATTACK) => { const f = ready('astral'); run(f, 1, JUMP); run(f, n - 1, 0); run(f, 1, ATTACK); run(f, 14 - n, b); assert.equal(f.st, 'air'); run(f, 1, b); return f.st; };
+  assert.equal(t(10), 'attack'); assert.equal(t(10, 0), 'attack'); assert.equal(t(2, 0), 'air'); assert.equal(t(2), 'attack', '押し続けていれば出る');
 });
 test('崖ジャンプの間も左右には動ける。ジャンプを押し続けても空中ジャンプは出ない', () => {
   const a = ready('astral'), b = ready('astral'); run(a, 1, JUMP); run(b, 1, JUMP); run(a, 14, RIGHT); run(b, 14, LEFT); assert.ok(a.x > b.x + 150);

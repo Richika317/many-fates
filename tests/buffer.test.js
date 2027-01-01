@@ -26,7 +26,7 @@ test('先行入力は 1 回だけ使われる', () => { const f = during(18, ATT
 test('押しっぱなし: 動ける最初のフレームにジャンプ・弱攻撃・ガードが出る', () => {
   const j = dodge(); run(j, 27, JUMP); assert.equal(j.st, 'jumpsquat');
   const a = dodge(); run(a, 1, 0); run(a, 26, ATTACK); assert.equal(a.st, 'attack'); assert.equal(a.move, 'jab1');
-  const d = dodge(); run(d, 1, 0); run(d, 26, ATTACK | RIGHT); assert.notEqual(d.st, 'attack', '押しっぱなしで出るのは弱攻撃だけ');
+  const d = dodge(); run(d, 1, 0); run(d, 26, ATTACK | RIGHT); assert.equal(d.move, 'fsmash', '方向つきの長押しも出る');
   const s = dodge(); run(s, 1, 0); run(s, 26, SHIELD); assert.equal(s.st, 'shield');
 });
 test('押しっぱなしのジャンプで、勝手に空中ジャンプはしない。着地したらまた跳ぶ', () => {
