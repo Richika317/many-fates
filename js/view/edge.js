@@ -5,10 +5,11 @@
 import * as THREE from 'three';
 import {solveLeg} from './footlock.js';
 import {point} from './aim.js';
+import {flow} from './heavy.js';
 const v = () => new THREE.Vector3(), T = v(), H = v();
 // lead 秒で最初の形に入り、あとは P 秒で 1 周。3 周ぶん並べておき、2 周目の終わりで 1 周もどす（つなぎ目が見えない）
 const LOOP = new Map();
-const loop = (lead, P, keys, pre = []) => { const K = pre.slice(); for (let c = 0; c < 3; c++) for (const [u, p] of keys) K.push([lead + (c + u) * P, p]); K.push([lead + 3 * P, keys[0][1]]); const c = {raw: 1, plant: false, K}; LOOP.set(c, {lead, P}); return c; };
+const loop = (lead, P, keys, pre = []) => { const K = pre.slice(); for (let c = 0; c < 3; c++) for (const [u, p] of keys) K.push([lead + (c + u) * P, p]); K.push([lead + 3 * P, keys[0][1]]); const c = {raw: 1, plant: false, K: pre.length ? K : flow(K, 1)}; LOOP.set(c, {lead, P}); return c; };
 export function loopClock(rig, name) { const c = rig.clip, s = LOOP.get(rig.set[name]); if (c && s) while (c.t > s.lead + 2 * s.P) c.t -= s.P; }
 
 const J = (hips, chest, head, armR, foreR, armL, foreL, legL, shinL, legR, shinR, handR) => ({hips, chest, head, armR, foreR, armL, foreL, legL: [legL, 0, 5], shinL: [shinL, 0, 0], legR: [legR, 0, -7], shinR: [shinR, 0, 0], handR: [handR, 0, 0]});

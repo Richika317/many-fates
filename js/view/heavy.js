@@ -110,3 +110,10 @@ export const BLADE = {
 };
 // 上スマッシュで体が浮く高さ（ワールド単位）。23 コマ目に床を離れ、42 コマ目に着く
 export const usmashLift = t => t <= 23 || t >= 42 ? 0 : .60 * (1 - ((t - 32.5) / 9.5) ** 2);
+// 立ち・仕草・よろけのような、くり返す動きのための chain。並べた形のあいだをなめらかな曲線でつなぎ、
+// 腰 → 胸 → 腕 → 手 と時間をずらして通す（全部の関節が同じコマで着いて止まると、人形に見える）
+export function flow(K, scale = 1) {
+  const A = K.filter(([, p]) => !p.B), rest = K.filter(([, p]) => p.B), X = A.map(([t]) => t * 60), J = Object.keys(A[0][1]).filter(j => Array.isArray(A[0][1][j])), end = X[X.length - 1], out = [];
+  for (let f = X[0]; ; f += 2) { const g = f + 1 > end ? end : f, o = {}; for (const j in A[0][1]) if (typeof A[0][1][j] === 'number') o[j] = A[0][1][j]; for (const j of J) { const d = (LEAD[j] ?? LEAD[j.replace(/[RL]$/, '')] ?? 0) * scale; o[j] = A[0][1][j].map((_, e) => Math.round(smooth(X, A.map(([, p]) => (p[j] || [0, 0, 0])[e] || 0), g + d) * 10) / 10); } out.push([g / 60, o]); if (g === end) break; }
+  return [...out, ...rest];
+}
