@@ -41,6 +41,11 @@ export class FxView {
     if (a && a.char === 'elfin' && a.st === 'attack' && ENCHANT[a.move]) return ENCHANT[a.move];
     return (a ? a.char : v.char === 'astral' ? 'elfin' : 'astral') === 'elfin' ? 'staff' : 'sword';
   }
+  // 斬った線の向き: 当てた人の武器の先が、いま動いている向き。立ちすぎると画面を横切らないので、60°までに寝かせる。武器の攻撃でなければ null
+  cutOf(state, slot) {
+    const a = state.fighters.find(f => f.slot !== slot && f.st === 'attack' && f.hitlag > 0), P = a && this.views[a.slot] && this.views[a.slot].trail.p; if (!P || P.length < 8 || P[0][6] <= .01 && P[4][6] <= .01) return null;
+    const x = P[0][3] - P[7][3], y = P[0][4] - P[7][4]; if (Math.hypot(x, y) < .03) return null; let g = Math.atan2(y, x); const m = 1.05; if (Math.abs(Math.cos(g)) < Math.cos(m)) g = Math.atan2(Math.sign(y) * Math.sin(m), (Math.sign(x) || a.face) * Math.cos(m)); return g;
+  }
   // 画面にぶつかった: 手前いっぱいに集中線と輪
   smack(cam, h) {
     const d = frontAt(cam, h) * 1.02, H = Math.tan(cam.fov * Math.PI / 360) * d, c = new THREE.Vector3(0, 0, -d).applyQuaternion(cam.quaternion).add(cam.position);
@@ -69,8 +74,8 @@ export class FxView {
       if (f.st === 'tumble' && e.v >= 50 && lethal(state, e.slot)) { (this.doom || (this.doom = {}))[e.slot] = 1; const Z = .7, at = p.clone().setZ(Z); for (let i = 0; i < 6; i++) { const g = ang + Math.PI * (i % 2) + (Math.random() - .5) * 1.1, L = 2 + Math.random() * 2.2; this.v.bolt(at, new THREE.Vector3(p.x + Math.cos(g) * L, p.y + Math.sin(g) * L, Z), .62, .28 + Math.random() * .14, 'doom'); } this.v.quad('lines', 'doom', at, 3.4, 3.4, ang, .34, null, 7); this.v.quad('glow', 'doom', at, 3, 3, 0, .34, null, 5); this.shake = Math.max(this.shake, .7); }
       const deadly = f.st === 'tumble' && e.v >= 50 && lethal(state, e.slot); if (this.warp && (big || deadly)) this.warp.go(p, Math.min(1, .35 + e.v / 500 + (deadly ? .35 : 0)));   // 重い一撃: 当たった所から景色がゆがむ
       if (mid) { const fl = floorUnder(state.stageId, f.x, e.y); if (fl !== null) this.v.bounce(p, Math.max(.35, Math.min(2.8, ang)), big ? 22 : 9, big ? 9 : 6.5, pal, fl / 1000); }
-      this.v.impact(p, ang, pow, pal); if (f.ground && mid) this.v.dust(new THREE.Vector3(f.x / 1000, f.y / 1000, 0), 4, {v: 4});
-      this.views[e.slot]?.flash(big ? .7 : .5);   // 白く光らせすぎると、当たった形が見えない
+      this.v.impact(p, ang, pow, pal, this.cutOf(state, e.slot)); if (f.ground && mid) this.v.dust(new THREE.Vector3(f.x / 1000, f.y / 1000, 0), 4, {v: 4});
+      this.views[e.slot]?.flash(big ? .35 : .25);   // 白く光らせすぎると、当たった形が見えない
        this.shake = Math.max(this.shake, big ? .5 : mid ? .22 : .06);
       au.sfx(big ? 'crit' : 'hit', {v: big ? 1 : mid ? .8 : .55});
     } else if (e.k === 'ko' && e.v) { au.sfx('dodge2', {v: .7, rate: .55}); (this.stars || (this.stars = [])).push({t: (isSplat(state.fighters[e.slot]) ? SPLAT.hit : STAR_FLY) / 60, v: this.views[e.slot], c: SLOT_COLOR[e.slot], splat: isSplat(state.fighters[e.slot]) ? 1 : 0}); this.shake = Math.max(this.shake, .25);
@@ -206,7 +211,7 @@ export class FxView {
       const r = Math.max(...hs.map(h => h.r)) / 1000;   // 判定と同じ大きさ
       if (hold && now % 2 === 0) { const g = R() * 6.3, q = .5 + .6 * u; v.streak(new V(x + Math.cos(g) * q, y + .15 + R() * 1.5, .4), new V(x + Math.cos(g + .9) * q, y + .3 + R() * 1.5, .4), 'staff', .03 + .03 * u, .18); if (now % 6 === 0) v.puff(new V(x + Math.cos(g) * q, y + .1, .3), {v: [-Math.sin(g) * 3, .6], size: .14 + .1 * u, life: .3}); }
       if (f.t === a - 2) { const o = T['tw' + f.slot]; if (o) dropShot(this.scene, o.m); const S = makeShot('tornado'); this.scene.add(S.o); T['tw' + f.slot] = {m: S, slot: f.slot, t: 0, r, top: Math.max(...hs.map(h => h.y + h.r)) / 1000}; v.slam(new V(x, y, 0), 1.6 * r, 'staff'); v.dust(new V(x, y, 0), 14, {v: 7, size: .4}); this.shake = Math.max(this.shake, .2 + .2 * u); au.sfx('mr3', {v: 1, rate: 1.1 - .2 * u}); }
-      if (f.t === hs[hs.length - 1].f0) { v.quad('ring', 'staff', new V(x, y + 1.9 * r, .3), .6 * r, 1.5 * r, 0, .3); for (let i = 0; i < 22; i++) v.spark(new V(x + (R() - .5) * r, y + 1 + R() * r, .4), 1.57 + (R() - .5) * 1.2, 5 + R() * 9, 'staff'); this.shake = Math.max(this.shake, .3 + .2 * u); au.sfx('bswing', {v: .8, rate: 1.2}); }
+      if (f.t === hs[hs.length - 1].f0) { v.quad('ring', 'staff', new V(x, y + 1.9 * r, .3), 1.6 * r, .5 * r, 0, .3); for (let i = 0; i < 22; i++) v.spark(new V(x + (R() - .5) * r, y + 1 + R() * r, .4), 1.57 + (R() - .5) * 1.2, 5 + R() * 9, 'staff'); this.shake = Math.max(this.shake, .3 + .2 * u); au.sfx('bswing', {v: .8, rate: 1.2}); }
     } else {
       if (hold && now % 3 === 0) { const g = R() * 6.3, q = tip.clone().add(new V(Math.cos(g) * .7, Math.sin(g) * .7, 0)); v.puff(q, {v: [-Math.cos(g) * 3, -Math.sin(g) * 3], size: .09 + .08 * u, life: .22, pal: 'ice', grow: .4}); }
       if (f.t === a - 1) { v.slam(new V(x + F * .4, y, 0), 1.8, 'light'); v.quad('ring', 'ice', new V(x + F * .4, y + .1, .4), .5, 1.8, 0, .3); this.shake = Math.max(this.shake, .3); au.sfx('impact', {v: .6, rate: 1.3}); }

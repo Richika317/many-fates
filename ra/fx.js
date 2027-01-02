@@ -183,7 +183,7 @@ export class Trail{
   update(on,A,B,dt=1/60){if(A)this.push(on,A,B,dt);const L=this.p.length-1;let z=0;
     // 速い振りは 1 コマで数十度動くので、点を直線でつなぐと角が立つ。前後 9 点の重みつき平均で、なめらかな弧にする（刃の今の場所は動かさない）
     for(let i=0;i<this.n;i++){const q=this.p[Math.min(i,L)],a=this.a,o=i*6;let m=0;if(i<L&&q[6]>.01){m=Math.min(i,L-i,9);for(let k=1;k<=m;k++)if(this.p[i-k][6]<=.01||this.p[i+k][6]<=.01){m=k-1;break}}
-      if(m<1)for(let e=0;e<6;e++)a[o+e]=q[e];else{let W=m+1;for(let e=0;e<6;e++)a[o+e]=q[e]*W;let S=W;for(let k=1;k<=m;k++){const w=m+1-k,u=this.p[i-k],v=this.p[i+k];S+=2*w;for(let e=0;e<6;e++)a[o+e]+=(u[e]+v[e])*w}for(let e=0;e<6;e++)a[o+e]/=S}const f=i>L?0:Math.max(0,1-q[7]/.20)**1.5*q[6];this.o[i*2]=this.o[i*2+1]=Math.min(1,f);if(f>.002)z=1}
+      if(m<1)for(let e=0;e<6;e++)a[o+e]=q[e];else{let W=m+1;for(let e=0;e<6;e++)a[o+e]=q[e]*W;let S=W;for(let k=1;k<=m;k++){const w=m+1-k,u=this.p[i-k],v=this.p[i+k];S+=2*w;for(let e=0;e<6;e++)a[o+e]+=(u[e]+v[e])*w}for(let e=0;e<6;e++)a[o+e]/=S}const f=i>L?0:Math.max(0,1-q[7]/.27)**1.5*q[6];this.o[i*2]=this.o[i*2+1]=Math.min(1,f);if(f>.002)z=1}
     this.m.visible=!!z;
     this.m.geometry.attributes.position.needsUpdate=this.m.geometry.attributes.o.needsUpdate=true}
 }

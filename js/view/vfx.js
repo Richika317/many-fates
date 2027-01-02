@@ -74,6 +74,14 @@ crown: `void main(){vec2 q=vec2(p.x*1.05,u.y);float r=length(q),a=atan(q.y,q.x),
     vec3 c=mix(c2,c1,smoothstep(.05,.65,e+fil*.15));c=mix(c,c0,clamp(ed+pow(e,7.)+e2*.6,0.,1.));lit(c,(body+ed+e2+hz)*pow(s,.7)*(1.-smoothstep(.55,1.,k)*.8),.55);}`,
   // 切り抜けた跡: 細長い一筋の閃光
   streak: `void main(){float x=p.x,e=1.-pow(1.-min(1.,k*5.),3.);if(x>e*2.-1.)discard;float t0=pow(max(0.,1.-x*x),.8),n=nl(vec2(x*.7+sd,p.y*.06+.3)),y=abs(p.y),w=.20*t0*(1.-.75*smoothstep(.2,1.,k))+.004;float er=smoothstep(k*1.5-.62,k*1.5-.38,n);float core=smoothstep(w,w*.35,y),halo=exp(-y/max(.02,.26*t0))*.62*(1.-smoothstep(.75,1.,y))*t0;vec3 c=mix(mix(c2,c1,smoothstep(.05,.45,halo)),c0,core);lit(c,(core+halo)*er*(1.-smoothstep(.7,1.,k)),.35+.4*core);}`,
+  // 斬った線: 画面を横切る長い光の帯。まん中が太く白く、ふちだけ色がつく。細くなりながら両側へ抜ける
+  beam: `void main(){float x=p.x,e=1.-pow(1.-min(1.,k*6.),3.),y=abs(p.y);if(abs(x)>e)discard;float t0=pow(max(0.,1.-sq(x/e)),.55)*(.55+.45*smoothstep(-1.,.3,x)),w=.40*t0*pow(max(0.,1.-k),1.6)+.010*t0;float n=nl(vec2(x*.8+sd,p.y*.10));w*=.86+.28*n;float core=smoothstep(w,w*.72,y),fr=smoothstep(w*1.75+.02,w*.9,y)*(1.-core),hz=exp(-y/max(.03,w*2.2))*.30*(1.-smoothstep(.8,1.,y));
+    float gap=smoothstep(k*1.5-.9,k*1.5-.5,1.-abs(x)*.6+n*.3);lit(mix(mix(c2,c1,.65),c0,core),(core+fr*.95+hz)*gap*(1.-smoothstep(.8,1.,k)),.5+.4*core);}`,
+  // 飛ばす向きへ弾ける、角ばった破片の扇。ふちは濃く、中は明るい。根もとから抜けて散る
+  shard: `void main(){float o=0.,wh=0.,e=1.-pow(1.-min(1.,k*4.5),3.);for(int i=0;i<13;i++){float f=float(i),big=h1(f+31.)>.5?1.:0.,an=(f-6.)/6.*.98+(h1(f+2.)-.5)*.22,c=cos(an),s=sin(an),x=c*p.x+s*p.y,y=c*p.y-s*p.x,l=(.50+.50*h1(f+5.))*(1.-.38*abs(an)),r1=l*e,r0=r1*(.06+1.02*smoothstep(.22,1.,k+.12*h1(f+7.)));if(x<r0||x>r1)continue;float q=(x-r0)/max(.001,r1-r0),kk=.28+.3*h1(f+13.),w=(big>.5?.115:.05)*(q<kk?q/kk:(1.-q)/(1.-kk))*(1.-.35*k);w*=1.+.35*step(.5,fract(q*3.+h1(f)*2.))*step(y,0.);float v=clamp((w-abs(y))/max(w,.004),0.,1.);o=max(o,v);wh=max(wh,smoothstep(.30,.62,v)*(1.-.55*q));}
+    if(o<=.01)discard;lit(mix(mix(c2,c1,smoothstep(.05,.30,o)),c0,wh),smoothstep(0.,.14,o)*(1.-smoothstep(.85,1.,k)),.85);}`,
+  // 衝撃の三日月: 飛ばす向きへふくらみながら離れていく、白い空気の波
+  wave: `void main(){float r=length(p),a=atan(p.y,p.x),e=1.-pow(1.-k,2.6),R=.40+.52*e,hw=1.15-.25*k,t0=max(0.,1.-sq(a/hw)),w=(.26-.17*k)*pow(t0,.8),n=nl(vec2(a*.35+sd,r*1.6)),x=(R-r)/max(w,.005);if(x<0.||x>1.||t0<=0.)discard;float ed=smoothstep(0.,.10,x),al=ed*(1.-x)*(.55+.6*n)*smoothstep(k*1.3-.55,k*1.3-.15,n+t0*.4);lit(mix(c1,c0,ed*(1.-x*.5)),min(1.,al*1.3)*(1.-k*k),.75);}`,
   // 昇る気流: 足元から渦を巻いて伸びる帯
   gale: `void main(){float y=u.y,x=p.x/(.42+.58*y),ph=y*8.-t*24.;float o=0.,wh=0.;for(int i=0;i<6;i++){float f=float(i),q=f*1.047+h1(f)*.6,c=sin(ph*(1.+.1*h1(f+4.))+q),z=cos(ph*(1.+.1*h1(f+4.))+q),w=(.012+.030*h1(f+7.))*(.5+.5*abs(z));float d=abs(x-c*(.72+.22*h1(f+2.)));float v=exp(-sq(d/w))*(z>0.?1.:.3)*(.4+.6*smoothstep(.3,.6,nl(vec2(y*.5+f*.3,t*.4))));o=max(o,v);wh=max(wh,smoothstep(.55,1.,v));}
     o+=exp(-abs(p.x)*4.)*.16;o*=smoothstep(0.,.14,y)*(1.-smoothstep(.62,1.,y))*(1.-smoothstep(.6,1.,k));lit(mix(c1,c0,wh),o,.4);}`,
@@ -141,16 +149,19 @@ export class Vfx {
   }
   // 体から立つ湯気
   steam(p, size, life, vx, vy) { this.S.put(p.x, p.y, p.z, size, life, vx, vy); }
-  // 打撃: pow 0〜1、ang 飛ばす向き。針の束・細い線・輪・火花・きらめきを重ねる
-  impact(p, ang, pow, pal) {
-    const s = .46 + .66 * pow, q = p.clone(); q.z = .55;
-    this.quad('glow', pal, q, s * 1.2, s * 1.2, 0, .12 + .12 * pow, null, 5);
-    this.quad('lines', pal, q, s * 2.1, s * 2.1, ang, .18 + .08 * pow, null, 7);
-    this.quad('star', pal, q, s * 1.35, s * 1.15, ang, .17 + .10 * pow, null, 8);
-    if (pow > .25) { const r = q.clone().add(new V3(Math.cos(ang) * s * .3, Math.sin(ang) * s * .3, 0)); this.quad('ring', pal, r, s * .6, s * 1.25, ang, .26 + .14 * pow, null, 6); }
-    for (let i = 0; i < 8 + pow * 30; i++) this.D.emit(q.x, q.y, q.z, ang + rnd(-1, 1) * (i % 4 ? .8 : 2.6), rnd(4, 17) * (.45 + pow), rnd(.010, .024) * (.8 + pow * .5), rnd(.16, .5), pal, 0);
-    this.glitter(q, 4 + pow * 16 | 0, .25 + .35 * pow, pal, {v: 3});
-    if (pow > .6) { this.quad('streak', 'light', q, s * 2.2, .10, ang, .22, null, 8); for (let i = 0; i < 8; i++) { const a = ang + rnd(-.45, .45), v = rnd(3, 11) * pow; this.puff(q.clone().add(new V3(Math.cos(a) * .3, Math.sin(a) * .3, -.4)), {v: [Math.cos(a) * v, Math.sin(a) * v], size: rnd(.22, .44), life: rnd(.35, .65)}); } }
+  // 打撃: pow 0〜1、ang 飛ばす向き、cut 斬った向き（刃物でないときは null）。
+  // 原作の剣の当たりを 1/4 の速さで見た順: 斬った線が画面を横切る → 飛ばす向きへ角ばった破片が弾ける → 白い空気の三日月が離れていく
+  impact(p, ang, pow, pal, cut = null) {
+    const s = .46 + .66 * pow, q = p.clone(); q.z = .55; const warm = pal === 'sword' || pal === 'light' ? 'blade' : pal;
+    this.quad('glow', pal, q, s * .95, s * .95, 0, .09 + .08 * pow, null, 5);
+    if (cut !== null) { const L = s * (1.1 + 2.5 * pow), b = q.clone(); b.z = .62; this.quad('beam', warm, b, L * .92, s * (.12 + .13 * pow), cut, .15 + .13 * pow, null, 9); if (pow > .55) this.quad('beam', warm, b, L * .6, s * .09, cut + (Math.random() < .5 ? 1 : -1) * rnd(.5, .8), .17, null, 8); }
+    this.quad('shard', warm, q, s * (1.35 + .6 * pow), s * (1.1 + .5 * pow), ang, .15 + .09 * pow, null, 7);
+    this.quad('star', pal, q, s * (cut === null ? 1.2 : .8), s * (cut === null ? 1.05 : .7), ang, .13 + .07 * pow, null, 8);
+    this.quad('lines', pal, q, s * 2.0, s * 2.0, ang, .16 + .07 * pow, null, 6);
+    if (pow > .25) { const r = q.clone().add(new V3(Math.cos(ang) * s * .35, Math.sin(ang) * s * .35, -.1)), d = new V3(Math.cos(ang), Math.sin(ang), 0).multiplyScalar(s * (2.2 + 4 * pow)); this.quad('wave', 'dust', r, s * .9, s * .9, ang, .24 + .16 * pow, (k, dt, m) => { m.position.addScaledVector(d, dt * (1 - k)); m.scale.setScalar(s * (.9 + 1.1 * k)); }, 6); }
+    for (let i = 0; i < 10 + pow * 34; i++) this.D.emit(q.x, q.y, q.z, ang + rnd(-1, 1) * (i % 4 ? .75 : 2.6), rnd(4, 18) * (.45 + pow), rnd(.008, .020) * (.8 + pow * .5), rnd(.16, .5), pal, 0);
+    this.glitter(q, 5 + pow * 18 | 0, .25 + .35 * pow, pal, {v: 3, size: .85});
+    if (pow > .6) for (let i = 0; i < 8; i++) { const a = ang + rnd(-.45, .45), v = rnd(3, 11) * pow; this.puff(q.clone().add(new V3(Math.cos(a) * .3, Math.sin(a) * .3, -.4)), {v: [Math.cos(a) * v, Math.sin(a) * v], size: rnd(.22, .44), life: rnd(.35, .65)}); }
   }
   // はねる火花: 重い粒が落ちて、床で 1〜2 回はねて転がる（10の試練 58章と同じ 反発 0.5）。floor: 下にある床の高さ
   bounce(p, ang, n, v, pal, floor) { for (let i = 0; i < n; i++) this.D.emit(p.x, p.y, p.z + rnd(-.1, .2), ang + rnd(-.9, .9), v * rnd(.45, 1.1), rnd(.013, .024), rnd(.55, 1.05), i % 3 ? pal : 'light', 0, 21, .5, floor + .02); }
@@ -204,7 +215,8 @@ export function makeShot(kind) {
     const cone = new THREE.CylinderGeometry(1, 1, 1, 48, 26, true).translate(0, .5, 0), L = [];
     for (let i = 0; i < 3; i++) { const m = new THREE.Mesh(cone, new THREE.ShaderMaterial({transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: {t: {value: 0}, a: {value: 0}, i: {value: i}, N: {value: noiseTex()}},
       vertexShader: 'uniform float t,i;varying vec2 w;varying float h,f;void main(){vec3 p=position;h=p.y;w=normalize(p.xz);float r=(.20+.80*pow(max(h,0.),1.15))*(1.-i*.25);p.xz*=r;p.x+=sin(h*4.6-t*9.)*.15*h;p.z+=cos(h*3.9-t*8.)*.15*h;vec4 v=modelViewMatrix*vec4(p,1.);f=abs(dot(normalize(normalMatrix*vec3(position.x,-.35,position.z)),normalize(-v.xyz)));gl_Position=projectionMatrix*v;}',
-      fragmentShader: 'uniform sampler2D N;uniform float t,a,i;varying vec2 w;varying float h,f;float cut(float d){float w=fwidth(d)*1.2+1e-4;return smoothstep(-w,w,d);}void main(){float an=atan(w.y,w.x)/6.28318,q=an+h*.9+t*(2.0+i*.5);float k=texture2D(N,vec2(q,h*.55-t*.12+i*.3)).r*.65+texture2D(N,vec2(q*2.,h*1.3-t*.3+i)).r*.35;float e=cut(k-.46),e2=cut(k-.56);vec3 c=mix(vec3(.16,.47,.42),vec3(.42,.80,.64),e);c=mix(c,vec3(.90,1.,.94),e2);float o=(.20+.62*e)*smoothstep(0.,.05,h)*(1.-smoothstep(.80,1.,h+(k-.5)*.4))*(.55+.45*smoothstep(.05,.5,f));gl_FragColor=vec4(c,o*a);}'})); m.renderOrder = 3 + i; m.frustumCulled = false; g.add(m); L.push(m); }
+      // 風の帯: 横に長く、縦に細かい筋が、らせんに巻きながら昇る。太い帯・細い帯・白い糸の 3 段
+      fragmentShader: 'uniform sampler2D N;uniform float t,a,i;varying vec2 w;varying float h,f;void main(){float an=atan(w.y,w.x)/6.28318,q=an+t*(1.9+i*.55),y=pow(max(h,0.),.8);float b=texture2D(N,vec2(q,y*.85+an-t*.22+i*.31)).r,m=texture2D(N,vec2(q+.3,y*1.7+an-t*.45+i*.17)).r,l=texture2D(N,vec2(q*2.+.6,y*3.6+an*2.-t*.8)).r,l2=texture2D(N,vec2(q*2.,y*7.+an*2.-t*.9+.4)).a;float k=b*.50+m*.34+l*.16,band=smoothstep(.43,.56,k),hi=smoothstep(.54,.68,k),th=smoothstep(.60,.72,l*.6+l2*.4)*smoothstep(.40,.55,b);vec3 c=mix(vec3(.13,.50,.43),vec3(.38,.84,.64),band);c=mix(c,vec3(.72,.97,.80),hi*.8);c=mix(c,vec3(1.),th*.95);float side=smoothstep(.0,.42,f);float o=(.05+.56*band+.24*hi+.55*th)*(.25+.75*side)*smoothstep(0.,.05,h)*(1.-smoothstep(.55,.98,h+(.5-k)*1.1));gl_FragColor=vec4(c,min(o,.95)*a);}'})); m.renderOrder = 3 + i; m.frustumCulled = false; g.add(m); L.push(m); }
     let e = 0; return {o: g, step(p, dt, X) { g.position.y = p.y / 1000 - .95; const u = Math.min(1, p.t / 14), out = Math.min(1, (72 - p.t) / 8), s = .3 + .7 * u * (2 - u); g.scale.set(1.0 * s, 2.7 * s, 1.0 * s); for (const m of L) { m.material.uniforms.t.value += dt; m.material.uniforms.a.value = Math.min(1, p.t / 6) * out; }
       if ((e += dt) > .04) { e = 0; const y = g.position.y + .08; X.puff(new V3(g.position.x + rnd(-.5, .5), y, .4), {v: [rnd(-3, 3), rnd(.5, 2)], size: rnd(.16, .3), life: .4}); const h = rnd(.3, 2.3); X.streak(new V3(g.position.x - .3 - h * .35, g.position.y + h - .08, .6), new V3(g.position.x + .3 + h * .35, g.position.y + h + .08, .6), 'staff', .035, .2); } }}; }
   return {o: g, step() {}};
@@ -225,11 +237,25 @@ export function fatten(trail) {
     const add = (w < -.12 ? -need : need) - w; a[k] += nx * add; a[k + 1] += ny * add;
   }
 }
+// 剣の軌跡。原作を 1/4 の速さの映像で見て作り直した（マルス・ルキナの横スマッシュ、アイクの下スマッシュ）:
+//   外のふちに細い白い線が 1 本くっきり走り、そのすぐ内側がいちばん明るい。体の色は内へ行くほど透ける
+//   内側としっぽは細い繊維にほどけて消え、ふちの線だけが最後まで残る
+//   hv: 0 = 軽い技（透けた三日月）、1 = スマッシュ（炎のように詰まって、暗い筋がまじる）
 export function slashMat(trail, pal) {
-  const [a, b, c] = PAL[pal]; trail.m.renderOrder = 5; trail.m.material.uniforms = {N: {value: noiseTex()}, c0: {value: col(a)}, c1: {value: col(b)}, c2: {value: col(c)}};
-  trail.m.layers.enable(GLOW); trail.m.material.fragmentShader = `uniform sampler2D N;varying float a;varying vec2 v;uniform vec3 c0,c1,c2;float sq(float x){return x*x;}
-    // 原作の軌跡: 手元から先まで色で埋まった太い三日月。明るい芯、炎のような筋、内側はちぎれたふち
-    void main(){float d=v.x,f=clamp(a,0.,1.);if(f<.01)discard;float n=texture2D(N,vec2(d*1.5+.1,v.y*.55)).r,n2=texture2D(N,vec2(d*6.5+n*.4,v.y*.75)).r,lo=1.-pow(f,.75)*.92,x=(d-lo)/max(.001,1.-lo)+(n-.5)*.34*(1.-.5*f);if(x<=0.)discard;
-    float body=smoothstep(0.,.10,x),fl=smoothstep(.46,.56,n*.35+n2*.65),ed=exp(-sq((d-.965)/.030))*pow(f,.4);
-    vec3 c=mix(c1,c2,clamp(fl*(1.-smoothstep(.72,1.,x))*.95+.6*(1.-smoothstep(.0,.26,x)),0.,1.));c=mix(c,c0,clamp(ed+smoothstep(.62,.96,x)*.85+(1.-fl)*smoothstep(.25,.6,x)*.35,0.,1.));float al=body*smoothstep(0.,.22,f)*.95;if(al<.004)discard;gl_FragColor=vec4(c*al,al*.92);}`; trail.m.material.needsUpdate = true;
+  const [a, b, c] = PAL[pal]; trail.m.renderOrder = 5; trail.m.material.uniforms = {N: {value: noiseTex()}, c0: {value: col(a)}, c1: {value: col(b)}, c2: {value: col(c)}, hv: {value: 0}};
+  trail.m.layers.enable(GLOW); trail.m.material.fragmentShader = `uniform sampler2D N;varying float a;varying vec2 v;uniform vec3 c0,c1,c2;uniform float hv;float sq(float x){return x*x;}
+    void main(){float d=v.x,f=clamp(a,0.,1.),s=v.y*7.;if(f<.008)discard;
+    // 繊維: 刃の通り道にそって長く、横には細かい。太い束・炎の舌・髪の毛ほどの線の 3 段
+    float b=texture2D(N,vec2(d*1.1+.13,s*.10)).r,m=texture2D(N,vec2(d*3.4+b*.5,s*.42+.4)).r,h=texture2D(N,vec2(d*13.+m*.3,s*.34+.7)).r,h2=texture2D(N,vec2(d*27.,s*.55+.2)).a;
+    float fib=b*.34+m*.42+h*.24,thin=smoothstep(.45,.60,h*.6+h2*.4),tong=smoothstep(.40,.60,m*.62+h*.38);
+    // 内側のふち: しっぽへ行くほど外へ寄り、繊維ごとに食いこみがちがう
+    float lo=mix(.22,.06,hv)+(1.-pow(f,.55))*.78+(.50-fib)*mix(.95,.80,hv)*(1.3-.5*f),x=(d-lo)/max(.02,1.-lo);
+    float body=smoothstep(0.,mix(.26,.12,hv),x)*mix(.46+.50*max(x,0.),.90,hv)*mix(.70+.30*thin,1.,hv);
+    // ふち: まっ白な細い線。両わきに本体の濃い色を置いて、明るい空の前でも線が見えるようにする
+    float E=.945,rim=exp(-sq((d-E)/.0135)),near=exp(-max(0.,E-d)*mix(9.,6.5,hv))*step(d,E),hair=max(exp(-sq((d-.868)/.0065))*smoothstep(.38,.52,m),exp(-sq((d-.775)/.005))*smoothstep(.44,.58,b)*.8),out1=d>E?1.-smoothstep(E+.018,1.,d):1.;
+    float hot=smoothstep(.70,1.,f);
+    vec3 deep=c2*mix(1.,.93,hv),c=mix(deep,c1,smoothstep(.10,.60,tong*.55+thin*.20+near*.45+.12*f));
+    c=mix(c,mix(c1,c0,.55),near*tong*.75);c=mix(c,c0,clamp(hair*.9+hot*smoothstep(.35,.95,x)*.75+near*near*.35,0.,1.));
+    if(d>E)c=mix(deep,c1,.25);c=mix(c,c0,rim);
+    float life=smoothstep(0.,.18,f),al=max(body*life,near*mix(.62,.85,hv)*smoothstep(0.,.34,f));al=d>E?out1*smoothstep(0.,.10,f)*.92:al;al=max(al,max(rim*smoothstep(0.,.05,f),hair*life*.8));al=min(al,1.)*.97;if(al<.004)discard;gl_FragColor=vec4(c*al,al*mix(.90,.96,hv));}`; trail.m.material.needsUpdate = true;
 }
