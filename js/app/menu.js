@@ -122,8 +122,8 @@ export function createMenu({ui, cfg, controls, profiles, useProfiles, players, a
   function move(dx, dy) {
     const box = root(), L = [...box.querySelectorAll('button:not(:disabled),select,input')], c = document.activeElement; keyed = true;
     if (!box.contains(c) || !L.includes(c)) { (over() ? L[0] : box.querySelector(FIRST[screen]) || L[0])?.focus(); return; }
-    const r = e => { const q = e.getBoundingClientRect(); return [q.left + q.width / 2, q.top + q.height / 2, q.width / 2, q.height / 2]; }, a = r(c); let best = null, bs = 1e9;
-    for (const e of L) { if (e === c) continue; const q = r(e), x = q[0] - a[0], y = q[1] - a[1], f = x * dx + y * dy; if (f < 4) continue; const s = Math.max(0, Math.abs(x * dy + y * dx) - (dx ? q[3] : q[2]) * .6); if (s > f * 2.5) continue; const v = f + s * 2.2; if (v < bs) { bs = v; best = e; } }
+    const r = e => { const q = e.getBoundingClientRect(); return [q.left + q.width / 2, q.top + q.height / 2, q.width / 2, q.height / 2]; }, a = r(c), grp = e => e.closest('.base,.lanes,.top,.tl,.tb,.rbtn'); let best = null, bs = 1e9;   // 左右は、まず同じ帯の中で探す
+    for (const e of L) { if (e === c) continue; const q = r(e), x = q[0] - a[0], y = q[1] - a[1], f = x * dx + y * dy; if (f < 4) continue; const s = Math.max(0, Math.abs(x * dy + y * dx) - (dx ? q[3] : q[2]) * .6); if (s > f * 2.5) continue; const v = f + s * 2.2 + (dx && grp(e) !== grp(c) ? innerWidth : 0); if (v < bs) { bs = v; best = e; } }
     if (best) { best.focus({preventScroll: true}); au.sfx('step', {v: .25}); if (best.dataset.stage && screen === 'stage' && best.dataset.stage !== cfg.stage) act(best); }
   }
   const back = () => { const b = box.querySelector('.back'); if (b) { keyed = true; act(b); } };
@@ -136,10 +136,11 @@ export function createMenu({ui, cfg, controls, profiles, useProfiles, players, a
     if (D && !(e.target.tagName === 'SELECT' && D[1])) { e.preventDefault(); move(...D); } else if (!over() && (e.code === 'Escape' || e.code === 'Backspace')) { e.preventDefault(); back(); }
   });
   // コントローラー: スティックか十字で移動、右のボタンで決定、下のボタンでもどる
-  function pad() {
+  // skip: この押しは、もうポーズの開け閉めに使ったので、覚えるだけで何もしない
+  function pad(skip = false) {
     for (const i of controls.padList()) {
       const g = navigator.getGamepads()[i]; if (!g) continue; const b = n => !!g.buttons[n]?.pressed, now = performance.now(), x = b(15) || g.axes[0] > .6 ? 1 : b(14) || g.axes[0] < -.6 ? -1 : 0, y = b(13) || g.axes[1] > .6 ? 1 : b(12) || g.axes[1] < -.6 ? -1 : 0, was = padWas[i] || (padWas[i] = {ok: true, no: true});
-      const ok = b(1) || b(9), no = b(0), d = x || y; if (live()) { if (d && (!was.d || now > padAt)) { padAt = now + (was.d ? 130 : 320); move(x, x ? 0 : y); } if (ok && !was.ok) { keyed = true; const c = document.activeElement; if (screen === 'title' && !over()) go('home', true); else if (root().contains(c) && c.tagName === 'BUTTON') c.click(); else move(0, 0); } else if (no && !was.no && !over()) back(); }
+      const ok = b(1) || b(9), no = b(0), d = x || y; if (live() && !skip) { if (d && (!was.d || now > padAt)) { padAt = now + (was.d ? 130 : 320); move(x, x ? 0 : y); } if (ok && !was.ok) { keyed = true; const c = document.activeElement; if (screen === 'title' && !over()) go('home', true); else if (root().contains(c) && c.tagName === 'BUTTON') c.click(); else move(0, 0); } else if (no && !was.no) { if (over()) over().querySelector('[data-a="go"],[data-a="x"]')?.click(); else back(); } }
       was.ok = ok; was.no = no; was.d = !!d;
     }
   }

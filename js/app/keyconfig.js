@@ -23,7 +23,7 @@ function padSvg() {
 }
 
 export function openKeyConfig({root, profiles, controls, slot, onClose}) {
-  let prof = profiles.get(profiles.selected(slot)), waiting = null, msg = '', raf = 0, prevPad = [];
+  let prof = profiles.get(profiles.selected(slot)), waiting = null, msg = '', raf = 0, prevPad = null;
   const box = document.createElement('div'); box.className = 'kc'; root.append(box);
   controls.capture = true;
   const locked = () => prof.name === DEFAULT_NAME;
@@ -35,7 +35,7 @@ export function openKeyConfig({root, profiles, controls, slot, onClose}) {
         <button data-do="del" ${locked() ? 'disabled' : ''}>消す</button><button data-do="reset" ${locked() ? 'disabled' : ''}>初期設定に戻す</button></div>
       <p class="kc-msg">${msg || (locked() ? '「標準」は変更できません。名前を入れて「この名前で作る」を押すと、自分用の設定を作れます。' : '変えたい操作の枠を押してから、キーかコントローラーのボタンを押してください。')}</p>
       <div class="kc-body">
-        <div class="kc-pad">${padSvg()}<p>押したボタンが光ります。</p>
+        <div class="kc-pad">${padSvg()}<p>押したボタンが光ります。スタートで決定します。</p>
           <label class="kc-tap"><input type="checkbox" ${prof.tapJump ? 'checked' : ''} ${locked() ? 'disabled' : ''}> スティックを上にはじいてジャンプ</label>
           <div class="kc-cs"><span>右スティック</span>${[['smash', 'はじきスマッシュ'], ['tilt', '強攻撃']].map(([v, l]) => `<button data-cs="${v}" class="${prof.cStick === v ? 'on' : ''}" ${locked() ? 'disabled' : ''}>${l}</button>`).join('')}<small>倒した方向の技が出ます</small></div></div>
         <table class="kc-table"><tr><th>操作</th><th>キーボード</th><th>コントローラー</th></tr>
@@ -80,6 +80,8 @@ export function openKeyConfig({root, profiles, controls, slot, onClose}) {
     for (const el of box.querySelectorAll('.gb')) el.classList.toggle('lit', !!now[+el.dataset.b]);
     for (const a of PAD_ACTIONS) if (!waiting) box.querySelector(`[data-row="${a}"]`)?.classList.toggle('litpad', prof.pad[a].some(b => now[b]));
     for (const st of box.querySelectorAll('.stick')) { const i = +st.dataset.s * 2, k = st.querySelector('.knob'), x = g ? g.axes[i] || 0 : 0, y = g ? g.axes[i + 1] || 0 : 0; k.setAttribute('transform', `translate(${x * 12} ${y * 12})`); st.classList.toggle('lit', Math.hypot(x, y) > .5); }
+    if (!prevPad) prevPad = now;   // 開いた時に押していたボタンは数えない
+    if (!waiting && now[9] && !prevPad[9]) { close(); return; }
     if (waiting && waiting.kind === 'pad') { const b = now.findIndex((p, i) => p && !prevPad[i] && i < 12); if (b >= 0) { prof = bindPad(prof, waiting.action, b); commit(); waiting = null; draw(); } }
     prevPad = now;
   }

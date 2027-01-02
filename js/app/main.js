@@ -12,6 +12,7 @@ import {setFine} from '../../ra/cape.js';
 import {STAGES} from '../sim/stage.js';
 import {CHARS} from '../sim/chars.js';
 import {createMatch, step, result, suddenDeath} from '../sim/match.js';
+import {ATTACK, SPECIAL, JUMP, SHIELD, GRAB} from '../sim/input.js';
 import {Controls} from './controls.js';
 import {CpuLine, wake} from './cpuline.js';
 const MANUAL = new URLSearchParams(location.search).has('manual');   // 動作確認用: 自動では進めない
@@ -71,18 +72,19 @@ const nameOf = i => cfg.slots[i].kind === 'cpu' ? 'CPU Lv.' + cfg.slots[i].lv : 
 const netbar = el('div', 'netbar', '<span></span><button>やめる</button>'), netwait = el('div', 'netwait', '通信を待っています…'); netbar.hidden = netwait.hidden = true; ui.append(netbar, netwait);
 const askQuit = () => { if (net && /^(count|fight|sudden|end)$/.test(mode)) showOverlay('<h2>試合をやめますか</h2><p>やめると、部屋からも出ます。試合は止まりません。</p><button data-a="go">続ける</button><button data-a="quit">やめる</button>', a => { overlay.hidden = true; if (a === 'quit') { net = null; online.quit(); restore(); toMenu('online'); } }); };
 // ポーズ（1 台で遊ぶとき）。Esc かコントローラーの右の小さいボタン。通信対戦は止められないので、やめるかどうかだけ聞く
-let padPause = false;
+let padPause = false, hush = false;   // hush: 設定を閉じた時のボタンが、そのまま技にならないように、離すまで数えない
+const BTN = ATTACK | SPECIAL | JUMP | SHIELD | GRAB, quiet = a => { if (!hush) return a; let any = 0; const o = a.map(v => { any |= v & BTN; return v & ~BTN; }); if (!any) hush = false; return o; };
 // トレーニングの設定画面
 function trainMenu(focus) {
   paused = true; showOverlay(training.html(), a => {
     if (training.set(a, state)) { au.sfx('step', {v: .25}); if (a.startsWith('act:') || a.startsWith('lv:')) { cpus[1] = null; if (training.o.act !== 'human') controls.takeLost(); } trainMenu(a); return; }
-    paused = false; overlay.hidden = true; loop.reset(); document.activeElement?.blur(); if (a === 'place') placeBack(); else if (a !== 'go') toMenu(a); });
+    paused = false; hush = true; overlay.hidden = true; loop.reset(); document.activeElement?.blur(); if (a === 'place') placeBack(); else if (a !== 'go') toMenu(a); });
   pause.go = () => overlay.querySelector('[data-a="go"]').click(); (overlay.querySelector(`[data-a="${focus}"]`) || overlay.querySelector('[data-a="go"]')).focus({preventScroll: true});
 }
 function placeBack() { state = training.d.place(state); before = null; fx.clear(); }
 function pause() {
   if (net || paused || mode !== 'fight') return; if (tr) { au.sfx('step', {v: .5}); trainMenu(); return; } paused = true; au.sfx('step', {v: .5});
-  const go = () => { paused = false; overlay.hidden = true; loop.reset(); document.activeElement?.blur(); };
+  const go = () => { paused = false; hush = true; overlay.hidden = true; loop.reset(); document.activeElement?.blur(); };
   showOverlay(`<div class="pz"><h2>ポーズ</h2><p>${STAGES[cfg.stage].name}</p>${[['go', '続ける'], ['again', 'はじめからやり直す'], ['help', 'あそびかた'], ['chars', 'ファイター選択へ'], ['stage', 'ステージ選択へ']].map(([a, t], i) => `<button data-a="${a}" style="--n:${i}">${t}</button>`).join('')}</div>`, a => {
     if (a === 'go') go(); else if (a === 'again') { paused = false; start(); } else if (a === 'help') showOverlay(`<div class="help"><h3>あそびかた</h3>${HELP}<button data-a="x">とじる</button></div>`, () => { paused = false; pause(); }); else { paused = false; toMenu(a); } });
   pause.go = go;
@@ -90,7 +92,7 @@ function pause() {
 addEventListener('keydown', e => { if (e.code !== 'Escape' || e.repeat || net || mode !== 'fight') return; e.preventDefault(); if (!paused) pause(); else if (overlay.querySelector('.pz,.tp')) pause.go(); });
 addEventListener('keydown', e => { if (!tr || paused || mode !== 'fight' || e.repeat) return; const a = tr.key(e.code); if (a && tr.act(a, state) === 'place') placeBack(); });
 let padBack = false;
-function padMenu() { let on = false, sel = false; for (const i of controls.padList()) { const b = navigator.getGamepads()[i]?.buttons; if (b?.[9]?.pressed) on = true; if (b?.[8]?.pressed) sel = true; } if (sel && !padBack && tr && mode === 'fight' && !paused) placeBack(); padBack = sel; if (on && !padPause && mode === 'fight' && !paused && !net) pause(); padPause = on; }
+function padMenu() { let on = false, sel = false; for (const i of controls.padList()) { const b = navigator.getGamepads()[i]?.buttons; if (b?.[9]?.pressed) on = true; if (b?.[8]?.pressed) sel = true; } if (sel && !padBack && tr && mode === 'fight' && !paused) placeBack(); padBack = sel; if (on && !padPause && mode === 'fight' && !net) { if (!paused) pause(); else if (overlay.querySelector('.pz,.tp')) pause.go(); } padPause = on; }
 netbar.querySelector('button').onclick = e => { e.currentTarget.blur(); askQuit(); };
 addEventListener('keydown', e => { if (e.code === 'Escape' && net && mode !== 'menu' && mode !== 'result') { if (overlay.hidden) askQuit(); else overlay.hidden = true; } });
 const menu = createMenu({online, onTrain, ui, cfg, controls, profiles, useProfiles, players, au, music, view, stages, showStage, showOverlay, hideOverlay: () => { overlay.hidden = true; }, onStart: () => start()});
@@ -211,7 +213,7 @@ function stepFn() {
   else {
     // 人の入力と CPU の入力を、枠ごとに合わせる
     if (tr && !tr.gate()) return;
-    const inp = controls.poll(state.fighters.length, tr ? [true, tr.o.act === 'human'] : players().map(p => p.kind === 'human'));
+    const inp = quiet(controls.poll(state.fighters.length, tr ? [true, tr.o.act === 'human'] : players().map(p => p.kind === 'human')));
     if (tr) { tr.d.before(state); if (tr.o.act === 'cpu') { if (!cpus[1]) cpus[1] = new CpuLine(tr.o.lv, Math.random() * 1e9 | 0, 1, !MANUAL); } else if (tr.o.act !== 'human') inp[1] = tr.d.input(state); }
     cpus.forEach((c, i) => { if (c) inp[i] = c.think(state); });
     before = state; state = step(state, inp); if (tr) tr.d.after(before, state);
@@ -231,7 +233,7 @@ function renderFn(dt, k = 0) {
   if (dt > 0 && dt < .2 && mode === 'fight') { ema += (dt * 1000 - ema) * .04; slow = ema > 21 ? slow + 1 : 0; if (slow > 80 && view.q > .5) { view.q *= .8; if (view.q < .7 && !lite) { lite = true; view.warp.off = true; for (const k in stages) stages[k].lite(); } slow = 0; ema = 16.7; size(); } }
   const sp = tr && mode === 'fight' && !paused ? tr.rate() : 1; if (sp < 1) k = tr.o.speed ? Math.min(1, tr.acc + k * sp) : 0;
   if (mode === 'end') k = slowK; else if (ema > 13.5 || mode !== 'fight') k = 0;
-  dt = Math.min(dt, .05) * sp; if (tr && !tr.o.speed && sp) dt = 1 / 60; const wasPad = padPause; padMenu(); if (padPause === wasPad) menu.pad(); if (paused && mode === 'fight') dt = 0;
+  dt = Math.min(dt, .05) * sp; if (tr && !tr.o.speed && sp) dt = 1 / 60; const wasPad = padPause; padMenu(); menu.pad(padPause !== wasPad); if (paused && mode === 'fight') dt = 0;
   for (const k in stages) if (stages[k].group.visible) stages[k].update(dt);
   if (victory) { victory.update(dt); victory.camera(view.camera, dt); if (!victory.shown && victory.t > victory.show) finish(); }
   else if (state) {
