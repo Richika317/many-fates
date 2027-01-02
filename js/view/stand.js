@@ -73,3 +73,14 @@ export function alive(n, c, T, on) {
     go('armR', -2.4 * b(.22), 0, 2.4 * w(.32)); go('foreR', 2.6 * b(.34), 0, 0); go('armL', -6.5 * b(.28) + 4.0 * no(.2, 7), 0, 5.5 * w(.38)); go('foreL', 9.0 * b(.42) + 5.0 * no(.42, 8), 0, 4.0 * w(.52)); go('handL', 12.0 * b(.56) + 5 * no(.5, 3), 0, 7.0 * w(.64));
   }
 }
+// 決めのあと: ぴたりと止めず、勢いの残りで 1〜2 回小さく揺れてから、ゆっくりした呼吸と体重の移しかえへ続く（勝ちポーズ）
+//   e: 決めてからの秒数（負 = まだ）。返り値は、同じだけ動かす手の目標のずれ（身長を 1 とした割合）
+const ring = e => e <= 0 ? 0 : Math.exp(-6.5 * e) * Math.sin(16 * e);
+export function rest(n, T, e) {
+  const on = THREE.MathUtils.smoothstep(e, -.05, .9), G = D, b = d => Math.sin((T - d) * TAU / 3.3) + .25 * Math.sin((T - d) * TAU / 1.65 + 1), w = d => Math.tanh(1.7 * Math.sin((T - d) * TAU / 4.4 + .4)), no = (d, k) => noise(T - d, k), r = d => ring(e - d);
+  const go = (k, x, y, z) => { const o = n[k]; if (o) { o.rotateX(x * G); o.rotateY(y * G); o.rotateZ(z * G); } };
+  n.hips.position.y -= .034 * r(0) + .010 * (1 - w(0) * w(0)) * on; n.hips.position.x += .027 * w(0) * on;
+  go('hips', 2.2 * r(0), 2.6 * w(.1) * on, 2.2 * w(0) * on); go('chest', 4.6 * r(.03) - 2.8 * b(.10) * on, -3.2 * w(.3) * on, -3.0 * w(.18) * on); go('head', -5.0 * r(.08) + (2.4 * b(.35) + 1.8 * no(.2, 5)) * on, 3.4 * no(.3, 6) * on, (2.4 * w(.5) + 1.2 * no(.3, 7)) * on);
+  go('armR', 4.0 * r(.07) - 1.3 * b(.2) * on, 0, 1.6 * w(.35) * on); go('foreR', -5.0 * r(.11) + 1.2 * b(.35) * on, 0, 0); go('armL', 5.0 * r(.08) - 1.8 * b(.25) * on, 0, -1.8 * w(.4) * on); go('foreL', -7.0 * r(.12) + 2.6 * b(.45) * on, 0, 0); go('handL', 6.0 * r(.16) + 3.0 * no(.5, 3) * on, 0, 0);
+  return [(.013 * w(.28)) * on, -.028 * r(.06) + .009 * b(.32) * on, .006 * b(.2) * on];
+}

@@ -28,7 +28,7 @@ import {Launch, launchKind, flinchKind} from './launch.js';
 import {ENTER_AIM, LAST, enterLift, enterGlow} from './enter.js';
 import {tenouchi, turnHand, freeHand} from './tenouchi.js';
 import {aimKeys, point, aimWeapon, holdUp, stance, reachL, clearFloor, layWeapon, gripTwo, STANCE} from './aim.js';
-import {slashMat, tintTrail, ENCHANT, fatten} from './vfx.js';
+import {slashMat, tintTrail, ENCHANT, SPELL, fatten} from './vfx.js';
 import {makeShield} from './shield.js';
 import {flashing, flashPos} from './flash.js';
 import {parryPose, PARRY} from './parry.js';
@@ -309,7 +309,7 @@ export class FighterView {
     // 振っている間は武器の先に光の跡を引く。速い振りでも跡がなめらかになるよう、1 フレームを細かく刻む
     const mv = f.st === 'attack' && !LG ? MOVES[f.char][f.move] : null, swing = !!mv && !(f.move === 'downatk' && f.t > 23) && (mv.hits.some(h => !h.late && f.t >= Math.max(Math.min(3, h.f0 - 1), h.f0 - (/^u/.test(f.move) ? 6 : f.move === 'getupatk' ? 1 : 3)) && f.t <= h.f1 + 2) || (!!mv.shoot && mv.shoot.kind !== 'ember' && f.t >= mv.shoot.f - 4 && f.t <= mv.shoot.f + 4));
     const w = this.k.nodes.weaponR, tip = () => [w.localToWorld(new THREE.Vector3(0, 0, .25)), w.localToWorld(new THREE.Vector3(0, -.03, 1.12))];
-    if (f.char === 'elfin' && f.st === 'attack') tintTrail(this.trail, ENCHANT[f.move] || 'staff');
+    if (f.char === 'elfin' && f.st === 'attack') tintTrail(this.trail, ENCHANT[f.move] || SPELL[f.move] || 'staff');
     if (mv) this.trail.m.material.uniforms.hv.value = f.move.endsWith('smash') || f.move === 'sspecial' ? 1 : f.char === 'elfin' && ENCHANT[f.move] === 'fire' ? .7 : .12;
     if (swing && adt > 0) { const n = 8, sf = Math.min(1, adt * 60); for (let q = 1; q <= n; q++) { if (syn && syn.raw && this.rig.clip) this.rig.clip.t = Math.min(this.rig.clip.end, Math.max(0, f.t - sf + sf * q / n) / 60); opt.cloth = q === n; this.rig.update(adt / n, opt); this.blend.apply(adt / n); g.updateMatrixWorld(true); aimWeapon(this.k.nodes, f, f.t - sf + sf * q / n); if (q < n) { this.trail.push(1, ...tip(), adt / n); this.fadeIn(adt / n); } } this.trail.push(1, ...tip(), adt / n); this.fadeIn(adt / n); this.trail.update(1); this.trail.fat = f.move === 'jab1' ? .62 : 0; fatten(this.trail); }   // 弱1段目: 刃が横を向いて過ぎるので、そのままだと光が糸になる
     else { this.rig.update(rdt, opt); this.blend.apply(adt); if (f.char === 'astral') { g.updateMatrixWorld(true); (this.heavy || (this.heavy = new Heavy(this.k.nodes, g))).update(f.st === 'dash' && !step && !frozen, adt); } g.updateMatrixWorld(true); this.settle(f, bodyT, adt); if (mv) aimWeapon(this.k.nodes, f, f.t); this.up = Math.max(0, Math.min(1, (this.up || 0) + (f.char === 'elfin' && (!LG && (UPRIGHT[f.st] || this.key === 'landK') || (f.move === 'uspecial' && f.st === 'attack' && f.t < 14)) ? 1 : -1) * adt * 12)); if (this.up > 0) holdUp(this.k.nodes, f.face, this.up); if (!frozen) this.tin = 0; if (!frozen || f.st === 'hitstun' || f.st === 'tumble') { this.trail.update(0, ...tip(), f.st === 'hitstun' || f.st === 'tumble' ? dt * 3 : dt); fatten(this.trail); } }

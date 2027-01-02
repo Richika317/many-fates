@@ -11,7 +11,7 @@ import {STAGES} from '../sim/stage.js';
 import {lethal} from './lethal.js';
 import {isSplat, SPLAT, frontAt} from './splat.js';
 import {band} from './smoke.js';
-import {Vfx, makeShot, dropShot, ENCHANT} from './vfx.js';
+import {Vfx, makeShot, dropShot, ENCHANT, SPELL} from './vfx.js';
 import {ArenaFx} from './arenafx.js';
 import {parryFx} from './parry.js';
 import {CHARS} from '../sim/chars.js';
@@ -33,7 +33,7 @@ export class FxView {
   }
   // だれが・何で当てたかを、状態から読む（色を決めるため）
   source(state, e) {
-    const v = state.fighters[e.slot], lt = state.fighters.find(f => f.slot !== e.slot && f.st === 'attack' && f.char === 'elfin' && f.move === 'sspecial' && f.hitlag > 0); if (lt) return 'volt';
+    const v = state.fighters[e.slot], lt = state.fighters.find(f => f.slot !== e.slot && f.st === 'attack' && f.char === 'elfin' && SPELL[f.move] && f.hitlag > 0); if (lt) return SPELL[lt.move];
     const a = state.fighters.find(f => f.slot !== e.slot && (f.st === 'attack' || f.st === 'hold' || f.st === 'throw') && f.hitlag > 0);
     // 消えた弾（当たった弾）か、当て続けている竜巻
     const now = new Set(state.projs.map(p => p.id)), gone = [...this.projs].find(([id]) => !now.has(id)), kind = gone ? gone[1].kind : state.projs.some(p => p.kind === 'tornado' && Math.abs(p.x - v.x) < 1500) ? 'tornado' : '';
@@ -205,8 +205,8 @@ for (let i = 0; i < 4; i++) { const q = x + (Math.random() - .5) * 1.9, up = Mat
       if (hold && now % 4 === 0) v.bolt(tip, tip.clone().add(new V((R() - .5) * 1.6, (R() - .4) * 1.2, 0)), .10 + .14 * u, .09);
       if (f.t === a - 5) { v.quad('orb', 'volt', tip, .5 + .4 * u, .5 + .4 * u, 0, .12, null, 7); au.sfx('charge', {v: .4, rate: 2.4}); }
       const end = Math.max(...hs.map(h => h.x + h.r)) / 1000;
-      if (f.t === a || f.t === a + 3) { const p = new V(x + F * .8, y + 1.0, .45), q = new V(x + F * end, y + 1.0, .45), z = 1 + .5 * u; v.bolt(p, q, .40 * z, .26); v.bolt(p, q, .26 * z, .20);
-        if (f.t === a) { v.quad('star', 'volt', p, .8 * z, .8 * z, .3, .2, null, 8); v.quad('ring', 'volt', p, .3, 1.1 * z, F > 0 ? 0 : Math.PI, .26); v.quad('star', 'volt', q, .7 * z, .7 * z, .6, .22, null, 8); for (let i = 0; i < 16 + 18 * u; i++) v.spark(p.clone().lerp(q, R()), R() * 6.3, 3 + R() * 7, 'volt'); this.shake = Math.max(this.shake, .22 + .3 * u); au.sfx('mr2', {v: 1}); au.sfx('mh2', {v: .7 + .3 * u, rate: 1 - .15 * u}); } }
+      if (f.t === a || f.t === a + 3) { const p = new V(x + F * 1.05, y + .95, .45), q = new V(x + F * end, y + 1.0, .45), z = 1 + .5 * u; if (f.t === a) v.arc(p, q, z, .30); v.bolt(p, q, .30 * z, .16);
+        if (f.t === a) { v.quad('zap', 'zap', p, .66 * z, .66 * z, 0, .16, null, 9).o.layers.set(0); v.quad('ring', 'zap', p, .3, 1.1 * z, F > 0 ? 0 : Math.PI, .26); v.quad('zap', 'zap', q, .62 * z, .62 * z, 1, .24, null, 9).o.layers.set(0); for (let i = 0; i < 16 + 18 * u; i++) v.spark(p.clone().lerp(q, R()), R() * 6.3, 3 + R() * 7, 'volt'); this.shake = Math.max(this.shake, .22 + .3 * u); au.sfx('mr2', {v: 1}); au.sfx('mh2', {v: .7 + .3 * u, rate: 1 - .15 * u}); } }
     } else if (f.move === 'usmash') {
       const r = Math.max(...hs.map(h => h.r)) / 1000;   // 判定と同じ大きさ
       if (hold && now % 2 === 0) { const g = R() * 6.3, q = .5 + .6 * u; v.streak(new V(x + Math.cos(g) * q, y + .15 + R() * 1.5, .4), new V(x + Math.cos(g + .9) * q, y + .3 + R() * 1.5, .4), 'staff', .03 + .03 * u, .18); if (now % 6 === 0) v.puff(new V(x + Math.cos(g) * q, y + .1, .3), {v: [-Math.sin(g) * 3, .6], size: .14 + .1 * u, life: .3}); }
@@ -276,7 +276,7 @@ for (let i = 0; i < 4; i++) { const q = x + (Math.random() - .5) * 1.9, up = Mat
     }
     if (f.move === 'sspecial') {
       const hs = m.hits.filter(h => !h.need || f.charge >= h.need), end = hs[hs.length - 1], a = new V(f.x / 1000 + F * .75, f.y / 1000 + 1.0, .45), b = new V(f.x / 1000 + F * (end.x + end.r) / 1000, a.y, .45);
-      if (f.t === end.f0) { const z = 1 + .7 * u; v.bolt(a, b, .42 * z, .30); v.bolt(a, b, .30 * z, .22); v.quad('star', 'volt', a, .7 * z, .6 * z, F > 0 ? 0 : Math.PI, .18, null, 8); v.quad('ring', 'volt', a, .3 * z, .8 * z, F > 0 ? 0 : Math.PI, .24); v.quad('star', 'volt', b, .5 * z, .5 * z, .5, .2, null, 8); for (let i = 0; i < 14 + 14 * u; i++) v.spark(a.clone().lerp(b, Math.random()), Math.random() * 6.3, 3 + Math.random() * 6, 'volt'); this.shake = Math.max(this.shake, .15 + .3 * u); au.sfx('mr2', {v: .9}); au.sfx('mh2', {v: .5 + .4 * u}); }
+      if (f.t === end.f0) { const z = 1 + .7 * u; v.arc(a, b, z, .36); v.bolt(a, b, .30 * z, .18); v.quad('star', 'volt', a, .7 * z, .6 * z, F > 0 ? 0 : Math.PI, .18, null, 8); v.quad('ring', 'volt', a, .3 * z, .8 * z, F > 0 ? 0 : Math.PI, .24); v.quad('star', 'volt', b, .5 * z, .5 * z, .5, .2, null, 8); for (let i = 0; i < 14 + 14 * u; i++) v.spark(a.clone().lerp(b, Math.random()), Math.random() * 6.3, 3 + Math.random() * 6, 'volt'); this.shake = Math.max(this.shake, .15 + .3 * u); au.sfx('mr2', {v: .9}); au.sfx('mh2', {v: .5 + .4 * u}); }
     }
   }
   // 飛び道具を状態に合わせて出し入れする

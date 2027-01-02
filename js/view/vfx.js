@@ -82,6 +82,14 @@ crown: `void main(){vec2 q=vec2(p.x*1.05,u.y);float r=length(q),a=atan(q.y,q.x),
   // 雷の当たり: かくかくと折れたとげの星。中は白、体は黄、ふちに水色の線。1/30 秒ごとに形が変わる
   zap: `float ray(float x,float y,float f,float st,float l){if(x<0.||x>l)return -1.;float q=x/l,z=q*(3.+2.*h1(f+st)),g=floor(z),u=fract(z),o0=(h1(g+f*7.+st*3.)-.5)*step(.5,g),o1=(h1(g+1.+f*7.+st*3.)-.5);float mid=mix(o0,o1,u)*.24*l*(.35+q),w=.088*pow(1.-q,.8)*(.7+.6*h1(f+3.))+.006;return w-abs(y-mid);}
     void main(){float st=floor(t*26.),e=1.-pow(1.-min(1.,k*6.),3.),d=-1.,r=length(p);for(int i=0;i<9;i++){float f=float(i),an=(f+1.1*(h1(f+st*1.3+2.)-.5))/9.*6.28318,c=cos(an),s=sin(an),l=(h1(f+5.+st)>.55?.95:.50+.25*h1(f+9.+st))*e;d=max(d,ray(c*p.x+s*p.y,c*p.y-s*p.x,f,st,l));}d=max(d,(.20*e*(1.-k)-r)*.9);if(d<-.020)discard;float hole=smoothstep(k*1.1-.70,k*1.1-.62,r);float body=cut(d),edge=cut(d+.018)*(1.-body);vec3 col=mix(c1,c0,smoothstep(.030,.060,d));lit(mix(c2,col,body),max(body,edge)*hole*(1.-smoothstep(.85,1.,k)),.95);}`,
+  // 横へ走る稲妻: かくかくに折れた太い幹と、途中から分かれる枝。中は白、体は黄、ふちは青。1/20 秒ごとに形が打ち直される。長さ len・半分の高さ hw は m
+  arc: `uniform float len,hw,sz;float seg(vec2 q,vec2 a,vec2 b,float w0,float w1){vec2 d=b-a,e=q-a;float h=clamp(dot(e,d)/dot(d,d),0.,1.);return mix(w0,w1,h)-length(e-d*h);}
+    vec2 kn(float i,float s,float L,float am){float x=i*L+(h1(i*3.1+s+.5)-.5)*L*.55*step(.5,i);float q=clamp(x/len,0.,1.);return vec2(x,(h1(i*1.7+s)-.5)*2.*am*smoothstep(0.,.10,q)*(1.-.75*smoothstep(.75,1.,q)));}
+    void main(){float st=floor(t*20.),L=.33*sz,x=u.x*len,d=-1.;vec2 q=vec2(x,p.y*hw);float tail=1.-smoothstep(.50,1.,k)*.75,on=min(1.,k*9.);if(x>len*on)discard;float c=floor(x/L);
+      for(int j=-2;j<=2;j++){float i=c+float(j);if(i<0.||(i+1.)*L>len+L*.6)continue;float s=st*7.3+sd,qa=i*L/len,qb=(i+1.)*L/len,wa=(.100*(1.-.72*qa*qa)+.012)*sz*tail,wb=(.100*(1.-.72*qb*qb)+.012)*sz*tail;vec2 A=kn(i,s,L,.20*sz),B=kn(i+1.,s,L,.20*sz);d=max(d,seg(q,A,B,wa,wb));
+        vec2 A2=kn(i,s+19.,L,.34*sz),B2=kn(i+1.,s+19.,L,.34*sz);d=max(d,seg(q,A2,B2,wa*.36,wb*.36));
+        if(h1(i+s+3.)>.42&&i>0.){float g=(h1(i+s+5.)>.5?1.:-1.)*(.45+.55*h1(i+s+6.)),l=(.30+.45*h1(i+s+8.))*sz;vec2 C=A+vec2(cos(g),sin(g))*l*.55,D=C+vec2(cos(g*.35),sin(g*1.3))*l*.5;d=max(d,max(seg(q,A,C,wa*.55,wa*.32),seg(q,C,D,wa*.32,.002)));}}
+      float ew=.026*sz;if(d<-ew)discard;float hole=smoothstep(k*1.75-1.0,k*1.75-.88,nl(vec2(x*.35+sd,st*.1))+.12),body=cut(d),edge=cut(d+ew)*(1.-body);vec3 cc=mix(c1,c0,smoothstep(.022*sz,.050*sz,d));lit(mix(c2,cc,body),max(body,edge)*hole,.95);}`,
   // 氷の当たり: 結晶のかけらが放射に突き出す。面ごとに明暗が分かれ、稜線が白く光る
   crystal: `void main(){float al=0.;vec3 C=vec3(0.);float e=1.-pow(1.-min(1.,k*6.),3.);for(int i=0;i<10;i++){float f=float(i),bg=step(.62,h1(f+15.)),an=(f+1.25*(h1(f+2.)-.5))/10.*6.28318,c=cos(an),s=sin(an),x=c*p.x+s*p.y,y=c*p.y-s*p.x,l=(bg>.5?.98:.34+.34*h1(f+5.))*e,r0=.02+.50*smoothstep(.30,1.,k+.3*h1(f+6.)),w=(bg>.5?.115:.055+.03*h1(f+8.))*(1.-.5*smoothstep(.5,1.,k));if(x<r0||x>l)continue;float q=(x-r0)/max(.001,l-r0),sh=.62,W=w*(q<sh?.55+.45*q/sh:(1.-q)/(1.-sh))*min(1.,(x-r0)*14.+.02),v=W-abs(y);if(v<=0.)continue;float fa=step(0.,y+.25*w*sin(q*9.+f)),rg=exp(-sq(y/(w*.13))),bd=1.-smoothstep(0.,w*.22,v);vec3 cc=mix(mix(c2,c1,.10+.55*q),mix(c1,c0,.15+.55*q),fa);cc=mix(cc,c0,clamp(rg*.95+bd*.55,0.,1.));C=cc;al=max(al,smoothstep(0.,w*.05,v));}
     if(al<.01)discard;lit(C,al*(1.-smoothstep(.75,1.,k)),.95);}`,
@@ -239,6 +247,8 @@ export class Vfx {
   streak(a, b, pal, w = .13, life = .3) { w *= 2.4; const c = a.clone().lerp(b, .5), d = b.clone().sub(a); return this.quad('streak', pal, c, Math.max(.4, d.length() * .62), w, Math.atan2(d.y, d.x), life, null, 7); }
   // 稲妻を a から b へ走らせる
   bolt(a, b, w, life, pal = 'volt') { const L = Math.hypot(b.x - a.x, b.y - a.y), m = this.quad('bolt', pal, a.clone().lerp(b, .5), L / 2, w, Math.atan2(b.y - a.y, b.x - a.x), life, null, 8); m.o.material.uniforms.len = {value: L}; m.o.material.uniforms.op = {value: pal === 'volt' ? .45 : 1}; m.o.material.uniforms.vc = {value: pal === 'volt' ? new THREE.Color(.62, .48, .98) : col(PAL[pal][1])}; return m; }
+  // 太い稲妻を a から b へ。sz: 太さと折れの大きさ
+  arc(a, b, sz, life) { const d = b.clone().sub(a), L = d.length(), H = .85 * sz, r = this.quad('arc', 'zap', a.clone().lerp(b, .5), L / 2, H, Math.atan2(d.y, d.x), life, null, 8), un = r.o.material.uniforms; un.len = {value: L}; un.hw = {value: H}; un.sz = {value: sz}; un.t.value = rnd(0, 9); r.o.layers.set(0); return r; }
   // 斬った線: 空中に光って残り、火の粉をこぼしながら消える
   cutline(a, b, pal, w, life) { const m = this.streak(a, b, pal, w, life); let e = 0; m.f = (k, dt, i) => { i.o.material.uniforms.k.value = k; if ((e += dt) > .02 && k > .1 && k < .85) { e = 0; const q = a.clone().lerp(b, Math.random()); this.D.emit(q.x, q.y, q.z, rnd(0, 6.28), rnd(.2, 1), rnd(.014, .03), rnd(.3, .7), pal, 2, -.8, 2); if (Math.random() < .4) this.D.emit(q.x, q.y, q.z, 0, 0, rnd(.06, .14), rnd(.2, .45), pal, 1, 0, 0); } }; return m; }
   update(dt) { this.D.update(dt); this.S.update(dt); for (let i = this.L.length - 1; i >= 0; i--) { const q = this.L[i]; q.t += dt; if (q.t >= q.life) { this.drop(q); this.L.splice(i, 1); } else q.f && q.f(q.t / q.life, dt, q); } }
@@ -271,6 +281,8 @@ export function dropShot(scene, s) { scene.remove(s.o); s.o.traverse(m => { if (
 // 跡の色だけを入れかえる
 export function tintTrail(trail, pal) { if (trail.pal === pal) return; trail.pal = pal; const u = trail.m.material.uniforms; ['c0', 'c1', 'c2'].forEach((k, i) => { u[k].value = col(PAL[pal][i]); }); }
 // エルフィンの空中技がまとう属性と、弱 4 段（火・氷・雷・風）
+// 魔法で当てる技の属性（横スマッシュと横必殺 = 雷、下スマッシュ = 氷）
+export const SPELL = {fsmash: 'volt', sspecial: 'volt', dsmash: 'ice'};
 export const ENCHANT = {uair: 'volt', fair: 'fire', dair: 'ice', jab1: 'fire', jab2: 'ice', jab3: 'volt', jab4: 'staff', bair: 'staff'};
 // 横なぎは真横から見ると 1 本の線になる。画面での幅が足りない所は、内側のふちを下へ広げて、三日月に見えるようにする
 const FAT = .34;
