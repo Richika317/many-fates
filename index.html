@@ -11,5 +11,6 @@
 (function () { var ok = false; try { ok = !!document.createElement('canvas').getContext('webgl2'); } catch (e) {} if (ok) return;
   document.getElementById('ui').innerHTML = '<div class="nogl"><h1>この画面では3Dを表示できません</h1><p>ブラウザの設定で「グラフィック アクセラレーション」を入れてから、開き直してください。<br>ほかのブラウザでも試せます。</p></div>'; window.NOGL = true; })();
 </script>
+<script>if ('serviceWorker' in navigator && (location.protocol === 'https:' || /[?&]sw/.test(location.search))) navigator.serviceWorker.register('./sw.js').catch(function () {});</script>
 <script type="module" src="./js/app/main.js"></script>
 </body></html>
