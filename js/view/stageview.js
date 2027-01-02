@@ -139,7 +139,8 @@ export function buildStage(view, st, L = LOOKS.altar) {
   view.scene.add(G); let made = false; const aimV = new THREE.Vector3();
   // 重いとき用: 重なって描く量の多い光のすじ・舞うもの・石の凹凸をやめる
   const extra = G.children.filter(o => o.renderOrder >= 2 || o.type === 'Group' && o.children[0]?.renderOrder === 2);
-  return {group: G, look: L, lite() { for (const o of extra) o.visible = false; clm.uniforms.t && (cg.instanceCount = 18); for (const k of ['stone', 'brick']) { M[k].bumpMap = null; M[k].needsUpdate = true; } }, update(dt) {
+  const bumps = {stone: M.stone.bumpMap, brick: M.brick.bumpMap};
+  return {group: G, look: L, lite({bump = false, extra: ex = false} = {}) { for (const o of extra) o.visible = ex; cg.instanceCount = ex ? N : 18; for (const k of ['stone', 'brick']) { const q = bump ? bumps[k] : null; if (M[k].bumpMap !== q) { M[k].bumpMap = q; M[k].needsUpdate = true; } } }, update(dt) {
     if (!made) { made = true; const U = skyU(L); sky.material.map = bake(view.renderer, 3072, 1424, SKY, U); sky.material.map.colorSpace = ''; sky.material.toneMapped = false; sky.material.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <colorspace_fragment>', ''); }; sky.material.needsUpdate = true; clm.uniforms.m.value = bake(view.renderer, 2048, 1024, CLOUDS, U); }
     T.value += dt; for (const f of tick) f(T.value, dt);
     // 空の絵はカメラの向きに合わせて少しずれ、どこを見ても端が出ないようにする

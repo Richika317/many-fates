@@ -25,6 +25,7 @@ import {Profiles} from './profiles.js';
 import {dial} from './deco.js';
 import {createMenu, HELP} from './menu.js';
 import {createTouch} from './touch.js';
+import * as quality from '../view/quality.js';
 import {Crowd, CALLS} from './crowd.js';
 import {createMusic} from './music.js';
 import {createOnline} from './online.js';
@@ -38,6 +39,8 @@ const view = createScene($('cv')), controls = new Controls(), hud = new Hud(ui);
 const stages = Object.fromEntries(Object.keys(STAGES).map(id => [id, buildStage(view, STAGES[id], LOOKS[id])]));
 const showStage = id => { for (const k in stages) stages[k].group.visible = k === id; view.lim = STAGES[id].cam; lightStage(view, LOOKS[id]); };
 const fx = new FxView(view.scene); fx.warp = view.warp;
+// 重い時の軽量化。スマホは最初から軽い段で始める
+const pace = new quality.Pace(quality.firstLevel(matchMedia('(pointer:coarse)').matches && !matchMedia('(any-pointer:fine)').matches)), setQuality = () => quality.apply(pace.level, {view, stages, views, size});
 const size = () => { const s = view.resize(); fx.resize(s.h, s.pr); }; addEventListener('resize', size); size();
 
 // 参加する人数（2〜4）と、枠ごとの設定。kind: human = 人が操作 / cpu = コンピューター、lv: CPU の強さ 1〜9
@@ -96,7 +99,7 @@ function placeBack() { state = training.d.place(state); before = null; fx.clear(
 function pause() {
   if (net || paused || mode !== 'fight') return; if (tr) { au.sfx('step', {v: .5}); trainMenu(); return; } paused = true; au.sfx('step', {v: .5});
   const go = () => { paused = false; hush = true; overlay.hidden = true; loop.reset(); document.activeElement?.blur(); };
-  showOverlay(`<div class="pz"><h2>ポーズ</h2><p>${STAGES[cfg.stage].name}</p>${[['go', '続ける'], ['again', 'はじめからやり直す'], ['help', 'あそびかた'], ...(touch.used ? [['touch', 'ボタンの配置']] : []), ['chars', 'ファイター選択へ'], ['stage', 'ステージ選択へ']].map(([a, t], i) => `<button data-a="${a}" style="--n:${i}">${t}</button>`).join('')}</div>`, a => {
+  showOverlay(`<div class="pz"><h2>ポーズ</h2><p>${STAGES[cfg.stage].name}<small>毎秒${pace.fps()}コマ</small></p>${[['go', '続ける'], ['again', 'はじめからやり直す'], ['help', 'あそびかた'], ...(touch.used ? [['touch', 'ボタンの配置']] : []), ['chars', 'ファイター選択へ'], ['stage', 'ステージ選択へ']].map(([a, t], i) => `<button data-a="${a}" style="--n:${i}">${t}</button>`).join('')}</div>`, a => {
     if (a === 'touch') { overlay.hidden = true; touch.edit(() => { paused = false; pause(); }); return; }
     if (a === 'go') go(); else if (a === 'again') { paused = false; start(true); } else if (a === 'help') showOverlay(`<div class="help"><h3>あそびかた</h3>${HELP}<button data-a="x">とじる</button></div>`, () => { paused = false; pause(); }); else { paused = false; toMenu(a); } });
   pause.go = go;
@@ -146,6 +149,7 @@ async function start(same = false) {
     showOverlay('<p class="load">ほかの人の読み込みを待っています…</p>'); N.room.loaded();
     while (!stale() && N.room.info.phase !== 'play') await new Promise(r => setTimeout(r, 30)); if (stale()) return;
   }
+  if (pace.level) { await quality.load(); if (stale()) return; } setQuality();
   overlay.hidden = true;
   showStage(cfg.stage); stats = cfg.chars.map(() => ({taken: 0, falls: 0}));
   cpus = cfg.training ? [null, null] : players().map((p, i) => p.kind === 'cpu' ? new CpuLine(p.lv, (Math.random() * 1e9 | 0) + i, i, !MANUAL) : null);
@@ -254,16 +258,16 @@ function stepFn() {
   if (state.over) { mode = 'end'; endT = 118; slowK = 0; final = state; music.stop(1.2); call(state.timer <= 0 ? 'TIME UP' : 'GAME SET', 'call fin', 0); hud.box.classList.add('fin'); }
 }
 // 60Hz より速い画面では、計算のコマとコマの間も動かして見せる（計算は毎秒 60 回のまま）
-let lite = false, ema = 16.7, slow = 0, before = null;
+let before = null;
 const between = (f, i, k) => {
   const p = before && before.fighters[i]; if (!p || k <= 0 || f.hitlag > 0 || f.st !== p.st || f.move !== p.move || f.t === p.t) return f; const dx = f.x - p.x, dy = f.y - p.y; if (Math.abs(dx) > 600 || Math.abs(dy) > 600) return f;
   return {...f, x: f.x + dx * k, y: f.ground ? f.y : f.y + dy * k, t: f.t + k};
 };
 function renderFn(dt, k = 0) {
   // 重いパソコンでは、描く細かさを自動で少しずつ下げる
-  if (dt > 0 && dt < .2 && mode === 'fight') { ema += (dt * 1000 - ema) * .04; slow = ema > 21 ? slow + 1 : 0; if (slow > 80 && view.q > .5) { view.q *= .8; if (view.q < .7 && !lite) { lite = true; view.warp.off = true; for (const k in stages) stages[k].lite(); } slow = 0; ema = 16.7; size(); } }
+  if (dt > 0 && mode === 'fight' && !paused && pace.tick(dt)) quality.load().then(setQuality);
   const sp = tr && mode === 'fight' && !paused ? tr.rate() : 1; if (sp < 1) k = tr.o.speed ? Math.min(1, tr.acc + k * sp) : 0;
-  if (mode === 'end') k = slowK; else if (ema > 13.5 || mode !== 'fight') k = 0;
+  if (mode === 'end') k = slowK; else if (pace.ema > 13.5 || mode !== 'fight') k = 0;
   dt = Math.min(dt, .05) * sp; if (tr && !tr.o.speed && sp) dt = 1 / 60; const wasPad = padPause; padMenu(); menu.pad(padPause !== wasPad && mode === 'fight'); touch.show(!paused && overlay.hidden && (mode === 'fight' || mode === 'sudden' || mode === 'count' && splash.hidden), mySlot() < 0); if (paused && mode === 'fight') dt = 0;
   for (const k in stages) if (stages[k].group.visible) stages[k].update(dt);
   if (victory) { victory.update(dt); victory.camera(view.camera, dt); if (!victory.shown && victory.t > victory.show) finish(); }
@@ -283,6 +287,7 @@ function renderFn(dt, k = 0) {
 }
 const loop = makeLoop({stepFn, renderFn, now: () => performance.now()});
 window.__game.tick = () => loop.tick();
+window.__game.quality = n => { pace.level = n; return quality.load().then(setQuality); }; window.__game.pace = pace;
 window.__game.render = () => renderFn(1 / 60);
 window.__game.view = () => ({views, STRIDE, fx});
 window.__game.scene = () => view.scene;

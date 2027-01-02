@@ -183,6 +183,7 @@ body.touching .netbar{right:64px}
 .tbt{display:none}body.usetouch .tbt{display:inline-block}
 @media (max-height:480px) and (min-aspect-ratio:1/1){.pz{gap:1vh}.pz h2{font-size:30px}.pz p{margin:0 0 .6vh}.overlay .pz button{padding-top:.5em;padding-bottom:.6em}}
 /* ボタンが出ている横持ちでは、下の％の枠を、左のスティックと右のボタンの間に収める */
-@media (min-aspect-ratio:1/1){body.touching .hud .bar{--u:clamp(4px,min(1.16vh,.6vw),25px);left:21vw;right:29vw;gap:1.6vw}body.touching .hud .bar.n3{--u:max(3px,.41vw);gap:1.2vw}body.touching .hud .bar.n4{--u:max(2.4px,.315vw);gap:.8vw}}
+@media (min-aspect-ratio:1/1){body.touching .hud .bar{--u:clamp(4px,min(1.16vh,.6vw),25px);left:21vw;right:29vw;gap:1.6vw}body.touching .hud .bar.n3{--u:max(3px,.41vw);gap:1.2vw}body.touching .hud .bar.n4{--u:max(3px,.47vw);gap:.5vw;left:20.5vw;right:28.5vw}body.touching .n4 .pl{width:calc(var(--u)*25.6)}body.touching .n4 .pl .face{width:calc(var(--u)*9.6);height:calc(var(--u)*9.6)}body.touching .n4 .pl .info{left:calc(var(--u)*8.6)}body.touching .n4 .pl .nm{font-size:0;gap:0}body.touching .n4 .pl .nm{padding-left:calc(var(--u)*4.4)}body.touching .n4 .pl .nm b{font-size:calc(var(--u)*2.3)}body.touching .n4 .pl::before{background:linear-gradient(90deg,var(--c) 0 calc(var(--u)*8.2),var(--lapis) calc(var(--u)*8.2))}body.touching .n4 .pl::before{left:calc(var(--u)*4)}}
 @media (max-aspect-ratio:1/1){body.touching .hud .bar{bottom:auto;top:11vh}}
 .tedit.low{top:auto;bottom:0}
+.pz p small{margin-left:1.2em;font-size:.8em;opacity:.8}
