@@ -256,7 +256,7 @@ function renderFn(dt, k = 0) {
   if (dt > 0 && dt < .2 && mode === 'fight') { ema += (dt * 1000 - ema) * .04; slow = ema > 21 ? slow + 1 : 0; if (slow > 80 && view.q > .5) { view.q *= .8; if (view.q < .7 && !lite) { lite = true; view.warp.off = true; for (const k in stages) stages[k].lite(); } slow = 0; ema = 16.7; size(); } }
   const sp = tr && mode === 'fight' && !paused ? tr.rate() : 1; if (sp < 1) k = tr.o.speed ? Math.min(1, tr.acc + k * sp) : 0;
   if (mode === 'end') k = slowK; else if (ema > 13.5 || mode !== 'fight') k = 0;
-  dt = Math.min(dt, .05) * sp; if (tr && !tr.o.speed && sp) dt = 1 / 60; const wasPad = padPause; padMenu(); menu.pad(padPause !== wasPad); touch.show(!paused && overlay.hidden && (mode === 'fight' || mode === 'sudden' || mode === 'count' && splash.hidden), mySlot() < 0); if (paused && mode === 'fight') dt = 0;
+  dt = Math.min(dt, .05) * sp; if (tr && !tr.o.speed && sp) dt = 1 / 60; const wasPad = padPause; padMenu(); menu.pad(padPause !== wasPad && mode === 'fight'); touch.show(!paused && overlay.hidden && (mode === 'fight' || mode === 'sudden' || mode === 'count' && splash.hidden), mySlot() < 0); if (paused && mode === 'fight') dt = 0;
   for (const k in stages) if (stages[k].group.visible) stages[k].update(dt);
   if (victory) { victory.update(dt); victory.camera(view.camera, dt); if (!victory.shown && victory.t > victory.show) finish(); }
   else if (state) {
