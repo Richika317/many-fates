@@ -6,14 +6,14 @@ const STORE_KEY = 'manyfates.profiles.v1', MAX_NAME = 12, MAX_PROFILES = 20;
 export const ACTIONS = [
   {id: 'left', label: '左へ移動'}, {id: 'right', label: '右へ移動'}, {id: 'up', label: '上'}, {id: 'down', label: '下・床を降りる'},
   {id: 'walk', label: '歩き（押している間）'},
-  {id: 'attack', label: '攻撃'}, {id: 'special', label: '必殺技'}, {id: 'jump', label: 'ジャンプ'}, {id: 'shield', label: 'ガード'}, {id: 'grab', label: 'つかみ'},
+  {id: 'attack', label: '攻撃'}, {id: 'special', label: '必殺技'}, {id: 'jump', label: 'ジャンプ'}, {id: 'hop', label: '小ジャンプ'}, {id: 'shield', label: 'ガード'}, {id: 'grab', label: 'つかみ'},
   {id: 'cLeft', label: 'スマッシュ左'}, {id: 'cRight', label: 'スマッシュ右'}, {id: 'cUp', label: 'スマッシュ上'}, {id: 'cDown', label: 'スマッシュ下'},
 ];
 // コントローラーのボタンに割り当てられる操作（移動は左スティックと十字、スマッシュは右スティックで固定）
 export const PAD_ACTIONS = ['attack', 'special', 'jump', 'shield', 'grab'];
 export const actionLabel = id => ACTIONS.find(a => a.id === id)?.label || id;
 
-const KB = {walk: 'ShiftLeft', left: 'KeyA', right: 'KeyD', up: 'KeyW', down: 'KeyS', attack: 'KeyJ', special: 'KeyK', jump: 'Space', shield: 'KeyL', grab: 'KeyU', cLeft: 'ArrowLeft', cRight: 'ArrowRight', cUp: 'ArrowUp', cDown: 'ArrowDown'};
+const KB = {walk: 'ShiftLeft', left: 'KeyA', right: 'KeyD', up: 'KeyW', down: 'KeyS', attack: 'KeyJ', special: 'KeyK', jump: 'Space', hop: 'KeyI', shield: 'KeyL', grab: 'KeyU', cLeft: 'ArrowLeft', cRight: 'ArrowRight', cUp: 'ArrowUp', cDown: 'ArrowDown'};
 const PAD = {attack: [1], special: [0], jump: [2, 3], shield: [6, 7], grab: [4, 5]};
 const copy = p => ({name: p.name, kb: {...p.kb}, pad: Object.fromEntries(PAD_ACTIONS.map(a => [a, [...p.pad[a]]])), tapJump: p.tapJump, cStick: p.cStick === 'tilt' ? 'tilt' : 'smash'});
 
@@ -39,6 +39,7 @@ function clean(raw) {
   const name = raw.name.trim(); if (!name || name.length > MAX_NAME || name === DEFAULT_NAME) return null;
   const p = defaultProfile(name);
   for (const a of ACTIONS) if (raw.kb && typeof raw.kb[a.id] === 'string') p.kb[a.id] = raw.kb[a.id];
+  if (raw.kb && typeof raw.kb.hop !== 'string' && ACTIONS.some(a => a.id !== 'hop' && p.kb[a.id] === p.kb.hop)) p.kb.hop = '';   // 小ジャンプのキーができる前に作った設定で、そのキーをほかに使っているとき
   for (const a of PAD_ACTIONS) if (raw.pad && Array.isArray(raw.pad[a])) p.pad[a] = raw.pad[a].filter(b => Number.isInteger(b) && b >= 0 && b < 20).slice(0, 2);
   if (typeof raw.tapJump === 'boolean') p.tapJump = raw.tapJump;
   if (raw.cStick === 'tilt') p.cStick = 'tilt';   // 右スティック（とスマッシュ方向のキー）の役割: 'smash' はじきスマッシュ / 'tilt' 強攻撃

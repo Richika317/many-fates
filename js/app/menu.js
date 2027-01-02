@@ -14,7 +14,7 @@ export const HELP = `<p>攻撃を当てて％をためるほど、相手は遠�
   <tr><td>攻撃</td><td>${k('J')}<small>方向を足すと強攻撃</small></td><td>${b('右')}</td></tr>
   <tr><td>スマッシュ</td><td>${k('← → ↑ ↓')}<small>長く押すとため</small></td><td>${b('右スティック', 'w')}</td></tr>
   <tr><td>必殺技</td><td>${k('K')}<small>方向なし・横・上・下の4種類</small></td><td>${b('下')}</td></tr>
-  <tr><td>ジャンプ</td><td>${k('スペース')}<small>空中でもう1回</small></td><td>${b('上')}${b('左')}<small>2つ同時押しで小ジャンプ</small></td></tr>
+  <tr><td>ジャンプ</td><td>${k('スペース')}<small>空中でもう1回。小ジャンプは ${k('I')}</small></td><td>${b('上')}${b('左')}<small>2つ同時押しで小ジャンプ</small></td></tr>
   <tr><td>つかみ</td><td>${k('U')}<small>つかんだら方向で投げ</small></td><td>${b('L1')}${b('R1')}</td></tr>
   <tr><td>ガード・回避</td><td>${k('L')}<small>押しながら左右・下で回避</small></td><td>${b('L2')}${b('R2')}</td></tr>
   <tr><td>盾を傾ける</td><td>${k('L K')}<small>を押したまま方向</small></td><td>ガード中にスティックをゆっくり倒す</td></tr>

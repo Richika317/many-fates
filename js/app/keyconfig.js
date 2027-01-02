@@ -39,7 +39,7 @@ export function openKeyConfig({root, profiles, controls, slot, onClose}) {
           <label class="kc-tap"><input type="checkbox" ${prof.tapJump ? 'checked' : ''} ${locked() ? 'disabled' : ''}> スティックを上にはじいてジャンプ</label>
           <div class="kc-cs"><span>右スティック</span>${[['smash', 'はじきスマッシュ'], ['tilt', '強攻撃']].map(([v, l]) => `<button data-cs="${v}" class="${prof.cStick === v ? 'on' : ''}" ${locked() ? 'disabled' : ''}>${l}</button>`).join('')}<small>倒した方向の技が出ます</small></div></div>
         <table class="kc-table"><tr><th>操作</th><th>キーボード</th><th>コントローラー</th></tr>
-          ${ACTIONS.map(a => `<tr data-row="${a.id}"><td>${a.id.startsWith('c') && prof.cStick === 'tilt' ? a.label.replace('スマッシュ', '強攻撃 ') : a.label}</td><td>${cell('kb', a.id, keyLabel(prof.kb[a.id]))}</td><td>${PAD_ACTIONS.includes(a.id) ? cell('pad', a.id, prof.pad[a.id].map(padLabel).join('・') || '—') : `<span class="fix">${a.id.startsWith('c') ? '右スティック' : '左スティック・十字'}</span>`}</td></tr>`).join('')}
+          ${ACTIONS.map(a => `<tr data-row="${a.id}"><td>${a.id.startsWith('c') && prof.cStick === 'tilt' ? a.label.replace('スマッシュ', '強攻撃 ') : a.label}</td><td>${cell('kb', a.id, keyLabel(prof.kb[a.id]))}</td><td>${PAD_ACTIONS.includes(a.id) ? cell('pad', a.id, prof.pad[a.id].map(padLabel).join('・') || '—') : `<span class="fix">${a.id.startsWith('c') ? '右スティック' : a.id === 'hop' ? 'ジャンプ2つ同時押し' : '左スティック・十字'}</span>`}</td></tr>`).join('')}
         </table></div></div>`;
     // 絵の各ボタンに、割り当てた操作を書く
     box.querySelector('.pad .cs').textContent = prof.cStick === 'tilt' ? '強攻撃' : 'スマッシュ';

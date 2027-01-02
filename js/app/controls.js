@@ -27,7 +27,8 @@ export class Controls {
     // キーボードは方向キーでダッシュ。歩きのキーを押している間は歩く
     s.run = x !== 0 && !d(KEYS.walk); s.prev = x;
     const y = (d(KEYS.up) ? 1 : 0) - (d(KEYS.down) ? 1 : 0); s.soft = (x !== 0 || y !== 0) && (d(KEYS.walk) || !!s.soft);   // 歩きのキーと一緒に倒した方向は、離すまで「ゆっくり」
-    return {x, y, soft: s.soft, attack: d(KEYS.attack), special: d(KEYS.special), jump: d(KEYS.jump), shield: d(KEYS.shield), grab: d(KEYS.grab),
+    const hop = !!KEYS.hop && d(KEYS.hop), tap = hop && !s.hop; s.hop = hop;   // 小ジャンプのキー: 1 コマだけ押して離したことにする（キーボードで 3 コマ以内に離すのは、人にはむずかしい）
+    return {x, y, soft: s.soft, attack: d(KEYS.attack), special: d(KEYS.special), jump: d(KEYS.jump) || tap, shield: d(KEYS.shield), grab: d(KEYS.grab),
       cx: (d(KEYS.cRight) ? 1 : 0) - (d(KEYS.cLeft) ? 1 : 0), cy: (d(KEYS.cUp) ? 1 : 0) - (d(KEYS.cDown) ? 1 : 0), run: s.run, ctilt: prof.cStick === 'tilt', lv: 3};
   }
   pad(index, prof = this.profs[0]) {
