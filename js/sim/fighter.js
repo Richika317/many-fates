@@ -163,7 +163,7 @@ function startGrab(f, I) {
 const CHARGE_HOLD = 120;
 function attackControl(f, I, P, c) {
   const m = MOVES[f.char][f.move];
-  if (m.cancel && f.t >= m.cancel.f && (I.attack && !P.attack || f.bt > 0 && (f.bi & ATTACK) !== 0)) { f.bt = 0; startAttack(f, m.cancel.to, I); return; }   // 振っている間に押した分も覚えておく（人の連打は 1 秒に 6〜10 回なので、ちょうどのコマに押せるとは限らない）
+  if (m.cancel && f.t >= m.cancel.f && (I.attack && !P.attack || f.bt > 0 && (f.bi & ATTACK) !== 0 || I.attack && f.hitIds.length > 0 && f.t > m.cancel.f)) { f.bt = 0; startAttack(f, m.cancel.to, I); return; }   // 振っている間に押した分も覚えておく（人の連打は 1 秒に 6〜10 回なので、ちょうどのコマに押せるとは限らない）。当たっていれば、押しっぱなしでも最後の段まで出る。空振りの押しっぱなしは 1 段目をくり返す（どちらも原作）
   const held = m.charge && m.charge.sp ? I.special : I.attack || I.cx !== 0 || I.cy !== 0;
   if (m.charge && f.t === m.charge.from && held && f.charge < m.charge.max) { f.charge++; f.chold = 0; }   // ためている間は進めない
   else if (m.charge && !m.charge.sp && f.t === m.charge.from && held && f.charge > 0 && f.chold < CHARGE_HOLD) f.chold++;   // ためきっても、押している間はさらに 2 秒まで構えていられる

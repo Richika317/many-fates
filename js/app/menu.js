@@ -11,7 +11,7 @@ const k = t => t.split(' ').map(x => `<kbd>${x}</kbd>`).join(''), b = (t, c = ''
 export const HELP = `<p>攻撃を当てて％をためるほど、相手は遠くへ飛びます。画面の外まで飛ばすと撃墜。先にストックがなくなった人の負けです。</p>
   <table class="keys"><tr><th></th><th>キーボード</th><th>コントローラー</th></tr>
   <tr><td>移動・ダッシュ</td><td>${k('A D')}<small>歩きは ${k('左Shift')} を足す</small></td><td>${b('左スティック', 'w')}<small>はじくとダッシュ</small></td></tr>
-  <tr><td>攻撃</td><td>${k('J')}<small>方向を足すと強攻撃</small></td><td>${b('右')}</td></tr>
+  <tr><td>攻撃</td><td>${k('J')}<small>方向を足すと強攻撃。弱は押しっぱなしでも続く</small></td><td>${b('右')}</td></tr>
   <tr><td>スマッシュ</td><td>${k('← → ↑ ↓')}<small>長く押すとため</small></td><td>${b('右スティック', 'w')}</td></tr>
   <tr><td>必殺技</td><td>${k('K')}<small>方向なし・横・上・下の4種類</small></td><td>${b('下')}</td></tr>
   <tr><td>ジャンプ</td><td>${k('スペース')}<small>空中でもう1回。小ジャンプは ${k('I')}</small></td><td>${b('上')}${b('左')}<small>2つ同時押しで小ジャンプ</small></td></tr>
