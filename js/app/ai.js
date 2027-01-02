@@ -77,7 +77,7 @@ export class Cpu {
   press(inp, hold = 2, after = 0) { this.queue.push({inp, n: hold}); if (after) this.queue.push({inp: 0, n: after}); }
   // そのフレームの入力（整数）を返す
   think(state, slot) {
-    const inp = this.decide(state, slot), me = state.fighters[slot], d = inp & (LEFT | RIGHT | UP | DOWN);
+    const inp = this.safe(state, slot, this.decide(state, slot)), me = state.fighters[slot], d = inp & (LEFT | RIGHT | UP | DOWN);
     // 方向を入れた直後の攻撃は「はじきスマッシュ」に化けるので、出さない（スマッシュは撃墜できそうな時に右スティックでだけ振る）
     if (me && me.ground && (inp & ATTACK) && d && (d !== (me.lastInp & (LEFT | RIGHT | UP | DOWN)) || me.tapX <= 4 || me.tapY <= 4) && me.st !== 'hold' && me.st !== 'shield') return inp & ~ATTACK;
     // 弱が空振りしたら、続きの段を出さない（本家の強い CPU と同じ）
@@ -85,6 +85,11 @@ export class Cpu {
     // 着地と重なって空中攻撃がスマッシュに化けるのを防ぐ（低い％では、右スティックは強攻撃として出す）
     if (me && me.ground && me.st !== 'jumpsquat' && (inp & (C_LEFT | C_RIGHT | C_UP | C_DOWN)) && !(inp & CTILT) && state.fighters.every(f => f.team === me.team || f.st === 'dead' || f.dmg < 550)) return inp | CTILT;
     return inp;
+  }
+  // サドンデス: 迫った撃墜ラインのそばでは、外へ向かう回避・受け身・走り攻撃を出さない（自分から線をこえてしまう）
+  safe(state, slot, inp) {
+    const me = state.fighters[slot]; if (!state.sd || !me || me.st === 'dead') return inp; const out = me.x > 0 ? RIGHT : LEFT, left = blastOf({...state, frame: state.frame + 30}).x1 - Math.abs(me.x);
+    if (left < 1900 && (inp & out) && (inp & SHIELD)) return inp & ~out; if (left < 2600 && me.st === 'dash' && me.vx * me.x > 0 && (inp & (ATTACK | SPECIAL))) return out === RIGHT ? LEFT : RIGHT; return inp;
   }
   decide(state, slot) {
     const me = state.fighters[slot], st = STAGES[state.stageId], g = st.ground, T = this.T;
