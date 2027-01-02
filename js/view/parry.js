@@ -1,7 +1,7 @@
 // ジャストガードの見た目。原作のマルス・パルテナの映像を 1 コマずつ見て合わせた:
 //   0〜3F   体の後ろが白く光り、ほどけた盾が弧になって外へ散る
-//   3F〜    当たった所に白いとげの星。体の後ろから青白い光の刃が四方へ飛び、かけらが舞う。画面は少しだけ青く沈む
-//   15F〜   星が消え、床を水色の風が左右へ走る。構えは止まっている間ずっと続き、そのあと立ちへ戻る
+//   3F〜    当たった所に金のふちの白い星。体の後ろから青白い細い光が四方へ飛び、光の粒が散る。画面は少しだけ青く沈む
+//   15F〜   星が消え、床を白い風が左右へ走る（水色のぎざぎざにしたら、本人に「なぜか氷が出てる」と言われた）。構えは止まっている間ずっと続き、そのあと立ちへ戻る
 import * as THREE from 'three';
 export const PARRY = {open: 3, dim: 15, hold: 30, back: 9};   // コマ（60 分の 1 秒）
 const V = THREE.Vector3, rnd = (a, b) => a + Math.random() * (b - a);
@@ -24,17 +24,17 @@ export function parryFx(v, foot, h, hit, face, sound) {
     if (on || i.t < (PARRY.open - .5) / 60) return; on = true;
     veil(v, PARRY.dim, .30);
     v.quad('blades', 'parry', c.clone().setZ(-.55), h * 1.75, h * 1.75, rnd(0, 6), 17 / 60, null, 4); 
-    v.quad('blades', 'parry', p.clone().setZ(.5), h * .8, h * .8, rnd(0, 6), 7 / 60, null, 8); plain(v.quad('thorn', 'parry', p, h * .5, h * .5, out, 15 / 60, null, 9));
-    for (let n = 0; n < 26; n++) { const a = rnd(0, 6.28); v.D.emit(c.x + Math.cos(a) * h * .3, c.y + Math.sin(a) * h * .3, rnd(-.3, .6), a, rnd(3, 11), rnd(.03, .075), rnd(.35, .8), 'parry', 3, 1.5, 4.5); }
-    for (let n = 0; n < 14; n++) v.spark(p, out + rnd(-1.2, 1.2), rnd(6, 16), 'parry'); v.glitter(c, 12, h * .8, 'parry', {v: 2});
+    plain(v.quad('thorn', 'flare', p, h * .5, h * .5, out, 12 / 60, null, 9)); v.quad('glow', 'flare', p.clone().setZ(.4), h * .5, h * .5, 0, 12 / 60, null, 6); v.quad('ring', 'flare', p.clone().setZ(.5), h * .25, h * .8, out, 14 / 60, null, 8);
+    // 飛び散るのは光の粒だけ（水色のかけらにすると、氷の技に見える）
+    for (let n = 0; n < 22; n++) { const a = rnd(0, 6.28); v.D.emit(c.x + Math.cos(a) * h * .3, c.y + Math.sin(a) * h * .3, rnd(-.3, .6), a, rnd(4, 13), n % 3 ? rnd(.010, .018) : rnd(.05, .10), rnd(.2, .5), n % 2 ? 'flare' : 'parry', n % 3 ? 0 : 1, 0, 4); }
+    for (let n = 0; n < 16; n++) v.spark(p, out + rnd(-1.2, 1.2), rnd(6, 16), 'flare'); v.glitter(c, 12, h * .8, 'flare', {v: 2});
   });
   // 床を走る風
   const wind = new THREE.Object3D(); let w = false;
   v.add(wind, .5, (k, dt, i) => {
     if (w || i.t < .16) return; w = true;
-    v.slam(new V(foot.x, foot.y, 0), h * 1.9, 'parry'); v.slam(new V(foot.x, foot.y, 0), h * 1.25, 'parry');
-    for (const s of [1, -1]) { const y = foot.y + rnd(.08, .2), x = foot.x + s * .5; v.streak(new V(x, y, -.2), new V(x + s * h * rnd(.9, 1.4), y + .05, -.2), 'parry', .05, rnd(.2, .3)); }
-    for (let n = 0; n < 10; n++) v.D.emit(foot.x + rnd(-.4, .4), foot.y + .08, .3, n % 2 ? rnd(.05, .4) : Math.PI - rnd(.05, .4), rnd(3, 9), rnd(.02, .045), rnd(.25, .5), 'parry', 3, 2, 5);
+    v.dust(new V(foot.x, foot.y, 0), 12, {v: 7, size: .3});
+    for (const s of [1, -1]) for (let n = 0; n < 2; n++) { const y = foot.y + .07 + n * .12, x = foot.x + s * (.4 + n * .3); v.streak(new V(x, y, -.2), new V(x + s * h * rnd(.7, 1.2), y + .04, -.2), 'flare', .035, rnd(.16, .26)); }
   });
   // 音: 原作の録音の成分（低い当たり + 2.5〜5 kHz の長い金属の響き）に近くなる重ね方
   sound('bash', {v: .55, rate: .9}); sound('shatter', {v: .7, rate: .9}); sound('triple', {v: .8}); sound('crit', {v: .35});
