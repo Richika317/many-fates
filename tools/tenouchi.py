@@ -12,6 +12,7 @@ def ali(a,b):
 R0={k:M(v) for k,v in J['rest'].items()};fr=n_(R0['handR'][:3,3]-R0['foreR'][:3,3]);FL=np.linalg.inv(R0['handR'][:3,:3])@fr   # 手の骨から見た、まっすぐな時の前腕の向き
 HC=np.linalg.inv(R0['head'][:3,:3])@np.array([0,.09,.03]) if 'head' in R0 else np.array([0,.09,.03])   # 頭の骨から見た顔のまん中。ひじと前腕を顔の前に置かない
 PS=np.arange(-360,361,8.);SG=np.arange(-84,85,12.);ROLLOK={'jab1','jab2','jab3','jab4','dspecial'}
+FRONT={'utilt'}   # 戻りで、ひじを体の前へ通す技（背中を通すとマントを突き抜ける）
 out={};bad=[]
 def solve(id,O,hits,total):
     n=len(O);T=[o['t'] for o in O];m=[{k:M(a) for k,a in zip(B,o['m'])} for o in O];off=[np.array([o['x'],o['y'],0]) for o in O]
@@ -33,7 +34,7 @@ def solve(id,O,hits,total):
                 if np.linalg.norm(th)>.15 and sb>.15: tw=np.degrees(np.arctan2(np.cross(n_(ref),n_(th))@f,n_(ref)@n_(th)))
                 lo=ch.T@(E2-c0);inb=max(0,.11-np.hypot(lo[0]/1.25,lo[2])) if -.3<lo[1]<.32 else 0
                 face=max(0,.20-np.linalg.norm(E2-hd))+max(0,.17-np.linalg.norm((E2+Hn)/2-hd))
-                BD[i,p,q]=bend;C[i,p,q]=(max(0,bend-90)/14)**2*(1 if on else .5)+(max(0,bend-58)/45)**2*.5+(max(0,abs(tw)-85)/45)**2*min(1,sb*1.6)*.6+(sg/70)**2*.35+inb*40+(max(0,-lo[2]-.10)/.08)**2*(.15 if on else .8)+face*30+(far/.03)**2*2
+                BD[i,p,q]=bend;C[i,p,q]=(max(0,bend-90)/14)**2*(1 if on else .5)+(max(0,bend-58)/45)**2*.5+(max(0,abs(tw)-85)/45)**2*min(1,sb*1.6)*.6+(sg/70)**2*.35+inb*40+((max(0,-lo[2]-.07)/.06*max(0,min(1,(.34-abs(lo[0]))/.10)))**2*(.15 if on else 3.) if id.split()[0] in FRONT else (max(0,-lo[2]-.10)/.08)**2*(.15 if on else .8))+face*30+(far/.03)**2*2
         C[i]+=w[i]*(1-np.cos(np.radians(PS-want[i])))[:,None]
         if i<1 or i>=n-1: C[i]+=((PS/25)**2*3)[:,None]+((SG/25)**2*3)[None,:]
         # 1 周まわした形は元と同じ。終わりでは 0 と ±360 を同じに扱う
@@ -52,8 +53,10 @@ def solve(id,O,hits,total):
     print(f"{id:9} こぶし先 前{k0.mean():5.2f} 最小{k0.min():5.2f} → {k1.mean():5.2f} 最小{k1.min():5.2f} | 曲げ 前{BD[fast,z,y].max():4.0f} → {bd[fast].max():4.0f} 全体{bd.max():4.0f} | ψ {ps.min():4.0f}..{ps.max():4.0f} 1コマ{np.abs(np.diff(ps)).max():3.0f} 斬る間{max([abs(ps[i]-ps[i-1]) for i in fast if i] or [0]):3.0f} | ひじ {sg.min():3.0f}..{sg.max():3.0f}")
     full=[0]*(T[0]-1);return [full+[int(round(x)) for x in ps],full+[int(round(x)) for x in sg]]
 if __name__=='__main__':
+    import sys;ONLY=sys.argv[1:]   # 技の名前を並べると、その技だけ計算して結果を見せる（表は書かない）
     for id,d in J['res'].items():
-        if id in ROLLOK: continue
+        if (id not in ONLY) if ONLY else (id in ROLLOK): continue
         out[id]={s:solve(id+' '+s,d[s],d['hits'],d['total']) for s in 'rl'}
+    if ONLY: sys.exit(json.dump(out,open('/tmp/te_out.json','w')))
     o=',\n'.join(f"  {k}: {{r: {json.dumps(v['r'],separators=(',',':'))}, l: {json.dumps(v['l'],separators=(',',':'))}}}" for k,v in out.items())
     open(os.path.join(os.path.dirname(__file__),'../js/view/tenouchi_hyo.js'),'w').write('// tools/tenouchi.py が書いた表。技: {r: 右向き, l: 左向き} = [手の回し（度）, ひじの回し（度）]。1 コマ目から\nexport const HYO = {\n'+o+'\n};\n')

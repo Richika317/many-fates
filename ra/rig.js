@@ -185,7 +185,9 @@ export class Rig{
       this.clip={T,J,S,t:0,end:T[T.length-1],BL:p.BL||0};if(p.BL)for(const n in J)J[n][0]=J[n][0].slice()}
     for(const n in this.j){const v=p[n]||(name!=='idle'&&q[n])||0;const t=this.j[n].t;t[0]=v?v[0]:0;t[1]=v?v[1]||0:0;t[2]=v?v[2]||0:0;if(rate>=99){const j=this.j[n];for(let i=0;i<3;i++){j.c[i]=t[i];j.v[i]=0}}}
     this.yt=p.Y||0;this.twt=p.T||0;this.gt=p.G||0;this.rt=(p.R||0)*D;this.mt=p.M||[0,0];this.cl=p.C?p.C.slice():null;this.ct=0;this.nx=p.N?{...p.N}:null}
-  update(dt,{speed=0,air=0,free=true,look=null,vel=null,turn=0,ground=false,cloth=true}={}){
+  // 布: 腕・手・足の最後の形が決まったあとに呼ぶ（late のとき）。先に動かすと、布は決まる前の腕をよけてしまい、腕が突き抜ける
+  drape(){const p=this.pend;if(!p)return;this.pend=null;this.k.cape.step(p[0],p[1],p[2]);if(this.k.fusa)this.k.fusa.update(p[0])}
+  update(dt,{speed=0,air=0,free=true,look=null,vel=null,turn=0,ground=false,cloth=true,late=false}={}){
     if(this.nx&&(this.nx.t-=dt)<=0){const q=this.nx;this.pose(q.n,q.r||10)}   // 振り抜き→戻し を自動でつなぐ
     if(this.cl){this.ct+=dt;while(this.cl.length&&this.ct>=this.cl[0][0]){const [d,r,o]=this.cl.shift();this.ct-=d;this.rate=r;for(const n in o){if(n==='M')this.mt=o.M;else if(n==='G')this.gt=o.G;else if(n==='T')this.twt=o.T;else if(n==='Y')this.yt=o.Y;else if(this.j[n]){const t=this.j[n].t,v=o[n];t[0]=v[0];t[1]=v[1]||0;t[2]=v[2]||0}}}}
     this.mo=this.mo||[0,0];for(const i of [0,1])this.mo[i]+=((this.mt?.[i]||0)-this.mo[i])*Math.min(1,dt*this.rate*.8);
@@ -264,6 +266,6 @@ export class Rig{
     for(let i=0;i<6;i++){const o=this.n['book'+i];if(!o)break;const q=T*.6+i*Math.PI/3,r=this.bookR||.8;o.position.set(Math.cos(q)*r,1.05+Math.sin(T*1.5+i*1.7)*.2,Math.sin(q)*r);o.rotation.set(.3,-q+1.57,0)}
     if(this.spin){this.spinA=(this.spinA||0)+this.spin*(Math.abs(this.spin)>99?D:1)*dt;if(hp&&!G)hp.rotation.y+=this.spinA}else this.spinA=0;
     if(G&&this.k.root.parent){fumi(this,ground,dt);ryoute(this)}
-    if(this.k.cape){this.cdt=(this.cdt||0)+dt;if(cloth){this.k.cape.step(this.cdt,vel,turn);if(this.k.fusa)this.k.fusa.update(this.cdt);this.cdt=0}}   // 布は重いので, 細かく刻む振りの間も 1 コマに 1 回だけ
+    if(this.k.cape){this.cdt=(this.cdt||0)+dt;if(cloth){if(late&&this.warm)this.pend=[this.cdt,vel&&{...vel},turn];else{this.warm=1;this.k.cape.step(this.cdt,vel,turn);if(this.k.fusa)this.k.fusa.update(this.cdt)}this.cdt=0}}   // 布は重いので, 細かく刻む振りの間も 1 コマに 1 回だけ
   }
 }

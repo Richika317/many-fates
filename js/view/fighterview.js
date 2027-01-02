@@ -281,7 +281,7 @@ export class FighterView {
     const S = STRIDE[f.char], sp = f.st === 'dash' ? Math.abs(f.vx) * S.dash : Math.min(S.walkMax, Math.abs(f.vx) * S.walk), step = f.st === 'dash' && f.t < DASH_INIT, free = (f.st === 'idle' || f.st === 'dash') && !step;
     if (step) this.rig.ph = Math.PI * 1.02;   // 走り出しの最後に着く左足から、走りの 1 歩目につなぐ
     const p = this.last || {x: f.x, y: f.y}, i = adt > 0 ? 1 / adt / 1000 : 0, c = THREE.MathUtils.clamp;
-    const opt = {speed: free ? sp : 0, air: f.ground ? 0 : -f.vy * .06, free, ground: (LG ? LG.u > .7 : f.ground) && !this.body,
+    const opt = {late: !(f.st === 'attack' && f.move === 'jab4' && f.char === 'astral'), speed: free ? sp : 0, air: f.ground ? 0 : -f.vy * .06, free, ground: (LG ? LG.u > .7 : f.ground) && !this.body,
       vel: {f: c((f.x - p.x) * i * f.face, -12, 15), s: 0, u: c((f.y - p.y) * i, -14, 12), up: this.lift = c((this.lift || 0) + (f.st === 'air' && (f.help || f.ff) && f.vy < -60 || f.st === 'attack' && f.move === 'dair' && !f.ground && f.vy < -60 ? 4 : -5) * adt, 0, 1)}, turn: 0};
     // ヒットストップ中: 受けた側は体が折れるところまで一気に動いて止まり、当てた側はごくゆっくり振り抜き続ける
     let rdt = f.st === 'frozen' && f.t > 3 ? 0 : adt; if (frozen) { if (this.snap > 0) { rdt = Math.min(dt, this.snap); this.snap -= dt; } else rdt = f.st === 'attack' ? dt * .05 : 0; }
@@ -297,7 +297,7 @@ export class FighterView {
     const mv = f.st === 'attack' && !LG ? MOVES[f.char][f.move] : null, swing = !!mv && !(f.move === 'downatk' && f.t > 23) && (mv.hits.some(h => !h.late && f.t >= h.f0 - (/^u/.test(f.move) ? 6 : f.move === 'getupatk' ? 1 : 3) && f.t <= h.f1 + 2) || (!!mv.shoot && mv.shoot.kind !== 'ember' && f.t >= mv.shoot.f - 4 && f.t <= mv.shoot.f + 4));
     const w = this.k.nodes.weaponR, tip = () => [w.localToWorld(new THREE.Vector3(0, 0, .25)), w.localToWorld(new THREE.Vector3(0, -.03, 1.12))];
     if (f.char === 'elfin' && f.st === 'attack') tintTrail(this.trail, ENCHANT[f.move] || 'staff');
-    if (swing && adt > 0) { const n = 8, sf = Math.min(1, adt * 60); for (let q = 1; q <= n; q++) { if (syn && syn.raw && this.rig.clip) this.rig.clip.t = Math.min(this.rig.clip.end, Math.max(0, f.t - sf + sf * q / n) / 60); opt.cloth = q === n; this.rig.update(adt / n, opt); this.blend.apply(adt / n); g.updateMatrixWorld(true); aimWeapon(this.k.nodes, f, f.t - sf + sf * q / n); if (q < n) { this.trail.push(1, ...tip(), adt / n); this.fadeIn(adt / n); } } this.trail.push(1, ...tip(), adt / n); this.fadeIn(adt / n); this.trail.update(1); fatten(this.trail); }
+    if (swing && adt > 0) { const n = 8, sf = Math.min(1, adt * 60); for (let q = 1; q <= n; q++) { if (syn && syn.raw && this.rig.clip) this.rig.clip.t = Math.min(this.rig.clip.end, Math.max(0, f.t - sf + sf * q / n) / 60); opt.cloth = q === n; this.rig.update(adt / n, opt); this.blend.apply(adt / n); g.updateMatrixWorld(true); aimWeapon(this.k.nodes, f, f.t - sf + sf * q / n); if (q < n) { this.trail.push(1, ...tip(), adt / n); this.fadeIn(adt / n); } } this.trail.push(1, ...tip(), adt / n); this.fadeIn(adt / n); this.trail.update(1); this.trail.fat = f.move === 'jab1' ? .62 : 0; fatten(this.trail); }   // 弱1段目: 刃が横を向いて過ぎるので、そのままだと光が糸になる
     else { this.rig.update(rdt, opt); this.blend.apply(adt); if (f.char === 'astral') { g.updateMatrixWorld(true); (this.heavy || (this.heavy = new Heavy(this.k.nodes, g))).update(f.st === 'dash' && !step && !frozen, adt); } g.updateMatrixWorld(true); this.settle(f, bodyT, adt); if (mv) aimWeapon(this.k.nodes, f, f.t); this.up = Math.max(0, Math.min(1, (this.up || 0) + (f.char === 'elfin' && (!LG && (UPRIGHT[f.st] || this.key === 'landK') || (f.move === 'uspecial' && f.st === 'attack' && f.t < 14)) ? 1 : -1) * adt * 12)); if (this.up > 0) holdUp(this.k.nodes, f.face, this.up); this.tin = 0; if (!frozen || f.st === 'hitstun' || f.st === 'tumble') { this.trail.update(0, ...tip(), f.st === 'hitstun' || f.st === 'tumble' ? dt * 3 : dt); fatten(this.trail); } }
     // 止まっていても生きて見せる: 4 秒の呼吸と、くり返しの読めない小さなゆれ。胸 → 肩 → 頭 → 手 と少しずつ遅れて伝わる
     { const on = this.aw = THREE.MathUtils.clamp((this.aw || 0) + ((f.st === 'idle' || this.key === 'landK') && !frozen && !edge ? 4 : -9) * dt, 0, 1); if (on > 0) { this.at = (this.at || f.slot * 1.7) + dt; alive(this.k.nodes, f.char, this.at, on * on * (3 - 2 * on)); } }
@@ -339,6 +339,7 @@ export class FighterView {
     this.tw1 = Math.max(0, Math.min(1, (this.tw1 || 0) + (this.key === 'teeter' ? 8 : -12) * dt)); if (this.key === 'teeter') { holdFoot(N, f, this.tw1); aimEdge(N, this.rig, f, this.tw1); }
     starsUpdate(this.stars, f.st === 'stun', N, f.face, frozen ? 0 : dt);
     if (!this.step) this.step = new Step(N); if (!frozen) this.step.update(f.y / 1000, PL && !lift && f.st === 'attack' && f.t > 1, adt); this.blend.keep(frozen || !adt || blendTime(f, this.key) === 0 ? 0 : .62 * Math.min(3, adt * 60), f.st === 'attack');
+    g.updateMatrixWorld(true); this.rig.drape();   // マント・腰の布・ふさは、体の形が全部決まってから（跳びこみ斬りの弱4段目だけは、元の順番のほうが布がきれいに広がる）
     this.lastFace = f.face; this.last = {x: f.x, y: f.y};
     this.freeze(f, dt);
     // 表情: 攻撃を受けている間・つかまれている間は、痛そうな顔になる

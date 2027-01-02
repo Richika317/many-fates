@@ -15,7 +15,7 @@ const base = o => o.userData.b0 || (o.userData.b0 = {p: o.position.clone(), q: o
 export function freeHand(n) { const o = n.weaponR; if (o && o.userData.b0) { o.position.copy(o.userData.b0.p); o.quaternion.copy(o.userData.b0.q); } }
 // rest: 休みの姿勢での、前腕から見た手の向き。w: 斜めに持つ強さ 0〜1
 export function turnHand(n, rest, ph, sw, k = 1) {
-  const o = n.weaponR; if (globalThis.__raw || !o || !n.handR || Math.abs(ph) + Math.abs(sw) + k < .02) return; base(o);
+  const o = n.weaponR; if (globalThis.__raw || !o || !n.handR || Math.abs(ph) + Math.abs(sw) + k < .02) { if (n.foreR) n.foreR.userData.tw = undefined; return; } base(o);
   o.localToWorld(G.set(0, 0, 0)); o.localToWorld(d.set(0, 0, 1)); d.sub(G).normalize(); n.handR.getWorldQuaternion(q0); n.handR.getWorldPosition(H); n.armR.getWorldPosition(S); o.getWorldQuaternion(wq);
   r.setFromAxisAngle(d, ph * D); q1.copy(r).multiply(q0); wq.premultiply(r); h.copy(H).sub(G).applyQuaternion(r);
   if (!n.handR.userData.fl) n.handR.userData.fl = n.handR.position.clone().normalize().applyQuaternion(r.copy(rest).invert()); const fl = n.handR.userData.fl;   // 手から見た、手首がまっすぐな時の前腕の向き
@@ -23,6 +23,9 @@ export function turnHand(n, rest, ph, sw, k = 1) {
   arm(); let left = SLIP * k; for (let i = 0; i < 2 && left > .5; i++) { u.copy(fl).applyQuaternion(q1); const b = u.angleTo(a) / D; if (b <= EASY) break; const x = Math.min(left, (b - EASY) * .9 * k); left -= x; u.cross(a).normalize(); r.setFromAxisAngle(u, x * D); q1.premultiply(r); h.applyQuaternion(r); arm(); }
   const set = () => { n.foreR.getWorldQuaternion(w); n.handR.quaternion.copy(w.invert().multiply(q1)); n.handR.updateMatrixWorld(true); }; set();
   // 手首のひねりの半分は前腕が受け持つ
-  n.foreR.getWorldQuaternion(r); r.multiply(rest).invert().premultiply(q1); let t = 2 * Math.atan2(r.x * a.x + r.y * a.y + r.z * a.z, r.w); if (t > Math.PI) t -= 2 * Math.PI; if (t < -Math.PI) t += 2 * Math.PI; turn(n.foreR, r.setFromAxisAngle(a, t * .5)); set();
+  n.foreR.getWorldQuaternion(r); r.multiply(rest).invert().premultiply(q1); let t = 2 * Math.atan2(r.x * a.x + r.y * a.y + r.z * a.z, r.w); if (t > Math.PI) t -= 2 * Math.PI; if (t < -Math.PI) t += 2 * Math.PI;
+  // 半回転のあたりでは、右回りと左回りが 1 コマごとに入れかわる。前のコマと同じ回り方を続ける
+  const U = n.foreR.userData, t0 = U.tw; if (t0 !== undefined && Math.abs(t) > 1.9 && Math.abs(t0) > 1.9 && t * t0 < 0 && 2 * Math.PI - Math.abs(t) < 4.1) t += 2 * Math.PI * Math.sign(t0); U.tw = t;
+  turn(n.foreR, r.setFromAxisAngle(a, t * .5)); set();
   o.parent.getWorldQuaternion(w); o.quaternion.copy(w.invert().multiply(wq)); o.position.copy(o.parent.worldToLocal(G)); o.updateMatrixWorld(true);   // 剣は動かさない
 }

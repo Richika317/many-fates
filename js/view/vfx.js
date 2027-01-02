@@ -201,7 +201,7 @@ const FAT = .34;
 export function fatten(trail) {
   const {n, a, o} = trail; for (let i = 0; i < n; i++) {
     const age = o[i * 2]; if (age <= .01) continue; const p = Math.max(0, i - 1) * 6, q = Math.min(n - 1, i + 1) * 6, k = i * 6; let tx = a[p + 3] - a[q + 3], ty = a[p + 4] - a[q + 4]; const L = Math.hypot(tx, ty); if (L < 1e-4) continue; tx /= L; ty /= L;
-    let nx = -ty, ny = tx; if (ny > 0 || (ny === 0 && nx > 0)) { nx = -nx; ny = -ny; } const w = (a[k] - a[k + 3]) * nx + (a[k + 1] - a[k + 4]) * ny, need = FAT * Math.min(1, L * 14); if (Math.abs(w) >= need) continue;
+    let nx = -ty, ny = tx; if (ny > 0 || (ny === 0 && nx > 0)) { nx = -nx; ny = -ny; } const w = (a[k] - a[k + 3]) * nx + (a[k + 1] - a[k + 4]) * ny, need = (trail.fat || FAT) * Math.min(1, L * 14); if (Math.abs(w) >= need) continue;
     const add = (w < -.12 ? -need : need) - w; a[k] += nx * add; a[k + 1] += ny * add;
   }
 }
