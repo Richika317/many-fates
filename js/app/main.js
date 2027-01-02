@@ -153,7 +153,7 @@ function celebrate() {
 function finish() {
   const win = winner(), state = final, why = state.timer <= 0 ? 'タイムアップ' : 'ゲームセット', list = order(), rank = f => win < 0 ? '-' : list.indexOf(f) + 1; victory.shown = true; bigname.hidden = true;
   const row = f => `<div class="rrow ${f.slot === win ? 'win' : ''}" style="--c:${SLOT_COLOR[f.slot]}"><span class="rk">${rank(f)}</span><img src="./img/fc_${f.char}.webp" alt=""><div class="rn"><b>${nameOf(f.slot)}</b>${CHARS[f.char].name}</div>
-      <dl><dt>残りストック</dt><dd>${f.stocks}</dd><dt>撃墜された回数</dt><dd>${stats[f.slot].falls}</dd><dt>受けたダメージ</dt><dd>${(stats[f.slot].taken / 10).toFixed(1)}%</dd></dl></div>`;
+      <dl><dt>残り<wbr>ストック</dt><dd>${f.stocks}</dd><dt>撃墜<wbr>された回数</dt><dd>${stats[f.slot].falls}</dd><dt>受けた<wbr>ダメージ</dt><dd>${(stats[f.slot].taken / 10).toFixed(1)}%</dd></dl></div>`;
   showOverlay(`<div class="res ${win < 0 ? 'draw' : ''}" style="--c:${win >= 0 ? SLOT_COLOR[win] : '#f3d58a'}"><div class="rbg"></div>${dial()}
       <div class="rmain"><p class="why">${why}</p><h2>${win >= 0 ? `<small>${cfg.slots[win].kind === 'cpu' ? 'CPU' : nameOf(win)} の勝ち</small>${CHARS[state.fighters[win].char].name}` : '引き分け'}</h2>
       <div class="rrows">${list.map(row).join('')}</div>

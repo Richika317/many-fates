@@ -88,6 +88,8 @@ class Cloth{
     if(this.spun){const d=Q0.invert().premultiply(Q1);if(d.w<0)d.set(-d.x,-d.y,-d.z,-d.w);const s=Math.hypot(d.x,d.y,d.z),a=2*Math.atan2(s,d.w)/dt;if(s>1e-5&&a<60)om.set(d.x,d.y,d.z).multiplyScalar(Math.min(a,SPIN.max)/s).applyQuaternion(Qi);else om.set(0,0,0)}else{om.set(0,0,0);this.spun=1}Q0.copy(Q1);
     wd.set(0,vf.u,0).applyQuaternion(Qi);const rolled=Math.min(1,Math.max(0,(1+gd.y)*1.6)),ff=1-rolled*.7,wy2=om.y*om.y,rl=Math.hypot(om.x,om.z),puff=this.d.k===0?Math.min(rl*rl*.42,SPIN.puff):0,up0=this.d.k===0?(vf.up||0):0;   // up0: 速く落ちる間、マントを真上へ流す（0〜1。原作の尻もち落下・急降下）
     om.x*=.25;om.z*=.25;   // puff: 前宙のとき、マントは背中から離れてふくらむ
+    // 顔よけ: 落ちていてマントが頭の高さより上へ流れるとき、画面の手前に回って顔を隠さないよう、頭の向こう側を通す
+    const HD=up0>0&&rolled<.3&&k.nodes&&k.nodes.head,hp=this.hp||(this.hp=V()),cd=this.cd||(this.cd=V());if(HD){HD.updateWorldMatrix(true,false);hp.setFromMatrixPosition(HD.matrixWorld).applyMatrix4(this.F);cd.set(0,0,1).applyQuaternion(Qi)}
     const U0=2.2+sp,wf=2*Math.PI*.2*U0/(.55+.06*sp),wk=2*Math.PI*.2*(1.1+sp)/.95,wl0=Math.hypot(vf.s,vf.f+.6)||1,px=(vf.f+.6)/wl0,pz=-vf.s/wl0,KA=Math.min(8,.55+.13*sp*sp)*(this.d.bn?SWAY.hair:this.d.box?SWAY.skirt:SWAY.cape)*ff,mt=this.d.bn?LAG:0;   // 波の進みは足していく（速さが変わっても、波がとばない）
     for(let it=0;it<n;it++){this.t+=h;this.w1=(this.w1||0)+wf*h;this.w2=(this.w2||0)+wf*1.55*h;this.w3=(this.w3===undefined?this.d.k*1.7:this.w3)+wk*h;const T=this.t,W1=this.w1,W2=this.w2,W3=this.w3,k0=(it+1)/n;this.side();for(const s of this.B){s.A.lerpVectors(s.A0,s.A1,k0);s.B.lerpVectors(s.B0,s.B1,k0)}
       for(let r=0;r<NR;r++)for(let c=0;c<NC;c++){const i=id(r,c),p=this.p[i],v=this.v[i];this.o[i].copy(p);if(!r)continue;
@@ -106,6 +108,7 @@ class Cloth{
         for(let i=NC;i<N;i++){const p=this.p[i],t=this.p[i%NC];{const x=p.x-t.x,y=p.y-t.y,z=p.z-t.z,d=x*x+y*y+z*z,l=this.L[i];if(d>l*l){const f=l/Math.sqrt(d);p.x=t.x+x*f;p.y=t.y+y*f;p.z=t.z+z*f}}
           if(j>1&&!this.d.free){const t=Math.min(1,Math.max(0,(p.y-SP.A.y)/((SP.B.y-SP.A.y)||1e-3))),ox=SP.A.x+(SP.B.x-SP.A.x)*t,oz=SP.A.z+(SP.B.z-SP.A.z)*t,z=(p.x-ox)*fw.x+(p.z-oz)*fw.z,mz=Math.max(-.05,this.zr[i])+.03;if(z>mz){p.x-=fw.x*(z-mz)*.6;p.z-=fw.z*(z-mz)*.6}const my=this.p[i%NC].y+.03+(.05+sp*.012+up0*this.L[N-1]*.95)*i/N;if(p.y>my)p.y-=(p.y-my)*.5}
           if(j>2)for(let e=0;e<BL;e++){const s=BS[e];if(s.w&&k.laid)continue;const R=s.q[i],A=s.A,B=s.B,X=B.x-A.x,Y=B.y-A.y,Z=B.z-A.z,ll=X*X+Y*Y+Z*Z;let x=p.x-A.x,y=p.y-A.y,z=p.z-A.z;const u=ll>1e-8?Math.min(1,Math.max(0,(x*X+y*Y+z*Z)/ll)):0;x-=X*u;y-=Y*u;z-=Z*u;const D=x*x+y*y+z*z;if(D<R*R){const d=Math.sqrt(D);let f;if(d<1e-5){x=0;y=0;z=-1;f=R}else f=R/d;p.x=A.x+X*u+x*f;p.y=A.y+Y*u+y*f;p.z=A.z+Z*u+z*f}}}
+        if(HD)for(let i=NC*2;i<N;i++){const p=this.p[i],y=p.y-hp.y+.04;if(y<=0)continue;const x=p.x-hp.x,z=p.z-hp.z,t=x*cd.x+z*cd.z,sx=x-cd.x*t,sz=z-cd.z*t,w=Math.min(1,y/.12)*Math.min(1,up0*3)*Math.min(1,Math.max(0,(.42-Math.hypot(sx,sz))/.14)),e=(t+.10)*w*.5;if(e>0){p.x-=cd.x*e;p.z-=cd.z*e}}
         if(this.under&&j>2)this.above(j===3);if(this.sk&&j>2)this.over(j===3);if(j>3)this.arms()}
       for(let i=NC;i<N;i++)this.v[i].subVectors(this.p[i],this.o[i]).multiplyScalar(1/h)}
     for(const s of this.B){s.A0.copy(s.A1);s.B0.copy(s.B1)}
