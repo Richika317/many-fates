@@ -349,9 +349,9 @@ export class FighterView {
     // 無敵中は点滅、被弾時は白く光る
     this.flashT = Math.max(0, this.flashT - dt);
     // 回避で攻撃が当たらない間は、青白く光る
-    const ghost = intangible(f), dizzy = f.st === 'stun', am = mv && mv.armor && f.t >= mv.armor.f0 && f.t <= mv.armor.f1, sh = this.k.shared; sh.flashC.value.set(this.glow > 0 ? '#ffe98a' : f.st === 'held' ? '#fff07a' : am ? '#fff6d0' : f.st === 'frozen' ? '#a8dcff' : dizzy ? '#ffe27a' : f.inv > 0 || ghost ? '#bfe4ff' : '#ffffff');
+    const ghost = intangible(f), dizzy = f.st === 'stun', am = mv && mv.armor && f.t >= mv.armor.f0 && f.t <= mv.armor.f1, sh = this.k.shared; sh.flashC.value.set(this.glow > 0 ? '#fff3b4' : f.st === 'held' ? '#fff07a' : am ? '#fff6d0' : f.st === 'frozen' ? '#a8dcff' : dizzy ? '#ffe27a' : f.inv > 0 || ghost ? '#bfe4ff' : '#ffffff');
     if (EN && this.ent < 20) sh.flashC.value.set('#fff3bf');
-    sh.flash.value = EN && this.ent < 20 ? enterGlow(this.ent) : this.flashT > 0 ? .25 + .17 * this.flashK : this.glow > 0 ? this.glow : f.st === 'held' ? (state && state.frame % 8 < 4 ? .24 : 0) : am ? (f.t % 6 < 3 ? .3 : .08) : f.st === 'frozen' ? .3 : ghost ? .26 : dizzy ? 0 : f.inv > 0 ? (Math.floor(f.inv / 5) % 2 ? .45 : 0) : 0;
+    sh.flash.value = EN && this.ent < 20 ? enterGlow(this.ent) : this.flashT > 0 ? .25 + .17 * this.flashK : this.glow > 0 ? this.glow * .62 : f.st === 'held' ? (state && state.frame % 8 < 4 ? .24 : 0) : am ? (f.t % 6 < 3 ? .3 : .08) : f.st === 'frozen' ? .3 : ghost ? .26 : dizzy ? 0 : f.inv > 0 ? (Math.floor(f.inv / 5) % 2 ? .45 : 0) : 0;
   }
   // 札の文字を変える（CPU のときなど）
   // スミア: 振りの途中、当たる直前の 2 コマだけ腕と武器を長くのばす。当たり判定は、のばさない長さで測る（tools/blades.mjs は __still を立てる）

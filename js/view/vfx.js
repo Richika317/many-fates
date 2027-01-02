@@ -86,19 +86,19 @@ const PN = 1100;
 class Dots {
   constructor(scene) {
     this.i = 0; this.live = 0; const g = new THREE.InstancedBufferGeometry(); g.index = QUAD.index; g.setAttribute('position', QUAD.attributes.position); g.setAttribute('uv', QUAD.attributes.uv);
-    const A = (n, k) => { const a = new Float32Array(PN * k); g.setAttribute(n, new THREE.InstancedBufferAttribute(a, k).setUsage(THREE.DynamicDrawUsage)); return a; }; this.P = A('iP', 4); this.R = A('iR', 4); this.C = A('iC', 4); this.D = A('iD', 3); g.instanceCount = PN; this.S = new Float32Array(PN * 8);
+    const A = (n, k) => { const a = new Float32Array(PN * k); g.setAttribute(n, new THREE.InstancedBufferAttribute(a, k).setUsage(THREE.DynamicDrawUsage)); return a; }; this.P = A('iP', 4); this.R = A('iR', 4); this.C = A('iC', 4); this.D = A('iD', 3); g.instanceCount = PN; this.S = new Float32Array(PN * 8); this.F = new Float32Array(PN).fill(-99);
     this.m = new THREE.Mesh(g, new THREE.ShaderMaterial({transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
       vertexShader: 'attribute vec4 iP,iR,iC;attribute vec3 iD;varying vec2 p;varying vec4 c;varying vec3 d;varying float s;void main(){p=position.xy;c=iC;d=iD;s=iR.w;float a=iR.x,q=cos(a),n=sin(a);vec2 v=position.xy*vec2(iR.y,iR.z)*(iP.w>0.?1.:0.);vec4 m=viewMatrix*vec4(iP.xyz,1.);m.xy+=vec2(q*v.x-n*v.y,n*v.x+q*v.y);gl_Position=projectionMatrix*m;}',
       fragmentShader: 'varying vec2 p;varying vec4 c;varying vec3 d;varying float s;void main(){float a=0.,h=0.,o=.3;if(s<.5){float w=(1.-abs(p.x))*(p.x>0.?1.:.55),v=clamp((w-abs(p.y))/max(w,.02),0.,1.);a=smoothstep(0.,.5,v);h=smoothstep(.35,.9,v);}else if(s<1.5){float r=length(p);a=max(exp(-abs(p.y)*26.)*(1.-abs(p.x)),exp(-abs(p.x)*26.)*(1.-abs(p.y)));a=max(a,exp(-r*r*26.));a*=1.-smoothstep(.85,1.,r);h=smoothstep(.35,.9,a);o=.1;}else if(s<2.5){float r=length(p);a=exp(-r*r*5.)*(1.-smoothstep(.75,1.,r));h=exp(-r*r*16.);o=.25;}else{float r=abs(p.x)+abs(p.y);a=1.-smoothstep(.9,1.,r);h=p.x+p.y>0.?.75:.15;o=.9;}a*=c.a;if(a<.004)discard;gl_FragColor=vec4(mix(d,c.rgb,h)*a,a*o);}'})); this.m.frustumCulled = false; this.m.renderOrder = 7; scene.add(this.m);
   }
   // shape: 0 針 1 きらめき 2 火の粉 3 かけら
-  emit(x, y, z, a, v, size, life, pal, shape, g = 16, drag = 4) {
-    const i = this.i = (this.i + 1) % PN, S = this.S, o = i * 8, [c0, c1] = CP(pal); this.P[i * 4] = x; this.P[i * 4 + 1] = y; this.P[i * 4 + 2] = z; this.P[i * 4 + 3] = 1; S[o] = Math.cos(a) * v; S[o + 1] = Math.sin(a) * v; S[o + 2] = life; S[o + 3] = life; S[o + 4] = size; S[o + 5] = g; S[o + 6] = drag; S[o + 7] = Math.random() * 6.28; this.R[i * 4 + 3] = shape;
+  emit(x, y, z, a, v, size, life, pal, shape, g = 16, drag = 4, floor = -99) {
+    const i = this.i = (this.i + 1) % PN, S = this.S, o = i * 8, [c0, c1] = CP(pal); this.F[i] = floor; this.P[i * 4] = x; this.P[i * 4 + 1] = y; this.P[i * 4 + 2] = z; this.P[i * 4 + 3] = 1; S[o] = Math.cos(a) * v; S[o + 1] = Math.sin(a) * v; S[o + 2] = life; S[o + 3] = life; S[o + 4] = size; S[o + 5] = g; S[o + 6] = drag; S[o + 7] = Math.random() * 6.28; this.R[i * 4 + 3] = shape;
     this.C[i * 4] = c0.r; this.C[i * 4 + 1] = c0.g; this.C[i * 4 + 2] = c0.b; this.D[i * 3] = c1.r; this.D[i * 3 + 1] = c1.g; this.D[i * 3 + 2] = c1.b;
   }
   update(dt) {
     let n = 0; const {P, R, C, S} = this; for (let i = 0; i < PN; i++) { if (P[i * 4 + 3] <= 0) continue; const o = i * 8; if ((S[o + 2] -= dt) <= 0) { P[i * 4 + 3] = 0; continue; } n++;
-      const e = Math.exp(-dt * S[o + 6]); S[o] *= e; S[o + 1] = S[o + 1] * e - S[o + 5] * dt; P[i * 4] += S[o] * dt; P[i * 4 + 1] += S[o + 1] * dt; const k = S[o + 2] / S[o + 3], sh = R[i * 4 + 3], z = S[o + 4], v = Math.hypot(S[o], S[o + 1]);
+      const e = Math.exp(-dt * S[o + 6]); S[o] *= e; S[o + 1] = S[o + 1] * e - S[o + 5] * dt; P[i * 4] += S[o] * dt; P[i * 4 + 1] += S[o + 1] * dt; if (P[i * 4 + 1] < this.F[i] && S[o + 1] < 0) { P[i * 4 + 1] = this.F[i]; const hit = S[o + 1] < -2; S[o + 1] *= hit ? -.5 : 0; S[o] *= hit ? .8 : .5; } const k = S[o + 2] / S[o + 3], sh = R[i * 4 + 3], z = S[o + 4], v = Math.hypot(S[o], S[o + 1]);
       if (sh < .5) { R[i * 4] = Math.atan2(S[o + 1], S[o]); R[i * 4 + 1] = z * (1.2 + v * .55); R[i * 4 + 2] = z * .55 * Math.sqrt(k); C[i * 4 + 3] = Math.min(1, k * 2.2); }
       else if (sh < 1.5) { const f = .45 + .55 * Math.abs(Math.sin(S[o + 7] + S[o + 2] * 21)); R[i * 4] = .0; R[i * 4 + 1] = R[i * 4 + 2] = z * f * (.35 + .65 * Math.sin(Math.min(1, k * 1.2) * 1.57)); C[i * 4 + 3] = Math.min(1, k * 2); }
       else if (sh < 2.5) { R[i * 4 + 1] = R[i * 4 + 2] = z * (.5 + .5 * k); C[i * 4 + 3] = Math.min(1, k * 1.8) * (.6 + .4 * Math.sin(S[o + 7] + S[o + 2] * 30)); }
@@ -139,6 +139,13 @@ export class Vfx {
     for (let i = 0; i < 8 + pow * 30; i++) this.D.emit(q.x, q.y, q.z, ang + rnd(-1, 1) * (i % 4 ? .8 : 2.6), rnd(4, 17) * (.45 + pow), rnd(.010, .024) * (.8 + pow * .5), rnd(.16, .5), pal, 0);
     this.glitter(q, 4 + pow * 16 | 0, .25 + .35 * pow, pal, {v: 3});
     if (pow > .6) { this.quad('streak', 'light', q, s * 2.2, .10, ang, .22, null, 8); for (let i = 0; i < 8; i++) { const a = ang + rnd(-.45, .45), v = rnd(3, 11) * pow; this.puff(q.clone().add(new V3(Math.cos(a) * .3, Math.sin(a) * .3, -.4)), {v: [Math.cos(a) * v, Math.sin(a) * v], size: rnd(.22, .44), life: rnd(.35, .65)}); } }
+  }
+  // はねる火花: 重い粒が落ちて、床で 1〜2 回はねて転がる（10の試練 58章と同じ 反発 0.5）。floor: 下にある床の高さ
+  bounce(p, ang, n, v, pal, floor) { for (let i = 0; i < n; i++) this.D.emit(p.x, p.y, p.z + rnd(-.1, .2), ang + rnd(-.9, .9), v * rnd(.45, 1.1), rnd(.013, .024), rnd(.55, 1.05), i % 3 ? pal : 'light', 0, 21, .5, floor + .02); }
+  // 渦を巻いて集まる光: 粒がらせんを描き、近づくほど速く回って at() に吸いこまれる（r = r0·e^(-k·角度)）
+  gather(at, n, r, pal, {life = .42, turn = .8, spin = 1, size = 1} = {}) {
+    const L = [], c = at(), D = this.D; for (let j = 0; j < n; j++) { const a = rnd(0, 6.28), q = r * rnd(.6, 1.1), l = life * rnd(.75, 1.1); D.emit(c.x + Math.cos(a) * q, c.y + Math.sin(a) * q, c.z, a, 0, (j % 2 ? rnd(.012, .020) : rnd(.040, .065)) * size, l, j % 3 ? pal : 'light', j % 2 ? 0 : 2, 0, 0); const i = D.i; L.push({i, a, q, l, id: D.S[i * 8 + 7], t: 0}); }
+    const g = new THREE.Object3D(); this.add(g, life * 1.15, (_, dt) => { if (!(dt > 0)) return; const c = at(); for (const e of L) { const o = e.i * 8; if (D.S[o + 7] !== e.id || D.P[e.i * 4 + 3] <= 0) continue; e.t += dt; const u = Math.min(1, e.t / e.l), w = u * u * (1.6 - .6 * u), th = e.a + spin * turn * 6.28 * w, R = e.q * Math.exp(-3.2 * w); D.S[o] = (c.x + Math.cos(th) * R - D.P[e.i * 4]) / dt; D.S[o + 1] = (c.y + Math.sin(th) * R - D.P[e.i * 4 + 1]) / dt; } });
   }
   // 火花 1 本
   spark(p, a, v, pal) { this.D.emit(p.x, p.y, p.z, a, v, rnd(.011, .024), rnd(.2, .5), pal, 0); if (Math.random() < .25) this.D.emit(p.x, p.y, p.z, a, v * .5, rnd(.05, .10), rnd(.25, .55), pal, 1, 3, 3); }

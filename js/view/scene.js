@@ -2,6 +2,7 @@
 import {gamen} from '../../ra/cel2.js';
 import * as THREE from 'three';
 import {FOV, follow} from './camera.js';
+import {Warp} from './yugami.js';
 
 
 
@@ -42,7 +43,7 @@ export function createScene(canvas) {
   sun.shadow.bias = -.0006; sun.shadow.normalBias = .04;
   scene.add(hemi, sun);
   const cam = {x: 0, y: 4, d: 30, ready: false};
-  const glow = new Glow(renderer);
+  const glow = new Glow(renderer), warp = new Warp(renderer, camera);
   function resize() {
     const w = innerWidth, h = innerHeight, dp = devicePixelRatio || 1, pr = Math.max(.6, Math.min(2, dp < 1.4 ? dp * 1.5 : dp) * out.q);   // 画面より細かく描いて縮める。重いときは out.q を下げる
     renderer.setPixelRatio(pr); renderer.setSize(w, h, false); glow.size(w * pr | 0, h * pr | 0); gamen.value = h * pr / 2;   // 線が 1 画素より細くなる所を消す計算に使う
@@ -54,6 +55,6 @@ export function createScene(canvas) {
     follow(cam, fighters, dt, camera.aspect, tight);
     camera.position.set(cam.x, cam.y + cam.d * .035, cam.d); camera.lookAt(cam.x, cam.y, 0);
   }
-  const out = {q: 1, renderer, scene, camera, sun, hemi, resize, frameCamera, render: lit => { renderer.setRenderTarget(null); renderer.render(scene, camera); if (lit) glow.draw(scene, camera, 1); }, snap: () => { cam.ready = false; }};
+  const out = {q: 1, warp, renderer, scene, camera, sun, hemi, resize, frameCamera, render: lit => { renderer.setRenderTarget(null); renderer.render(scene, camera); if (lit) glow.draw(scene, camera, 1); warp.draw(); }, snap: () => { cam.ready = false; }};
   return out;
 }

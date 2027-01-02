@@ -30,7 +30,7 @@ const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls)
 const view = createScene($('cv')), controls = new Controls(), hud = new Hud(ui);
 const stages = Object.fromEntries(Object.keys(STAGES).map(id => [id, buildStage(view, STAGES[id], LOOKS[id])]));
 const showStage = id => { for (const k in stages) stages[k].group.visible = k === id; lightStage(view, LOOKS[id]); };
-const fx = new FxView(view.scene);
+const fx = new FxView(view.scene); fx.warp = view.warp;
 const size = () => { const s = view.resize(); fx.resize(s.h, s.pr); }; addEventListener('resize', size); size();
 
 // 参加する人数（2〜4）と、枠ごとの設定。kind: human = 人が操作 / cpu = コンピューター、lv: CPU の強さ 1〜9
@@ -228,7 +228,7 @@ const between = (f, i, k) => {
 };
 function renderFn(dt, k = 0) {
   // 重いパソコンでは、描く細かさを自動で少しずつ下げる
-  if (dt > 0 && dt < .2 && mode === 'fight') { ema += (dt * 1000 - ema) * .04; slow = ema > 21 ? slow + 1 : 0; if (slow > 80 && view.q > .5) { view.q *= .8; if (view.q < .7 && !lite) { lite = true; for (const k in stages) stages[k].lite(); } slow = 0; ema = 16.7; size(); } }
+  if (dt > 0 && dt < .2 && mode === 'fight') { ema += (dt * 1000 - ema) * .04; slow = ema > 21 ? slow + 1 : 0; if (slow > 80 && view.q > .5) { view.q *= .8; if (view.q < .7 && !lite) { lite = true; view.warp.off = true; for (const k in stages) stages[k].lite(); } slow = 0; ema = 16.7; size(); } }
   const sp = tr && mode === 'fight' && !paused ? tr.rate() : 1; if (sp < 1) k = tr.o.speed ? Math.min(1, tr.acc + k * sp) : 0;
   if (mode === 'end') k = slowK; else if (ema > 13.5 || mode !== 'fight') k = 0;
   dt = Math.min(dt, .05) * sp; if (tr && !tr.o.speed && sp) dt = 1 / 60; const wasPad = padPause; padMenu(); if (padPause === wasPad) menu.pad(); if (paused && mode === 'fight') dt = 0;
@@ -245,7 +245,7 @@ function renderFn(dt, k = 0) {
     const dc = window.__game.cam; if (dc) { view.camera.position.set(dc.x, dc.y + dc.d * .06, dc.d); view.camera.lookAt(dc.x, dc.y, 0); }   // 動作確認用の固定カメラ
   } else menu.camera(view, dt);
   fx.syncProjs(mode === 'menu' || victory ? null : state, performance.now() / 1000);
-  fx.update(mode === 'end' ? dt * 2.4 : dt, view.camera);   // 決着のスローの間も、光は長く残しすぎない
+  view.warp.step(dt); fx.update(mode === 'end' ? dt * 2.4 : dt, view.camera);   // 決着のスローの間も、光は長く残しすぎない
   view.render(!!victory || !!state && (fx.v.active || fx.projs.size > 0 || views.some(v => v.trail.m.visible)));
 }
 const loop = makeLoop({stepFn, renderFn, now: () => performance.now()});

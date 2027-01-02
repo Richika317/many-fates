@@ -1,0 +1,4 @@
+import test from 'node:test'; import assert from 'node:assert/strict';
+import {wave, MAX, Warp, LIFE} from '../js/view/yugami.js'; import * as THREE from 'three';
+test('ゆがみ: ずらす量は輪の幅の半分より小さく、広がりながら弱まって消える', () => { for (const s of [.02, .05, .12]) for (const k of [.3, .6, 1]) { let R = 0, a = 9; for (let e = 0; e <= 1.001; e += .1) { const v = wave(Math.min(1, e), k, s); assert.ok(v.a <= MAX + 1e-9 && v.a < v.w * .5); assert.ok(v.R > R); if (e > .35) assert.ok(v.a <= a + 1e-9); R = v.R; a = v.a; } assert.ok(wave(1, k, s).a < 1e-9); } });
+test('ゆがみ: 続けて当たっても重ならず、時間がたてば何も描かない', () => { const w = new Warp({}, new THREE.PerspectiveCamera()); assert.equal(w.draw(), false); w.go(new THREE.Vector3(1, 0, 0), 1); w.step(.1); w.go(new THREE.Vector3(5, 0, 0), 1); assert.equal(w.at.x, 1); for (let i = 0; i < 20; i++) w.step(1 / 60); assert.ok(w.t >= LIFE); assert.equal(w.draw(), false); });
