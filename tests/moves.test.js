@@ -45,7 +45,9 @@ test('弱攻撃はつなぎ時間以降にもう一度押すと次の段にな�
   run(f, m.jab2.cancel.f, 0); run(f, 1, ATTACK); assert.equal(f.move, 'jab3');
   run(f, m.jab3.cancel.f, 0); run(f, 1, ATTACK); assert.equal(f.move, 'jab4'); run(f, 14, 0); run(f, 1, ATTACK); assert.equal(f.move, 'jab4', '4 段目からはつながらない');
 });
-test('つなぎ時間より前に押しても次の段にならない', () => { const f = spawn(); run(f, 1, ATTACK); run(f, 2, 0); run(f, 1, ATTACK); assert.equal(f.move, 'jab1'); });
+test('つなぎ時間の少し前に押した分は覚えていて、つなぎ時間になったら次の段になる', () => { const f = spawn(), n = MOVES.astral.jab1.cancel.f; run(f, 1, ATTACK); run(f, 2, 0); run(f, 1, ATTACK); assert.equal(f.move, 'jab1'); run(f, n - 4, 0); assert.equal(f.move, 'jab1'); run(f, 2, 0); assert.equal(f.move, 'jab2'); });
+test('押しっぱなしでは、次の段にならない', () => { const f = spawn(); run(f, MOVES.astral.jab1.total - 1, ATTACK); assert.equal(f.move, 'jab1'); });
+test('1 秒に 6 回の連打でも、弱 4 段が全部つながる', () => { for (const me of ['astral', 'elfin']) for (const gap of [1100, 1500, 1800]) for (const n of [5, 6, 7, 8, 9, 10]) for (const w of [1, 3, 4]) { let s = createMatch({stage: 'summit', stocks: 3, players: [{char: me}, {char: 'elfin'}]}); Object.assign(s.fighters[0], {x: 0, face: 1}); Object.assign(s.fighters[1], {x: gap, face: -1}); const L = []; let bad = ''; for (let i = 0; i < 150 && !L.includes('jab4'); i++) { const v0 = s.fighters[1]; s = step(s, [i % n < w ? ATTACK : 0, L.length ? SHIELD : 0]); if (s.events.some(e => e.k === 'hit')) { if (L.length && v0.hitstun === 0) bad = 'とぎれた'; L.push(s.fighters[0].move); } } assert.equal(L.join() + bad, 'jab1,jab2,jab3,jab4', `${me} ${gap} ${n}コマごと`); } });
 test('方向を入れてしばらくしてから攻撃すると強攻撃', () => {
   let f = spawn(); run(f, 8, RIGHT); run(f, 1, RIGHT | ATTACK); assert.equal(f.move, 'ftilt');
   f = spawn(); run(f, 8, UP); run(f, 1, UP | ATTACK); assert.equal(f.move, 'utilt');

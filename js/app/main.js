@@ -21,6 +21,7 @@ import {dial} from './deco.js';
 import {createMenu, HELP} from './menu.js';
 import {createMusic} from './music.js';
 import {createOnline} from './online.js';
+import {Training} from './training.js';
 import {Victory} from '../view/victory.js';
 import {ENTRY, enterAt} from '../view/enter.js';
 
@@ -45,6 +46,9 @@ useProfiles();
 const music = createMusic(au, safeStorage);
 let sudden = false, next = null;
 let state = null, views = [], mode = 'menu', countdown = 0, paused = false, endT = 0, stats = [], slowK = 0, final = null, victory = null;
+let tr = null, keepT = null;   // トレーニング中だけ入る。keepT: 入る前の、対戦の設定
+const training = new Training(ui, {controls, sfx: (n, o) => au.sfx(n, o)});
+function onTrain(on) { if (on === !!cfg.training) return; cfg.training = on; if (on) { keepT = {count: cfg.count, kinds: cfg.slots.map(s => s.kind)}; cfg.count = 2; cfg.slots[0].kind = 'human'; cfg.slots[1].kind = 'cpu'; } else { cfg.count = keepT.count; keepT.kinds.forEach((k, i) => { cfg.slots[i].kind = k; }); keepT = null; } }
 const cache = new Map();   // スロットとキャラごとに、読み込んだ見た目を使い回す
 window.__game = {get net() { return net; }, get online() { return online; }, quick() { menu.screen = 'stage'; start(); }, get state() { return state; }, set state(s) { state = s; }, get mode() { return mode; }, cfg, controls, profiles};   // 動作確認用
 
@@ -68,23 +72,33 @@ const netbar = el('div', 'netbar', '<span></span><button>やめる</button>'), n
 const askQuit = () => { if (net && /^(count|fight|sudden|end)$/.test(mode)) showOverlay('<h2>試合をやめますか</h2><p>やめると、部屋からも出ます。試合は止まりません。</p><button data-a="go">続ける</button><button data-a="quit">やめる</button>', a => { overlay.hidden = true; if (a === 'quit') { net = null; online.quit(); restore(); toMenu('online'); } }); };
 // ポーズ（1 台で遊ぶとき）。Esc かコントローラーの右の小さいボタン。通信対戦は止められないので、やめるかどうかだけ聞く
 let padPause = false;
+// トレーニングの設定画面
+function trainMenu(focus) {
+  paused = true; showOverlay(training.html(), a => {
+    if (training.set(a, state)) { au.sfx('step', {v: .25}); if (a.startsWith('act:') || a.startsWith('lv:')) { cpus[1] = null; if (training.o.act !== 'human') controls.takeLost(); } trainMenu(a); return; }
+    paused = false; overlay.hidden = true; loop.reset(); document.activeElement?.blur(); if (a === 'place') placeBack(); else if (a !== 'go') toMenu(a); });
+  pause.go = () => overlay.querySelector('[data-a="go"]').click(); (overlay.querySelector(`[data-a="${focus}"]`) || overlay.querySelector('[data-a="go"]')).focus({preventScroll: true});
+}
+function placeBack() { state = training.d.place(state); before = null; fx.clear(); }
 function pause() {
-  if (net || paused || mode !== 'fight') return; paused = true; au.sfx('step', {v: .5});
+  if (net || paused || mode !== 'fight') return; if (tr) { au.sfx('step', {v: .5}); trainMenu(); return; } paused = true; au.sfx('step', {v: .5});
   const go = () => { paused = false; overlay.hidden = true; loop.reset(); document.activeElement?.blur(); };
   showOverlay(`<div class="pz"><h2>ポーズ</h2><p>${STAGES[cfg.stage].name}</p>${[['go', '続ける'], ['again', 'はじめからやり直す'], ['help', 'あそびかた'], ['chars', 'ファイター選択へ'], ['stage', 'ステージ選択へ']].map(([a, t], i) => `<button data-a="${a}" style="--n:${i}">${t}</button>`).join('')}</div>`, a => {
     if (a === 'go') go(); else if (a === 'again') { paused = false; start(); } else if (a === 'help') showOverlay(`<div class="help"><h3>あそびかた</h3>${HELP}<button data-a="x">とじる</button></div>`, () => { paused = false; pause(); }); else { paused = false; toMenu(a); } });
   pause.go = go;
 }
-addEventListener('keydown', e => { if (e.code !== 'Escape' || e.repeat || net || mode !== 'fight') return; e.preventDefault(); if (!paused) pause(); else if (overlay.querySelector('.pz')) pause.go(); });
-function padMenu() { let on = false; for (const i of controls.padList()) if (navigator.getGamepads()[i]?.buttons[9]?.pressed) on = true; if (on && !padPause && mode === 'fight' && !paused && !net) pause(); padPause = on; }
+addEventListener('keydown', e => { if (e.code !== 'Escape' || e.repeat || net || mode !== 'fight') return; e.preventDefault(); if (!paused) pause(); else if (overlay.querySelector('.pz,.tp')) pause.go(); });
+addEventListener('keydown', e => { if (!tr || paused || mode !== 'fight' || e.repeat) return; const a = tr.key(e.code); if (a && tr.act(a, state) === 'place') placeBack(); });
+let padBack = false;
+function padMenu() { let on = false, sel = false; for (const i of controls.padList()) { const b = navigator.getGamepads()[i]?.buttons; if (b?.[9]?.pressed) on = true; if (b?.[8]?.pressed) sel = true; } if (sel && !padBack && tr && mode === 'fight' && !paused) placeBack(); padBack = sel; if (on && !padPause && mode === 'fight' && !paused && !net) pause(); padPause = on; }
 netbar.querySelector('button').onclick = e => { e.currentTarget.blur(); askQuit(); };
 addEventListener('keydown', e => { if (e.code === 'Escape' && net && mode !== 'menu' && mode !== 'result') { if (overlay.hidden) askQuit(); else overlay.hidden = true; } });
-const menu = createMenu({online, ui, cfg, controls, profiles, useProfiles, players, au, music, view, stages, showStage, showOverlay, hideOverlay: () => { overlay.hidden = true; }, onStart: () => start()});
+const menu = createMenu({online, onTrain, ui, cfg, controls, profiles, useProfiles, players, au, music, view, stages, showStage, showOverlay, hideOverlay: () => { overlay.hidden = true; }, onStart: () => start()});
 overlay.remove(); ui.append(overlay);
 
 // ---- 試合 ----
 async function start() {
-  const N = net, stale = () => N !== net || (N && N.g !== N.room.info.g);
+  tr = null; training.hide(); const N = net, stale = () => N !== net || (N && N.g !== N.room.info.g);
   au.init(); endVictory();
   menu.hide(); overlay.hidden = true; netbar.hidden = !N; netwait.hidden = true; if (!MANUAL && !N) wake(cfg.count);
   showOverlay('<p class="load">読み込み中…</p>');
@@ -94,7 +108,7 @@ async function start() {
     for (let i = 0; i < cfg.count; i++) {
       const key = i + ':' + cfg.chars[i];
       if (!cache.has(key)) cache.set(key, await FighterView.create(view.scene, cfg.chars[i], i));
-      views.push(cache.get(key)); cache.get(key).setLabel(i, cfg.slots[i].kind === 'cpu' ? 'CPU' : nameOf(i));
+      views.push(cache.get(key)); cache.get(key).setLabel(i, cfg.training ? (i ? '相手' : '自分') : cfg.slots[i].kind === 'cpu' ? 'CPU' : nameOf(i));
     }
   } catch (e) {
     console.error(e); mode = 'menu'; if (N) { if (net === N) { net = null; online.quit(); restore(); toMenu('online'); } return; }
@@ -108,11 +122,12 @@ async function start() {
   }
   overlay.hidden = true;
   showStage(cfg.stage); stats = cfg.chars.map(() => ({taken: 0, falls: 0}));
-  cpus = players().map((p, i) => p.kind === 'cpu' ? new CpuLine(p.lv, (Math.random() * 1e9 | 0) + i, i, !MANUAL) : null);
-  state = createMatch({stage: cfg.stage, stocks: cfg.stocks, time: cfg.time, players: cfg.chars.map(c => ({char: c})), duel: cfg.chars.length === 2});
+  cpus = cfg.training ? [null, null] : players().map((p, i) => p.kind === 'cpu' ? new CpuLine(p.lv, (Math.random() * 1e9 | 0) + i, i, !MANUAL) : null);
+  state = createMatch({stage: cfg.stage, stocks: cfg.stocks, time: cfg.training ? 0 : cfg.time, players: cfg.chars.map(c => ({char: c})), duel: cfg.chars.length === 2});
   if (N) N.play = N.room.begin(0, state); before = null;
   setFine(cfg.chars.length > 2);   // 3 人以上のときは布の計算を軽くする
-  fx.views = views; fx.clear(); fx.warm(view); view.snap(); hud.start(state, players().map((p, i) => nameOf(i))); hud.box.classList.remove('fin');
+  fx.views = views; fx.clear(); fx.warm(view); view.snap(); hud.start(state, players().map((p, i) => cfg.training ? (i ? '相手' : '自分') : nameOf(i))); hud.box.classList.remove('fin', 'pre'); hud.box.classList.toggle('train', !!cfg.training);
+  if (cfg.training) { tr = training; state = tr.start(state); splash.hidden = true; sudden = false; mode = 'fight'; paused = false; for (const v of views) v.ent = undefined; hud.say(''); music.battle(cfg.stage); loop.reset(); return; }
   // 試合前: 対戦する 2 人とステージ名を見せてから、カウントに入る
   const who = nameOf;
   const side = i => `<div class="sp sp${i}" style="--c:${SLOT_COLOR[i]}"><img src="./img/cut_${cfg.chars[i]}.webp" alt=""><div class="spn"><b>${who(i)}</b>${CHARS[cfg.chars[i]].name}</div></div>`;
@@ -123,7 +138,7 @@ async function start() {
   sudden = false; mode = 'count'; countdown = INTRO + ENTRY + COUNT; for (const v of views) v.ent = -1; paused = false; loop.reset();
 }
 function endVictory() { bigname.hidden = true; if (victory) victory.end(); victory = null; }
-function toMenu(to = 'chars') { endVictory(); netbar.hidden = netwait.hidden = true; mode = 'menu'; overlay.hidden = true; splash.hidden = true; hud.hide(); for (const v of views) v.hide(); state = null; menu.show(to); music.menu(to); }
+function toMenu(to = 'chars') { endVictory(); tr = null; training.hide(); if (to === 'home' && cfg.training) onTrain(false); netbar.hidden = netwait.hidden = true; mode = 'menu'; overlay.hidden = true; splash.hidden = true; hud.hide(); for (const v of views) v.hide(); state = null; menu.show(to); music.menu(to); }
 // 決着のあと: 白い光で場面を切り替え、勝った人が勝ちポーズを取る。決まったところで成績を並べる
 const winner = () => { const r = final && result(final); return r && r.type === 'win' ? r.slot : -1; };
 const order = () => [...final.fighters].sort((a, b) => (b.slot === winner()) - (a.slot === winner()) || b.stocks - a.stocks || a.dmg - b.dmg);
@@ -149,7 +164,7 @@ function react(e, count = true, s = state) {
   if (e.k === 'hit') { if (count) stats[e.slot].taken += e.v; hud.hurt(e.slot, e.v); controls.rumble(pad, Math.min(1, .25 + e.v / 180), 90 + e.v); }
   else if (e.k === 'clash' || e.k === 'guard') controls.rumble(pad, .25, 70);
   else if (e.k === 'ko') {
-    stats[e.slot].falls++; hud.ko(e.slot); { const n = !sudden && scoreOf(s); if (n) hud.score(n); } controls.rumble(pad, 1, 420);
+    stats[e.slot].falls++; hud.ko(e.slot); { const n = !sudden && !tr && scoreOf(s); if (n) hud.score(n); } controls.rumble(pad, 1, 420);
     if (e.v) return;   // 星になる撃墜は、光が差さない
     // 撃墜の光: 飛ばされた側の色で、画面のその方向から光が差す
     const b = STAGES[state.stageId].blast, px = (e.x - b.x0) / (b.x1 - b.x0) * 100, py = (1 - (e.y - b.y0) / (b.y1 - b.y0)) * 100;
@@ -195,9 +210,11 @@ function stepFn() {
   if (net) { netStep(); if (!net || !(net.play.sealed)) return; }
   else {
     // 人の入力と CPU の入力を、枠ごとに合わせる
-    const inp = controls.poll(state.fighters.length, players().map(p => p.kind === 'human'));
+    if (tr && !tr.gate()) return;
+    const inp = controls.poll(state.fighters.length, tr ? [true, tr.o.act === 'human'] : players().map(p => p.kind === 'human'));
+    if (tr) { tr.d.before(state); if (tr.o.act === 'cpu') { if (!cpus[1]) cpus[1] = new CpuLine(tr.o.lv, Math.random() * 1e9 | 0, 1, !MANUAL); } else if (tr.o.act !== 'human') inp[1] = tr.d.input(state); }
     cpus.forEach((c, i) => { if (c) inp[i] = c.think(state); });
-    before = state; state = step(state, inp);
+    before = state; state = step(state, inp); if (tr) tr.d.after(before, state);
     fx.consume(state); for (const e of state.events) react(e);
   }
   if (state.over && !sudden && state.res.type === 'draw' && (next = suddenDeath(state))) { sudden = true; if (net) net.play = net.room.begin(1, next); mode = 'sudden'; countdown = 130; hud.say(state.timer <= 0 ? 'TIME UP' : 'DRAW', 'call'); au.sfx('ready', {v: .8}); return; }
@@ -212,8 +229,9 @@ const between = (f, i, k) => {
 function renderFn(dt, k = 0) {
   // 重いパソコンでは、描く細かさを自動で少しずつ下げる
   if (dt > 0 && dt < .2 && mode === 'fight') { ema += (dt * 1000 - ema) * .04; slow = ema > 21 ? slow + 1 : 0; if (slow > 80 && view.q > .5) { view.q *= .8; if (view.q < .7 && !lite) { lite = true; for (const k in stages) stages[k].lite(); } slow = 0; ema = 16.7; size(); } }
+  const sp = tr && mode === 'fight' && !paused ? tr.rate() : 1; if (sp < 1) k = tr.o.speed ? Math.min(1, tr.acc + k * sp) : 0;
   if (mode === 'end') k = slowK; else if (ema > 13.5 || mode !== 'fight') k = 0;
-  dt = Math.min(dt, .05); const wasPad = padPause; padMenu(); if (padPause === wasPad) menu.pad(); if (paused && mode === 'fight') dt = 0;
+  dt = Math.min(dt, .05) * sp; if (tr && !tr.o.speed && sp) dt = 1 / 60; const wasPad = padPause; padMenu(); if (padPause === wasPad) menu.pad(); if (paused && mode === 'fight') dt = 0;
   for (const k in stages) if (stages[k].group.visible) stages[k].update(dt);
   if (victory) { victory.update(dt); victory.camera(view.camera, dt); if (!victory.shown && victory.t > victory.show) finish(); }
   else if (state) {
@@ -223,7 +241,7 @@ function renderFn(dt, k = 0) {
     // 決着の瞬間は、勝った人へゆっくり寄る
     const w = mode === 'end' ? winner() : -1;
     const E1 = mode === 'count' && !sudden && views.length === 2 ? COUNT + ENTRY - countdown : 99;   // 2 人のときは、登場する人を順に寄って写す
-    view.frameCamera(w >= 0 ? [state.fighters[w]] : E1 < 41 ? [state.fighters[0]] : E1 < 84 ? [state.fighters[1]] : state.fighters, mode === 'end' ? dt * 1.6 : dt, E1 < 84); hud.update(state); if (mode !== 'count') hud.lens(state, view.camera);
+    view.frameCamera(w >= 0 ? [state.fighters[w]] : E1 < 41 ? [state.fighters[0]] : E1 < 84 ? [state.fighters[1]] : state.fighters, mode === 'end' ? dt * 1.6 : dt, E1 < 84); hud.update(state); if (mode !== 'count') hud.lens(state, view.camera); if (tr) { tr.update(); tr.zones(state, view.camera, true); }
     const dc = window.__game.cam; if (dc) { view.camera.position.set(dc.x, dc.y + dc.d * .06, dc.d); view.camera.lookAt(dc.x, dc.y, 0); }   // 動作確認用の固定カメラ
   } else menu.camera(view, dt);
   fx.syncProjs(mode === 'menu' || victory ? null : state, performance.now() / 1000);
