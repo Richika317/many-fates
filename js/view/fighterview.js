@@ -31,6 +31,7 @@ import {aimKeys, point, aimWeapon, holdUp, stance, reachL, clearFloor, layWeapon
 import {slashMat, tintTrail, ENCHANT, fatten} from './vfx.js';
 import {makeShield} from './shield.js';
 import {flashing, flashPos} from './flash.js';
+import {parryPose, PARRY} from './parry.js';
 import {usmashLift, sweepTurn} from './heavy.js';
 import {iceBlock} from '../../ra/ice.js';
 import {bodyMove, track, lowest, center} from './body.js';
@@ -45,6 +46,8 @@ export function tint(teams) { COLORS.forEach((_, i) => { SLOT_COLOR[i] = COLORS[
 
 // 進む速さ → 足の回転の速さ。足が床をすべりにくい値を tools/ugoki.mjs で測って決める
 const GT = new THREE.Vector3(), LQ = new THREE.Quaternion(), LR = new THREE.Quaternion(), LV = new THREE.Vector3();
+// ジャストガードの構えで、剣・杖の先が向く方（前、上、手前）
+const PARRY_AIM = {astral: [-.05, 1, .05], elfin: [-.30, 1, .12]};
 const PLANT = {idle: 1, crouch: 1, shield: 1, shieldoff: 1, land: 1, hold: 1, grab: 1, throw: 1, stun: 1, break: 1, jumpsquat: 1, turn: 1, hitstun: 1, frozen: 1};   // hitstun: 床で殴られてよろけている間も、両足を床に着ける
 export const STRIDE = {astral: {dash: .06, walk: .143, walkMax: 13.6}, elfin: {dash: .07, walk: .146, walkMax: 13.8}};
 // 頭の上の札（「1P」や「CPU」）を描く
@@ -111,6 +114,7 @@ export class FighterView {
     if (f.st === 'tech' && f.t <= 1 && (f.dk === 'techS')) this.prone = false;
     const bm = bodyMove(f, this.prone); if (bm) return {key: 'body:' + bm + (f.st === 'dodge' ? ':' + f.dk : ''), seg: {pose: bm, rate: 99, body: this.rig.set[bm]}};
     if (f.st === 'crouch') return {key: 'crouch', seg: {pose: 'crouchK', rate: 99}};
+    if (this.parryT >= 0 && this.parryT < PARRY.hold && f.st === 'idle') return {key: 'parry', seg: {pose: 'parryP', rate: 99}};   // ジャストガードの構え
     if (f.st === 'shield') return {key: f.hitstun > 0 ? 'shieldHit' : 'shield', seg: {pose: f.hitstun > 0 ? 'guardHit' : 'guardP', rate: f.hitstun > 0 ? 44 : 30}};
     if (f.st === 'break') return {key: 'break', seg: {pose: 'hurt', rate: 30}};
     if (f.tip) return {key: 'tipped', seg: {pose: 'tipP', rate: 40}};
@@ -208,7 +212,7 @@ export class FighterView {
     let gone = false; if (flashing(f)) { const q = flashPos(f); gone = q.hide; if (this.fi !== q.i) { this.fi = q.i; if (q.i) { this.yaw = q.face * YAW; this.last = {x: q.x, y: q.y}; if (this.plant) this.plant = null; this.step = null; } } f = {...f, x: q.x, y: q.y, face: q.face, ground: q.ground}; } else this.fi = 0;
     const b = this.bubble, on = f.st === 'shield'; b.visible = on;
     if (on) { const r = this.h * (.3 + .32 * f.sh / GUARD.max), u = b.material.uniforms; this.bt += dt; b.scale.setScalar(r); { const [sx, sy] = shieldAt(f), e = 1 - Math.exp(-dt * 30); this.bx = this.wasOn ? this.bx + (sx - f.x - this.bx) * e : sx - f.x; this.by2 = this.wasOn ? this.by2 + (sy - f.y - this.by2) * e : sy - f.y; b.position.set((f.x + this.bx) / 1000, (f.y + this.by2) / 1000, 0); } u.t.value = this.bt; u.hit.value = f.hitstun > 0 || f.hitlag > 0 ? .8 : 0; u.low.value = f.sh < GUARD.max * .25 ? 1 : 0; } this.wasOn = on;
-    const reach = f.st === 'attack' && f.move + f.t !== this.lastAt; this.lastAt = f.move + f.t;   /* 当たったコマの姿勢と剣の跡まで進めてから止める */ const frozen = f.hitlag > 0 && !reach, adt = frozen ? 0 : dt; if (!frozen) this.lastLag = 0;
+    const reach = f.st === 'attack' && f.move + f.t !== this.lastAt; this.lastAt = f.move + f.t;   /* 当たったコマの姿勢と剣の跡まで進めてから止める */ if (this.parryT >= 0) { this.parryT += dt * 60; if (f.st !== 'idle' || this.parryT >= PARRY.hold + PARRY.back) this.parryT = -1; } const PR = parryPose(this.parryT ?? -1); /* ジャストガードの構えは、止まっている間に決まる */ const frozen = f.hitlag > 0 && !reach && !(PR > 0), adt = frozen ? 0 : dt; if (!frozen) this.lastLag = 0;
     if (this.landT > 0) this.landT -= adt;
     if (!this.idler) this.idler = new Idler(f.slot); this.fid = this.idler.update(f.st === 'idle' && !LG && f.tt !== 1 && Math.abs(f.vx) < 4 && !(this.landT > 0), adt, f.char);
     const {key, seg} = this.choose(f);
@@ -314,6 +318,7 @@ export class FighterView {
     { const L0 = this.last || f, ok = adt > 0 && !LG && !this.by && !this.off && !this.body && !EN && !globalThis.__still && Math.abs(f.x - L0.x) < 900; if (!this.soft) this.soft = new Soft(this.k.nodes); this.soft.update(ok ? (f.x - L0.x) * f.face / adt / 1000 : 0, ok ? (f.y - L0.y) / adt / 1000 : 0, adt, ok && f.st !== 'tumble', f.st === 'attack'); }
     // 両手の構え: ガードと、剣を突き立てる（杖で地面を打つ）必殺技
     const N = this.k.nodes, ST = STANCE[f.char], ramp = (k, on, r) => this[k] = c((this[k] || 0) + (on ? 1 : -1.2) * adt * r, 0, 1), ds = f.st === 'attack' && f.move === 'dspecial';
+    if (PR > 0) { const q = PARRY_AIM[f.char]; point(N, (this.pv || (this.pv = new THREE.Vector3())).set(q[0] * f.face, q[1], q[2]).normalize(), PR); }
     stance(N, f.face, f.hitstun > 0 ? {...ST.guard, x: ST.guard.x - .1, e: ST.guard.e + 8} : ST.guard, ramp('gw', f.st === 'shield', 16));
     // つかんだ手: 相手がいる間は join が襟元へ合わせる。離したあとは、伸ばした腕を振り抜いて戻す
     const vic = f.partner >= 0 && (f.st === 'hold' || f.st === 'throw') && views && views[f.partner]; this.rw = c((this.rw || 0) + (vic ? 10 : -7) * adt, 0, 1);

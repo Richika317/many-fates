@@ -19,7 +19,7 @@ export class Blend {
     for (const o of this.o) o.p.copy(o.b.quaternion); this.hp.copy(this.h.position); this.on = true; }
 }
 // 切り替わりにかける時間。やられた瞬間と投げられている間は、すぐに変わらないとおかしい
-export function blendTime(f, key) { if (/^(hurt|held|thrown|frozen)/.test(key)) return 0; if (f.st === 'attack') return f.move === 'jab1' ? .05 : .08; if (/^(shield|dodge|body)/.test(key)) return .07; if (key === 'squat') return .05; return .14; }
+export function blendTime(f, key) { if (/^(hurt|held|thrown|frozen)/.test(key)) return 0; if (f.st === 'attack') return f.move === 'jab1' ? .05 : .08; if (key === 'parry') return .05; if (/^(shield|dodge|body)/.test(key)) return .07; if (key === 'squat') return .05; return .14; }
 
 // 2. 踏んばり: 攻撃の間、床で止まりかけた足をその場所に留める。遠くなりすぎた足は、持ち上げて踏みかえる
 export class Step {

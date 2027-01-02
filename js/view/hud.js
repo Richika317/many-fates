@@ -42,6 +42,7 @@ export class Hud {
   update(state) {
     this.clock.textContent = clock(state.timer);
     this.clock.classList.toggle('low', state.timer <= 600);
+    for (const e of state.events) if (e.k === 'parry' && this.ps[e.slot]) { const c = this.ps[e.slot].p.classList; c.remove('glint'); void this.ps[e.slot].p.offsetWidth; c.add('glint'); }   // ジャストガード: 顔の絵に金色の光が走る
     state.fighters.forEach((f, i) => {
       const o = this.ps[i];
       if (f.dmg !== o.last) { const p = f.dmg / 10; o.dmg.innerHTML = Math.floor(p) + '<small>.' + (f.dmg % 10) + '%</small>'; o.dmg.style.color = o.ring.style.stroke = dmgColor(f.dmg); o.ring.setAttribute('stroke-dasharray', Math.min(150, p) + ' 400'); if (f.dmg > o.last && o.last >= 0) { o.dmg.classList.remove('pop'); void o.dmg.offsetWidth; o.dmg.classList.add('pop'); } o.last = f.dmg; }

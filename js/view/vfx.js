@@ -10,7 +10,7 @@ export const PAL = {
   catch: ['#fff4ff', '#dd6cff', '#8f2fe6'], whirl: ['#fff6d2', '#ffa81e', '#d8620a'],
   blade: ['#fffbe2', '#ffc62e', '#ea6a12'], doom: ['#ffc2b4', '#ff3524', '#8e0a18'], sky: ['#ffffff', '#8fd0ff', '#3d7df0'],
   volt: ['#fffff0', '#ffe25a', '#e09a18'], sword: ['#fffdf2', '#ffd27a', '#e07a3c'], staff: ['#fbfff0', '#b4ec9a', '#3fae86'], fire: ['#fff4c2', '#ff9a2e', '#c4281c'], ice: ['#ffffff', '#b6e8ff', '#6db4ec'],
-  grav: ['#f7e6ff', '#a566ff', '#34157c'], light: ['#fffef0', '#ffe07a', '#c98a1e'], guard: ['#ffffff', '#9fd4ff', '#3f68d8'], stone: ['#fff6ea', '#b9a7a2', '#8d7f86'], smoke: ['#ffffff', '#f3f1f6', '#c9c3d3'], dust: ['#fffaf8', '#ece2ea', '#c3b6cc'],
+  grav: ['#f7e6ff', '#a566ff', '#34157c'], light: ['#fffef0', '#ffe07a', '#c98a1e'], guard: ['#ffffff', '#9fd4ff', '#3f68d8'], parry: ['#ffffff', '#86e6ff', '#2f8dff'], stone: ['#fff6ea', '#b9a7a2', '#8d7f86'], smoke: ['#ffffff', '#f3f1f6', '#c9c3d3'], dust: ['#fffaf8', '#ece2ea', '#c3b6cc'],
 };
 const col = c => new THREE.Color(c).convertLinearToSRGB();   // 指定した色がそのまま画面に出るように
 const QUAD = new THREE.PlaneGeometry(2, 2), FLOOR = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
@@ -35,6 +35,14 @@ const F = {
   // 当たった瞬間の星形: とげの長さは不ぞろいで、飛ばす向き（+x）へ長い。中心から穴があいて消える
   star: `void main(){float r=length(p),e=1.-pow(1.-min(1.,k*4.5),3.),A=0.,B=0.;for(int i=0;i<13;i++){float f=float(i),big=i<4?1.:0.;float an=i==0?0.:i==1?3.14159+(h1(1.)-.5)*.3:h1(f+2.)*6.28318,l=(i==0?1.:i==1?.66:i<4?.5+.25*h1(f+5.):.35+.6*h1(f+5.))*e;float c=cos(an),n=sin(an),x=c*p.x+n*p.y,y=abs(c*p.y-n*p.x);if(x<0.)continue;float q=x/l;if(q>1.)continue;float w=(big>.5?.085:.026)*(1.-q)*(1.-.6*k)+.001,v=clamp((w-y)/w,0.,1.)*smoothstep(k*1.25-.35,k*1.25,q+.12);if(big>.5)A=max(A,v);else B=max(B,v);}
     float core=exp(-r*r*(70.+260.*k))*(1.-k*.6),halo=exp(-r*5.)*.32*sq(1.-k)*(1.-smoothstep(.7,1.,r));float hot=clamp(max(smoothstep(.25,.8,A),B*.8)+core*1.4,0.,1.);vec3 c=mix(mix(c2,c1,smoothstep(0.,.35,max(A,B)+core)),c0,hot);lit(c,max(max(smoothstep(0.,.22,A),B),max(core,halo)),.45+.5*smoothstep(0.,.4,A));}`,
+  // ジャストガード: 体の後ろの白い光
+  bloom: `void main(){float r=length(p),e=1.-pow(1.-min(1.,k*5.),2.),R=.35+.6*e,d=r/R;float a=(1.-smoothstep(.35,1.,d))*(1.-k*k);lit(mix(c1,c0,smoothstep(1.,.45,d)),a*.95,.8);}`,
+  // ほどけて散る盾: 太さの変わる弧が 4 枚、回りながら外へ
+  peel: `void main(){float r=length(p),a=atan(p.y,p.x),e=1.-pow(1.-k,2.4),o=0.,wh=0.;for(int i=0;i<4;i++){float f=float(i),an=f*1.62+h1(f)*.9+k*(1.2+h1(f+3.)),hw=.55+.35*h1(f+5.),d=abs(mod(a-an+9.42478,6.28318)-3.14159)/hw;if(d>1.)continue;float R=.44+.14*h1(f+7.)+.34*e,w=(.15-.09*k)*(1.-d*d);float v=clamp((w-abs(r-R))/max(w,.01),0.,1.);o=max(o,v);wh=max(wh,smoothstep(.2,.7,(r-R)/w*.5+.5)*v);}lit(mix(c1,c0,wh),smoothstep(0.,.3,o)*(1.-k)*.95,.7);}`,
+  // 四方へ飛ぶ光の刃: 根もとから順に離れて、外へ抜けていく。長さ・太さ・向きは不ぞろい
+  blades: `void main(){float o=0.,wh=0.,hz=0.,e=1.-pow(1.-min(1.,k*3.),3.);for(int i=0;i<15;i++){float f=float(i),big=h1(f+21.)>.55?1.:0.,an=(f+.9*h1(f+2.))/15.*6.28318,c=cos(an),s=sin(an),x=c*p.x+s*p.y,y=abs(c*p.y-s*p.x),l=.42+.58*h1(f+5.),r1=l*e,r0=r1*(.10+.90*smoothstep(.12,1.,k+.15*h1(f+9.)));if(x<r0||x>r1)continue;float q=(x-r0)/max(.001,r1-r0),w=(big>.5?.060:.024)*pow(q,.55)*(1.-q)*2.4*(1.-.5*k)+.0008,v=clamp((w-y)/w,0.,1.);o=max(o,v);wh=max(wh,smoothstep(.25,.7,v)*(1.-.25*q));hz=max(hz,exp(-y/w*.9)*.35*(1.-q));}float a=max(smoothstep(0.,.3,o),hz);lit(mix(mix(c2,c1,smoothstep(0.,.35,o+hz*.6)),c0,wh),a*(1.-smoothstep(.75,1.,k)),.6);}`,
+  // 当たった所の、白いとげの星。中はまっ白、ふちだけ水色。縮みながら消える
+  thorn: `void main(){float r=length(p),a=atan(p.y,p.x),e=(1.-pow(1.-min(1.,k*7.),3.))*(1.-.62*smoothstep(.15,1.,k)),R=0.;for(int i=0;i<11;i++){float f=float(i),an=i==0?0.:(f+.55*(h1(f+4.)-.5))/11.*6.28318,l=i==0?1.:.50+.42*h1(f+8.),d=abs(mod(a-an+9.42478,6.28318)-3.14159);R=max(R,l*pow(max(0.,1.-d/.46),1.45));}R=max(R,.34)*e;float d=R-r,b=cut(d),in0=smoothstep(.0,.07,d),g=exp(-max(0.,-d)*9.)*.55*(1.-smoothstep(.8,1.,r));lit(mix(c1,c0,in0),max(b,g)*(1.-smoothstep(.8,1.,k)),.75);}`,
   // 衝撃の輪: 飛ばす向きに直角。太さが場所で変わり、ちぎれながら広がる
   ring: `void main(){float a=atan(p.y,p.x),r=length(p),e=1.-pow(1.-k,3.4),R=.22+.70*e,m=nl(vec2(cos(a)*.16+sd,sin(a)*.16+sd)),f=nl(vec2(a*1.6+sd,r*.35-k*.4));float w=.010+.03*(1.-e);
     float l1=exp(-sq((r-R)/w)),l2=exp(-sq((r-R*.86)/(w*.45)))*.55*smoothstep(.35,.6,m),band=smoothstep(R*.55,R,r)*step(r,R)*smoothstep(.42,.8,f)*.55*(1.-e*.5);float br=smoothstep(k*1.15-.3,k*1.15,m+.12)*(1.-smoothstep(.93,1.,r));lit(mix(c1,c0,clamp(l1+l2,0.,1.)),(l1+l2+band)*br*(1.-k*k),.5);}`,

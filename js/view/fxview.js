@@ -13,6 +13,8 @@ import {isSplat, SPLAT, frontAt} from './splat.js';
 import {band} from './smoke.js';
 import {Vfx, makeShot, dropShot, ENCHANT} from './vfx.js';
 import {ArenaFx} from './arenafx.js';
+import {parryFx} from './parry.js';
+import {CHARS} from '../sim/chars.js';
 
 const KEEP = 240;   // 何フレーム前まで「再生済み」を覚えておくか
 // その場所の真下にある床の高さ。無ければ null
@@ -103,7 +105,7 @@ export class FxView {
     else if (e.k === 'di') { const f = state.fighters[e.slot], a = Math.atan2(f.vy, f.vx), o = new THREE.Vector3(p.x, p.y, .5); this.v.streak(o, o.clone().add(new THREE.Vector3(Math.cos(a) * 1.7, Math.sin(a) * 1.7, 0)), 'guard', .10, .3); this.v.quad('ring', 'guard', p, .5, 1.1, 0, .22); }   // ベク変: 変えた後の飛ぶ向きへ水色の筋
     else if (e.k === 'stomp') { this.v.quad('ring', 'light', p, .3, 1.1, Math.PI / 2, .22); this.v.quad('star', 'light', p, .7, .7, 0, .16, null, 8); this.v.dust(p, 5, {v: 3}); this.shake = Math.max(this.shake, .1); au.sfx('jump', {v: .6, rate: 1.25}); au.sfx('hit1', {v: .5, rate: 1.2}); }   // 踏み台ジャンプ
     else if (e.k === 'clash') { const b = Math.min(1.5, .7 + e.v / 200); this.v.quad('star', 'light', p, b, b, Math.random() * 3, .2, null, 8); this.v.quad('ring', 'sword', p, .3 * b, 1.3 * b, 0, .24); for (let i = 0; i < 14; i++) this.v.spark(p, Math.random() * 6.3, 5 + Math.random() * 8, 'light'); this.shake = Math.max(this.shake, .12 + e.v / 900); au.sfx('bash', {v: .7, rate: 1.35}); au.sfx('guard', {v: .5, rate: 1.7}); }   // 相殺
-    else if (e.k === 'parry') { this.v.quad('star', 'guard', p, 1.1, 1.1, .4, .24, null, 8); this.v.quad('ring', 'guard', p, 1.5, 1.5, 0, .34); this.shake = Math.max(this.shake, .2); au.sfx('guard', {v: .9, rate: 1.5}); }
+    else if (e.k === 'parry') { const d = state.fighters[e.slot], w = this.views[e.slot]; parryFx(this.v, {x: d.x / 1000, y: d.y / 1000}, CHARS[d.char].height / 1000, p, d.face, au.sfx); if (w) { w.parryT = 0; const n = w.k && w.k.nodes.head; if (n) { const q = new THREE.Vector3(); this.v.quad('star', 'volt', q, .2, .2, .4, 16 / 60, (k, dt, m) => { n.getWorldPosition(q); m.position.set(q.x + d.face * .13, q.y + .12, .6); m.visible = k > .2; }, 9); } } this.shake = Math.max(this.shake, .22); }
     else if (e.k === 'ledge') { this.v.quad('star', 'light', p, .4, .4, 0, .16); au.sfx('land', {v: .5, rate: 1.3}); }
     else if (e.k === 'kick') { p.z = 0; p.y += .5; this.v.quad('ring', 'guard', p, .3, 1, Math.PI, .24); this.v.dust(p, 7, {v: 4.5}); au.sfx('jump', {v: .6}); }
     else if (e.k === 'tech') { p.z = 0; this.v.dust(p, 6, {v: 5}); this.v.quad('ring', 'guard', p, .8, .8, 0, .28); au.sfx('dodge', {v: .7, rate: 1.2}); }
