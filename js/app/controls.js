@@ -3,6 +3,7 @@
 import {pack} from '../sim/input.js';
 
 import {defaultProfile, ACTIONS} from './profiles.js';
+import {TOUCH_PROFILE} from './touch.js';
 
 const TILT = .5, WALK_MIN = .25, FLICK_FROM = .3, FLICK_TO = .8, FLICK_FRAMES = 8, DOUBLE_TAP = 14;
 
@@ -11,7 +12,7 @@ const axisState = () => ({prev: 0, lastTap: -99, run: false, lowAt: -99});
 
 export class Controls {
   constructor(target = window) {
-    this.down = new Set(); this.frame = 0; this.kb = axisState(); this.pads = new Map(); this.lost = false; this.profs = [defaultProfile()]; this.capture = false;
+    this.down = new Set(); this.frame = 0; this.kb = axisState(); this.pads = new Map(); this.lost = false; this.profs = [defaultProfile()]; this.capture = false; this.touch = null; this.touchState = {x: axisState(), jumpAt: -99, py: 0};
     // ゲームで使うキーは、ページのスクロールなどブラウザの動きを止める。文字入力中とキーコンフィグ中は止めない
     target.addEventListener('keydown', e => { if (this.capture || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target?.tagName || '')) return; if (this.profs.some(p => ACTIONS.some(a => p.kb[a.id] === e.code))) e.preventDefault(); this.down.add(e.code); });
     target.addEventListener('keyup', e => this.down.delete(e.code));
@@ -32,8 +33,13 @@ export class Controls {
       cx: (d(KEYS.cRight) ? 1 : 0) - (d(KEYS.cLeft) ? 1 : 0), cy: (d(KEYS.cUp) ? 1 : 0) - (d(KEYS.cDown) ? 1 : 0), run: s.run, ctilt: prof.cStick === 'tilt', lv: 3};
   }
   pad(index, prof = this.profs[0]) {
-    const PAD = prof.pad, g = (navigator.getGamepads ? navigator.getGamepads() : [])[index]; if (!g) return null;
+    const g = (navigator.getGamepads ? navigator.getGamepads() : [])[index]; if (!g) return null;
     let s = this.pads.get(index); if (!s) { s = {x: axisState(), jumpAt: -99, py: 0}; this.pads.set(index, s); }
+    return this.padOf(g, s, prof);
+  }
+  // g: コントローラー 1 台分の今の状態（画面のボタンも、同じ形にしてここを通す）。s: 前のコマまでの記録
+  padOf(g, s, prof) {
+    const PAD = prof.pad;
     const b = l => l.some(i => g.buttons[i] && g.buttons[i].pressed), ax = i => g.axes[i] || 0;
     const dx = (b([15]) ? 1 : 0) - (b([14]) ? 1 : 0), dy = (b([12]) ? 1 : 0) - (b([13]) ? 1 : 0);
     const sx = ax(0), sy = -ax(1), x = dx || (sx > WALK_MIN ? 1 : sx < -WALK_MIN ? -1 : 0), y = dy || (sy > TILT ? 1 : sy < -TILT ? -1 : 0), a = s.x;
@@ -66,8 +72,8 @@ export class Controls {
     const who = []; for (let i = 0; i < slots; i++) if (Array.isArray(humans) ? humans[i] : i < humans) who.push(i);
     if (!who.length) return out;
     this.slotPad = {}; if (who.length === 1) { if (pads.length) this.slotPad[who[0]] = pads[0]; } else if (pads.length >= who.length) who.forEach((s, k) => { this.slotPad[s] = pads[k]; }); else for (let k = 1; k < who.length; k++) if (pads[k - 1] !== undefined) this.slotPad[who[k]] = pads[k - 1];
-    const kb = this.keyboard(P(who[0]));
-    const merge = (a, b) => b ? {x: a.x || b.x, y: a.y || b.y, soft: a.x || a.y ? !!a.soft : !!b.soft, attack: a.attack || b.attack, special: a.special || b.special, jump: a.jump || b.jump, shield: a.shield || b.shield, grab: a.grab || b.grab, cx: a.cx || b.cx, cy: a.cy || b.cy, run: a.run || b.run, ctilt: a.ctilt || b.ctilt, lv: b.x ? b.lv : a.lv} : a;
+    const merge = (a, b) => b ? {x: a.x || b.x, y: a.y || b.y, soft: a.x || a.y ? !!a.soft : !!b.soft, attack: a.attack || b.attack, special: a.special || b.special, jump: a.jump || b.jump, shield: a.shield || b.shield, grab: a.grab || b.grab, cx: a.cx || b.cx, cy: a.cy || b.cy, run: a.run || b.run, ctilt: a.cx || a.cy ? a.ctilt : b.ctilt, lv: b.x ? b.lv : a.lv} : a;
+    const kb = merge(this.keyboard(P(who[0])), this.touch && this.touch.on ? this.padOf(this.touch.read(), this.touchState, TOUCH_PROFILE) : null);   // 画面のボタンは、最初の人の物
     if (who.length === 1) out[who[0]] = pack(merge(kb, pads.length ? this.pad(pads[0], P(who[0])) : null));
     else if (pads.length >= who.length) who.forEach((slot, k) => { out[slot] = pack(k === 0 ? merge(this.pad(pads[0], P(slot)), kb) : this.pad(pads[k], P(slot))); });
     else { out[who[0]] = pack(kb); for (let k = 1; k < who.length; k++) { const p = pads[k - 1] !== undefined ? this.pad(pads[k - 1], P(who[k])) : null; out[who[k]] = p ? pack(p) : 0; } }

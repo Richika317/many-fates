@@ -22,7 +22,7 @@ function padSvg() {
   </svg>`;
 }
 
-export function openKeyConfig({root, profiles, controls, slot, onClose}) {
+export function openKeyConfig({root, profiles, controls, touch, slot, onClose}) {
   let prof = profiles.get(profiles.selected(slot)), waiting = null, msg = '', raf = 0, prevPad = null;
   const box = document.createElement('div'); box.className = 'kc'; root.append(box);
   controls.capture = true;
@@ -32,7 +32,7 @@ export function openKeyConfig({root, profiles, controls, slot, onClose}) {
     box.innerHTML = `<div class="kc-in">
       <div class="kc-head"><button data-do="close" class="main">決定</button><h2>操作設定<small>${slot + 1}P</small></h2><select aria-label="使う設定"  class="kc-sel">${names.map(n => `<option ${n === prof.name ? 'selected' : ''}>${n}</option>`).join('')}</select>
         <input class="kc-new" maxlength="12" placeholder="新しい名前"><button data-do="new">この名前で作る</button>
-        <button data-do="del" ${locked() ? 'disabled' : ''}>消す</button><button data-do="reset" ${locked() ? 'disabled' : ''}>初期設定に戻す</button></div>
+        <button data-do="del" ${locked() ? 'disabled' : ''}>消す</button><button data-do="reset" ${locked() ? 'disabled' : ''}>初期設定に戻す</button><button data-do="touch">スマホのボタン</button></div>
       <p class="kc-msg">${msg || (locked() ? '「標準」は変更できません。名前を入れて「この名前で作る」を押すと、自分用の設定を作れます。' : '変えたい操作の枠を押してから、キーかコントローラーのボタンを押してください。')}</p>
       <div class="kc-body">
         <div class="kc-pad">${padSvg()}<p>押したボタンが光ります。スタートで決定します。</p>
@@ -56,6 +56,7 @@ export function openKeyConfig({root, profiles, controls, slot, onClose}) {
     else if (act === 'del') { profiles.remove(prof.name); prof = profiles.get(DEFAULT_NAME); }
     else if (act === 'reset') { prof = defaultProfile(prof.name); commit(); }
     else if (act === 'close') { close(); return; }
+    else if (act === 'touch') { box.hidden = true; touch.edit(() => { box.hidden = false; }); return; }
     draw();
   });
   box.addEventListener('change', e => {

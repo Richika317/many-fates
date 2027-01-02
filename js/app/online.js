@@ -1,8 +1,8 @@
 // オンラインの画面: 名前 → 部屋を作る / 入る → 部屋（キャラとステージを選んで待つ）→ 試合
 import {CHARS} from '../sim/chars.js';
-import {art, dots, veil, QTILE} from './skins.js';
+import {tiles, panel, empty, dots, step} from './fsel.js';
 import {STAGES} from '../sim/stage.js';
-import {paint, flag, rule, split} from './team.js';
+import {paint, split} from './team.js';
 import {STOCKS, TIMES} from '../sim/match.js';
 import {SLOT_COLOR} from '../view/fighterview.js';
 import {Room, cleanName, NAME_MAX, PEOPLE} from '../net/room.js';
@@ -46,14 +46,14 @@ export function createOnline({storage, view, showStage, au, onStart, onLobby, on
       room: () => {
         if (!room) return top('home', 'オンライン'); const I = room.info, host = room.host, P = I.players, mine = room.slot, ok = !I.tm || split(P), n = Math.max(2, Math.min(PEOPLE, P.length + 1));
         paint(P, I.tm);
-        const lane = i => { const p = P[i]; return p ? `<section class="lane ${i === mine ? 'act' : ''}" style="--c:${SLOT_COLOR[i]}"><div class="in">${I.tm ? flag(p, 'data-net="team:next"', i === mine) : ''}${p.rnd ? veil() : `<img class="art" src="${art('cut', p.char, p.skin)}" alt="" style="--fx:${{astral: 46, elfin: 53}[p.char]}%">`}<div class="info"><div class="nm"><em>${p.name === 'ななし' ? i + 1 + 'P' : p.name}</em><b>${p.rnd ? 'おまかせ' : CHARS[p.char].name}</b></div>${i === mine && !p.rnd ? dots(P, i, n => `data-net="skin:${n}"`) : ''}<div class="ctl">${i === mine ? 'あなた' : ''}${i === 0 ? `${i === mine ? '・' : ''}部屋を作った人` : ''}</div></div></div></section>`
-          : `<section class="lane empty" style="--c:#3a3470"><div class="in"><p>${i === P.length ? '参加を待っています' : ''}</p></div></section>`; };
-        const seg = (k, v, t) => `<button data-net="${k}:${v}" class="${String(k === 'stage' && I.rs ? 'rnd' : I[k]) === String(v) ? 'on' : ''}" ${host ? '' : 'disabled'}>${t}</button>`;
-        return top('leave', `<span class="rcode">部屋番号 <b>${code}</b></span><button class="copy" data-net="copy">招待リンクをコピー</button>`, `<span>ストック</span><div class="seg">${STOCKS.map(n => seg('stocks', n, n)).join('')}</div><span class="ol">時間</span><div class="seg">${TIMES.map(n => seg('time', n, n ? n + '分' : 'なし')).join('')}</div><span class="ol">ステージ</span><div class="seg">${Object.keys(STAGES).map(s => seg('stage', s, STAGES[s].name)).join('')}${seg('stage', 'rnd', 'おまかせ')}</div>`)
-          + `<div class="lanes n${n}">${Array.from({length: n}, (_, i) => lane(i)).join('')}</div>
-          <footer class="base"><p class="msg" style="--c:${SLOT_COLOR[Math.max(0, mine)]}">${note ? `<b>${note}</b>` : 'あなたのファイターを選んでください'}${P.length < 2 ? '<small>もう1人そろうと始められます</small>' : !ok ? '<small>2つ以上のチームに分かれると始められます</small>' : !host ? '<small>部屋を作った人が始めるのを待っています</small>' : ''}${rule(I, (k, v) => `data-net="${k}:${v}"`, host)}</p>
-          <div class="roster">${Object.keys(CHARS).map(c => `<button class="tile ${P[mine] && !P[mine].rnd && P[mine].char === c ? 'on' : ''}" data-net="char:${c}" style="--c:${SLOT_COLOR[Math.max(0, mine)]}"><img src="./img/fc_${c}.webp" alt=""><b>${CHARS[c].name}</b></button>`).join('')}<button class="tile rnd ${P[mine] && P[mine].rnd ? 'on' : ''}" data-net="char:rnd" style="--c:${SLOT_COLOR[Math.max(0, mine)]}">${QTILE}</button></div>
-          ${host ? `<button class="go" data-net="start" ${P.length < 2 || !ok ? 'disabled' : ''}>対戦開始</button>` : ''}</footer>`;
+        const pane = i => { const p = P[i]; if (!p) return empty(i === P.length ? '参加を待っています' : ''); return panel({i, p, act: i === mine, team: I.tm ? {attr: 'data-net="team:next"', can: i === mine} : null, skins: i === mine ? dots(P, i, n => `data-net="skin:${n}"`) : '', tag: p.name === 'ななし' ? i + 1 + 'P' : p.name, extra: `${i === mine ? '<span>あなた</span>' : ''}${i === 0 ? '<span>部屋を作った人</span>' : ''}`}); };
+        const S = [...Object.keys(STAGES), 'rnd'], st = I.rs ? 'rnd' : I.stage, ar = l => `<i class="ar ${l ? 'l' : ''}"></i>`;
+        const item = (k, name, L, v, show) => `<span class="rm-i"><small>${name}</small><button data-net="${k}:${step(L, v, -1)}" ${host ? '' : 'disabled'} aria-label="${name}を前へ">${ar(1)}</button><b>${show(v)}</b><button data-net="${k}:${step(L, v, 1)}" ${host ? '' : 'disabled'} aria-label="${name}を次へ">${ar()}</button></span>`;
+        return `<header class="cs-top"><button class="back" data-net="leave">部屋を出る</button><span class="rcode">部屋番号 <b>${code}</b></span><button class="copy" data-net="copy">招待リンクをコピー</button><span class="rm-say" role="status">${note}</span></header>
+          <div class="rm-rule">${item('tm', '形式', [0, 1], I.tm ? 1 : 0, v => v ? 'チーム戦' : '個人戦')}${I.tm ? item('ta', '味方への攻撃', [0, 1], I.ta ? 1 : 0, v => v ? 'あり' : 'なし') : ''}${item('stocks', 'ストック', STOCKS, I.stocks, v => v)}${item('time', '時間', TIMES, I.time, v => v ? v + '分' : 'なし')}${item('stage', 'ステージ', S, st, v => v === 'rnd' ? 'おまかせ' : STAGES[v].name)}</div>`
+          + tiles(c => `data-net="char:${c}"`, P[mine] ? [P[mine].rnd ? 'rnd' : P[mine].char] : [])
+          + (host && P.length > 1 && ok ? '' : `<p class="cs-say" role="status">${P.length < 2 ? 'もう1人そろうと始められます' : !ok ? '2つ以上のチームに分かれると始められます' : '部屋を作った人が始めるのを待っています'}</p>`)
+          + `<div class="cs-panels n${n}">${Array.from({length: n}, (_, i) => pane(i)).join('')}</div>${host && P.length > 1 && ok ? '<button class="cs-ready rm still" data-net="start">対戦開始</button>' : ''}`;
       },
     },
     input(e) { if (e.dataset.in === 'name') { name = cleanName(e.value); if (name === 'ななし') name = ''; storage.setItem('mf-name', name); } else if (e.dataset.in === 'code') { typed = cleanCode(e.value); if (document.activeElement === e && !e.composing && e.value !== typed && !/[^\x00-\x7f]/.test(e.value)) e.value = typed; } },

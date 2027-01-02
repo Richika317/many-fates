@@ -24,6 +24,7 @@ import {makeLoop} from './loop.js';
 import {Profiles} from './profiles.js';
 import {dial} from './deco.js';
 import {createMenu, HELP} from './menu.js';
+import {createTouch} from './touch.js';
 import {createMusic} from './music.js';
 import {createOnline} from './online.js';
 import {Training} from './training.js';
@@ -81,6 +82,7 @@ const BTN = ATTACK | SPECIAL | JUMP | SHIELD | GRAB, quiet = a => { if (!hush) r
 // トレーニングの設定画面
 function trainMenu(focus) {
   paused = true; showOverlay(training.html(), a => {
+    if (a === 'touch') { overlay.hidden = true; touch.edit(() => trainMenu('touch')); return; }
     if (training.set(a, state)) { au.sfx('step', {v: .25}); if (a.startsWith('act:') || a.startsWith('lv:')) { cpus[1] = null; if (training.o.act !== 'human') controls.takeLost(); } trainMenu(a); return; }
     paused = false; hush = true; overlay.hidden = true; loop.reset(); document.activeElement?.blur(); if (a === 'place') placeBack(); else if (a !== 'go') toMenu(a); });
   pause.go = () => overlay.querySelector('[data-a="go"]').click(); (overlay.querySelector(`[data-a="${focus}"]`) || overlay.querySelector('[data-a="go"]')).focus({preventScroll: true});
@@ -89,7 +91,8 @@ function placeBack() { state = training.d.place(state); before = null; fx.clear(
 function pause() {
   if (net || paused || mode !== 'fight') return; if (tr) { au.sfx('step', {v: .5}); trainMenu(); return; } paused = true; au.sfx('step', {v: .5});
   const go = () => { paused = false; hush = true; overlay.hidden = true; loop.reset(); document.activeElement?.blur(); };
-  showOverlay(`<div class="pz"><h2>ポーズ</h2><p>${STAGES[cfg.stage].name}</p>${[['go', '続ける'], ['again', 'はじめからやり直す'], ['help', 'あそびかた'], ['chars', 'ファイター選択へ'], ['stage', 'ステージ選択へ']].map(([a, t], i) => `<button data-a="${a}" style="--n:${i}">${t}</button>`).join('')}</div>`, a => {
+  showOverlay(`<div class="pz"><h2>ポーズ</h2><p>${STAGES[cfg.stage].name}</p>${[['go', '続ける'], ['again', 'はじめからやり直す'], ['help', 'あそびかた'], ...(touch.used ? [['touch', 'ボタンの配置']] : []), ['chars', 'ファイター選択へ'], ['stage', 'ステージ選択へ']].map(([a, t], i) => `<button data-a="${a}" style="--n:${i}">${t}</button>`).join('')}</div>`, a => {
+    if (a === 'touch') { overlay.hidden = true; touch.edit(() => { paused = false; pause(); }); return; }
     if (a === 'go') go(); else if (a === 'again') { paused = false; start(true); } else if (a === 'help') showOverlay(`<div class="help"><h3>あそびかた</h3>${HELP}<button data-a="x">とじる</button></div>`, () => { paused = false; pause(); }); else { paused = false; toMenu(a); } });
   pause.go = go;
 }
@@ -99,7 +102,11 @@ let padBack = false;
 function padMenu() { let on = false, sel = false; for (const i of controls.padList()) { const b = navigator.getGamepads()[i]?.buttons; if (b?.[9]?.pressed) on = true; if (b?.[8]?.pressed) sel = true; } if (sel && !padBack && tr && mode === 'fight' && !paused) placeBack(); padBack = sel; if (on && !padPause && mode === 'fight' && !net) { if (!paused) pause(); else if (overlay.querySelector('.pz,.tp')) pause.go(); } padPause = on; }
 netbar.querySelector('button').onclick = e => { e.currentTarget.blur(); askQuit(); };
 addEventListener('keydown', e => { if (e.code === 'Escape' && net && mode !== 'menu' && mode !== 'result') { if (overlay.hidden) askQuit(); else overlay.hidden = true; } });
-const menu = createMenu({online, onTrain, ui, cfg, controls, profiles, useProfiles, players, au, music, view, stages, showStage, showOverlay, hideOverlay: () => { overlay.hidden = true; }, onStart: () => start()});
+// スマホの操作ボタン。試合中だけ出す
+const touch = createTouch({root: ui, storage: safeStorage, onPause: () => { if (net) askQuit(); else pause(); }}); controls.touch = touch.fingers; window.__game.touch = touch;
+const mySlot = () => net ? net.room.slot : tr ? 0 : players().findIndex(p => p.kind === 'human');
+touch.fingers.face = () => state?.fighters[mySlot()]?.face ?? 1;
+const menu = createMenu({touch, online, onTrain, ui, cfg, controls, profiles, useProfiles, players, au, music, view, stages, showStage, showOverlay, hideOverlay: () => { overlay.hidden = true; }, onStart: () => start()});
 overlay.remove(); ui.append(overlay);
 
 // ---- 試合 ----
@@ -249,7 +256,7 @@ function renderFn(dt, k = 0) {
   if (dt > 0 && dt < .2 && mode === 'fight') { ema += (dt * 1000 - ema) * .04; slow = ema > 21 ? slow + 1 : 0; if (slow > 80 && view.q > .5) { view.q *= .8; if (view.q < .7 && !lite) { lite = true; view.warp.off = true; for (const k in stages) stages[k].lite(); } slow = 0; ema = 16.7; size(); } }
   const sp = tr && mode === 'fight' && !paused ? tr.rate() : 1; if (sp < 1) k = tr.o.speed ? Math.min(1, tr.acc + k * sp) : 0;
   if (mode === 'end') k = slowK; else if (ema > 13.5 || mode !== 'fight') k = 0;
-  dt = Math.min(dt, .05) * sp; if (tr && !tr.o.speed && sp) dt = 1 / 60; const wasPad = padPause; padMenu(); menu.pad(padPause !== wasPad); if (paused && mode === 'fight') dt = 0;
+  dt = Math.min(dt, .05) * sp; if (tr && !tr.o.speed && sp) dt = 1 / 60; const wasPad = padPause; padMenu(); menu.pad(padPause !== wasPad); touch.show(!paused && overlay.hidden && (mode === 'fight' || mode === 'sudden' || mode === 'count' && splash.hidden), mySlot() < 0); if (paused && mode === 'fight') dt = 0;
   for (const k in stages) if (stages[k].group.visible) stages[k].update(dt);
   if (victory) { victory.update(dt); victory.camera(view.camera, dt); if (!victory.shown && victory.t > victory.show) finish(); }
   else if (state) {

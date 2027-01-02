@@ -10,6 +10,3 @@ export function share(P) { P.forEach((p, i) => { p.team = okTeam(p.team, i < P.l
 // 画面の色を、枠の色かチームの色にそろえる
 export const paint = (P, on) => tint(on ? [0, 1, 2, 3].map(i => P[i] ? okTeam(P[i].team) : i) : null);
 export const flag = (p, attr, can = true) => `<button class="tflag" ${attr} ${can ? '' : 'disabled'} aria-label="${teamName(p.team)}。押すと変わる">${teamName(p.team)}</button>`;
-// 個人戦とチーム戦の切り替え。attr(決まりの名前, 値): ボタンに付ける印
-const two = (o, k, names, attr, can) => `<span class="seg" role="group">${names.map((t, n) => `<button ${attr(k, n)} class="${(o[k] || 0) === n ? 'on' : ''}" ${can ? '' : 'disabled'}>${t}</button>`).join('')}</span>`;
-export const rule = (o, attr, can = true) => `<span class="rule">${two(o, 'tm', ['個人戦', 'チーム戦'], attr, can)}${o.tm ? `<span class="ta"><small>味方への攻撃</small>${two(o, 'ta', ['なし', 'あり'], attr, can)}</span>` : ''}</span>`;

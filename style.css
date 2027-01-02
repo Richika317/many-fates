@@ -165,3 +165,24 @@ html,body{margin:0;height:100%;overflow:hidden;background:#9cc9f2;color:#fff;fon
 .hud .bar.n4 .nm{font-size:calc(var(--u)*1.72);gap:.35em}.hud .bar.n4 .nm b{font-size:1em}
 /* 縦長の画面: 2 列に並べて、幅に合わせて小さくする */
 @media (max-aspect-ratio:1/1){.hud .bar,.hud .bar.n3,.hud .bar.n4{--u:clamp(4px,1.16vw,16px);flex-wrap:wrap;gap:calc(var(--u)*2) 5vw}}
+
+/* スマホの操作ボタン */
+.touch{pointer-events:auto;position:absolute;inset:0;z-index:5;touch-action:none;opacity:1;-webkit-touch-callout:none}
+.tk{position:absolute;width:calc(var(--r)*2);height:calc(var(--r)*2);margin:calc(var(--r)*-1) 0 0 calc(var(--r)*-1);border-radius:50%;opacity:var(--op);display:grid;place-items:center;font-style:normal;background:radial-gradient(circle,var(--tc,var(--lapis)) 0 84%,#fff 85% 92%,var(--ink) 93%);color:#fff;pointer-events:none}
+.tk b{font:400 calc(var(--r)*var(--fs,.5))/1 var(--disp);white-space:nowrap;-webkit-text-stroke:.16em var(--ink);paint-order:stroke fill}
+.tk-atk{--tc:var(--crimson);--fs:.72}.tk-spc{--tc:#2b59b8}.tk-smash{--tc:#c9791c;--fs:.36}.tk-jump{--tc:#2e8a5f;--fs:.4}.tk-hop{--tc:#2e8a5f;--fs:.42}.tk-hop b{line-height:1.05;text-align:center}.tk-shield{--tc:#3a9fc4;--fs:.46}.tk-grab{--tc:#6a46ad;--fs:.46}
+.tk-stick{background:radial-gradient(circle,rgba(16,29,79,.34) 0 91%,#fff 92% 96%,var(--ink) 97%)}.tk-stick u{width:52%;height:52%;border-radius:50%;background:radial-gradient(circle,var(--lapis2) 0 80%,#fff 82% 92%,var(--ink) 94%)}
+.tk.on{opacity:min(1,calc(var(--op) + .25));filter:brightness(1.35)}.tk.on:not(.tk-stick){scale:.93}
+.tk-pause{position:absolute;right:max(12px,env(safe-area-inset-right));top:10px;width:44px;height:44px;display:flex;align-items:center;justify-content:center;gap:6px;border:0;background:rgba(16,29,79,.6);opacity:max(.5,var(--op))}.tk-pause i{width:6px;height:18px;background:#fff}
+.touch.edit{z-index:30;background:rgba(11,20,53,.72)}.touch.edit .tk{opacity:max(.35,var(--op))}.touch.edit .tk-pause{display:none}.tk.sel{box-shadow:0 0 0 4px var(--gold)}
+.tedit{pointer-events:auto;position:absolute;z-index:31;left:50%;top:0;translate:-50% 0;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 18px;width:min(640px,96vw);padding:10px 16px 12px;background:var(--marble);color:var(--ink);font-size:14px;font-weight:900}
+.tedit p{margin:0}.tedit p b{margin-right:.6em;font:400 1.25em/1 var(--disp);color:var(--crimson)}.tedit label{display:flex;align-items:center;gap:8px}.tedit input{width:min(150px,30vw);height:32px;accent-color:var(--crimson)}
+.tedit div{display:flex;gap:8px}.tedit button{border:0;padding:.7em 1.2em;background:var(--lapis);color:#fff;font-weight:900}.tedit button.main{background:var(--gold2);color:var(--ink);font-family:var(--disp);font-weight:400}
+body.touching .netbar{right:64px}
+.touch.watch:not(.edit) .tk{display:none}
+.tbt{display:none}body.usetouch .tbt{display:inline-block}
+@media (max-height:480px) and (min-aspect-ratio:1/1){.pz{gap:1vh}.pz h2{font-size:30px}.pz p{margin:0 0 .6vh}.overlay .pz button{padding-top:.5em;padding-bottom:.6em}}
+/* ボタンが出ている横持ちでは、下の％の枠を、左のスティックと右のボタンの間に収める */
+@media (min-aspect-ratio:1/1){body.touching .hud .bar{--u:clamp(4px,min(1.16vh,.6vw),25px);left:21vw;right:29vw;gap:1.6vw}body.touching .hud .bar.n3{--u:max(3px,.41vw);gap:1.2vw}body.touching .hud .bar.n4{--u:max(2.4px,.315vw);gap:.8vw}}
+@media (max-aspect-ratio:1/1){body.touching .hud .bar{bottom:auto;top:11vh}}
+.tedit.low{top:auto;bottom:0}

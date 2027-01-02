@@ -57,7 +57,7 @@ export class Training {
       ${row('コンボのあと％を戻す', seg('keep', yes))}${row('位置', seg('spot', SPOTS))}
       ${row('相手のベクトル変更', seg('di', DIS))}${row('相手の受け身', seg('tech', yes))}
       ${row('同じ技で弱くなる', seg('stale', yes))}${row('当たる範囲を見せる', seg('show', yes))}${row('速さ', seg('speed', SPEEDS))}</div>
-      <div class="tb"><button data-a="go">続ける</button><button data-a="place">位置を戻して続ける</button><button data-a="chars">ファイター選択へ</button><button data-a="home">やめる</button></div></div>`;
+      <div class="tb"><button data-a="go">続ける</button><button data-a="place">位置を戻して続ける</button><button data-a="touch" class="tbt">ボタンの配置</button><button data-a="chars">ファイター選択へ</button><button data-a="home">やめる</button></div></div>`;
   }
   // 押されたボタン。画面を描き直すだけなら true
   set(a, s) {
