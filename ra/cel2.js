@@ -37,7 +37,7 @@ nn=(bindMatrixInverse*(skinWeight.x*boneMatX+skinWeight.y*boneMatY+skinWeight.z*
 #endif
 vN=normalMatrix*nn;`;
 export const gamen={value:420};   // 画面の高さの半分(本当の画素)。線が1画素より細くなる所は 線を消す(黒い点々にならないように)
-export const ink=(w,c,zb=.35,mn=0,vc=0)=>new THREE.ShaderMaterial({side:THREE.BackSide,defines:vc?{VC:1}:{},uniforms:{hp:gamen,w:{value:w},zb:{value:zb},mn:{value:mn},c:{value:new THREE.Color(c)}},vertexShader:`attribute vec3 sn;uniform float w,zb,mn,hp;varying float vS;
+export const ink=(w,c,zb=.35,mn=0,vc=0)=>new THREE.ShaderMaterial({side:THREE.BackSide,defines:vc?{VC:1}:{},uniforms:{hp:gamen,w:{value:w},zb:{value:zb},mn:{value:mn},c:{value:new THREE.Color(c)}},vertexShader:`attribute vec3 sn;attribute float ck;uniform float w,zb,mn,hp;varying float vS;
 #ifdef VC
 attribute vec4 color;varying vec3 vC;
 #endif
@@ -66,7 +66,7 @@ yk=(bindMatrixInverse*(skinWeight.x*boneMatX+skinWeight.y*boneMatY+skinWeight.z*
 #endif
 hn*=1.-smoothstep(.91,.96,abs(dot(normalize(normalMatrix*yk),projectionMatrix[3][3]>.5?vec3(0.,0.,1.):normalize(p.xyz))));
 #endif
-float px=(projectionMatrix[3][3]>.5?1.:-p.z)/(projectionMatrix[1][1]*hp),W=w<mn?w*smoothstep(px*.75,px*1.15,w)*max(1.,min(1.35,px/w)):w;p.xyz+=n*W*(1.-hn);p.z-=hn*.004+w*zb+(w<mn?(1.-smoothstep(px*.75,px*1.15,w))*.05:0.);vS=w<mn?smoothstep(px*.75,px*1.15,w):1.;gl_Position=projectionMatrix*p;}`,fragmentShader:'uniform vec3 c;varying float vS;\n#ifdef VC\nvarying vec3 vC;\n#endif\nvoid main(){if(vS<.25)discard;vec3 k=c;\n#ifdef VC\nk=mix(c,vC*vec3(.22,.19,.24),.78);\n#endif\ngl_FragColor=vec4(k,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'});
+float px=(projectionMatrix[3][3]>.5?1.:-p.z)/(projectionMatrix[1][1]*hp),W=w<mn?w*smoothstep(px*.75,px*1.15,w)*max(1.,min(1.35,px/w)):w;p.xyz+=n*W*(1.-hn);p.z-=hn*.004+ck*.05+w*zb+(w<mn?(1.-smoothstep(px*.75,px*1.15,w))*.05:0.);vS=w<mn?smoothstep(px*.75,px*1.15,w):1.;gl_Position=projectionMatrix*p;}`,fragmentShader:'uniform vec3 c;varying float vS;\n#ifdef VC\nvarying vec3 vC;\n#endif\nvoid main(){if(vS<.25)discard;vec3 k=c;\n#ifdef VC\nk=mix(c,vC*vec3(.22,.19,.24),.78);\n#endif\ngl_FragColor=vec4(k,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'});
 const hana=(m,hy)=>{if(Math.abs(hy-1.39)<.06||hy===1.329){m.defines.HN=1;m.defines.NY=hy===1.329?'.070':'0.'}return m};      // 鼻すじには 線を出さない
 export function smoothN(g,geo){const p=g.attributes.position;let n=g.attributes.normal;if(geo){const c=new THREE.BufferGeometry();c.setAttribute('position',p);c.setIndex(g.index);c.computeVertexNormals();n=c.attributes.normal}   // geo: 顔は 明るさ用の向きが 本当の面と ちがうので, 線は 形から計算する
 const M=new Map(),K=i=>Math.round(p.getX(i)*2e4)+','+Math.round(p.getY(i)*2e4)+','+Math.round(p.getZ(i)*2e4);for(let i=0;i<p.count;i++){const k=K(i),v=M.get(k)||[0,0,0];v[0]+=n.getX(i);v[1]+=n.getY(i);v[2]+=n.getZ(i);M.set(k,v)}const a=new Float32Array(p.count*3);for(let i=0;i<p.count;i++){const v=M.get(K(i)),l=Math.hypot(...v)||1;a.set([v[0]/l,v[1]/l,v[2]/l],i*3)}g.setAttribute('sn',new THREE.BufferAttribute(a,3))}

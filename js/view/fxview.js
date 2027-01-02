@@ -169,16 +169,16 @@ export class FxView {
     } else if (f.move === 'uspecial') {
       const m = MOVES.astral.uspecial.move, n = f.t - m.f0;
       if (n === 0) { v.slam(new V(x, y, 0), 2.2, 'light'); if (f.ground || f.y < 300) v.dust(foot, 10, {v: 6, size: .36}); this.shake = Math.max(this.shake, .2); au.sfx('bswing', {v: .9});
-        T['g' + f.slot] = v.quad('gale', 'light', new V(x, y + 1.3, -.1), .9, 1.7, 0, (m.f1 - m.f0 + 12) / 60, null, 4); }
+T['g' + f.slot] = v.quad('column', 'blade', new V(x, y + 1.7, -.45), 1.25, 2.9, 0, (m.f1 - m.f0 + 14) / 60, null, 4); T['g' + f.slot].o.layers.set(0); /* にじませると人まで白くなる */ v.quad('swirl', 'blade', new V(x, y + .25, .2), 1.7, .42, 0, .34, null, 6); }
       if (n === 2) v.slash(new V(x + F * .1, y + 1.0, .5), 2.2, F > 0 ? .25 : Math.PI - .25, F, 'sword', .34);   // 1 回の大きな切り上げ
       if (n >= 0 && f.t <= m.f1) {
-        for (let i = 0; i < 3; i++) { const q = x + (Math.random() - .5) * 1.5; v.streak(new V(q, y - .5 + Math.random() * .6, .3), new V(q, y + .6 + Math.random() * 1.2, .3), i ? 'light' : 'sword', .02 + Math.random() * .03, .18); }
+for (let i = 0; i < 4; i++) { const q = x + (Math.random() - .5) * 1.9, up = Math.PI / 2 + (Math.random() - .5) * .12; v.D.emit(q, y - .3 + Math.random() * 1.2, .35, up, 5 + Math.random() * 9, i % 4 ? .010 + Math.random() * .010 : .05 + Math.random() * .05, .22 + Math.random() * .3, i % 2 ? 'blade' : 'light', i % 4 ? 0 : 1, 0, 1.5); }
         if (n % 3 === 0 && n > 2) { const c = new V(x + F * .55, y + 1.3, .55); v.streak(c.clone().add(new V(-F * .55, -.7, 0)), c.clone().add(new V(F * .45, .75, 0)), 'sword', .10, .16); au.sfx('hit', {v: .22, rate: 1.8}); }
       }
-      const g = T['g' + f.slot]; if (g && f.t <= m.f1 + 6) g.o.position.set(x, y + .9, -.1);
+      const g = T['g' + f.slot]; if (g && f.t <= m.f1 + 6) g.o.position.set(x, y + 1.5, -.45);
       if (f.t === 33) { const c = new V(x, y + 2.1, .5); v.quad('star', 'light', c, .8, .8, .3, .2, null, 8); v.quad('ring', 'light', c, .7, .7, 0, .24); au.sfx('charge', {v: .4, rate: 2}); }
       if (f.t === 37) { v.slash(new V(x + F * .1, y + 1.1, .5), 2.6, F > 0 ? .25 : Math.PI - .25, -F, 'sword', .30); v.slash(new V(x + F * .1, y + 1.1, .45), 2.0, F > 0 ? .1 : Math.PI - .1, -F, 'light', .24); this.shake = Math.max(this.shake, .25); au.sfx('bswing', {v: 1, rate: .7}); }
-      if (f.t >= 38 && f.t <= 41 && !f.ground) for (let i = 0; i < 3; i++) { const q = x + (Math.random() - .5) * 1.2; v.streak(new V(q, y + 1, .3), new V(q, y + 2.8 + Math.random(), .3), 'light', .03, .2); }
+      if (f.t >= 38 && f.t <= 41 && !f.ground) for (let i = 0; i < 6; i++) v.D.emit(x + (Math.random() - .5) * 1.4, y + .6 + Math.random() * 2, .35, Math.PI / 2, 4 + Math.random() * 7, .010 + Math.random() * .012, .2 + Math.random() * .25, i % 2 ? 'blade' : 'light', 0, 0, 1.5);
     } else if (f.move === 'fsmash') {
       if (f.t === 27 && f.ground) v.dust(new V(x + F * .7, y, 0), 6, {v: 4, size: .28});   // 踏みこみ
       if (f.t === 29) au.sfx('bswing', {v: 1, rate: .85});

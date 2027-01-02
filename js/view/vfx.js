@@ -10,7 +10,7 @@ export const PAL = {
   catch: ['#fff4ff', '#dd6cff', '#8f2fe6'], whirl: ['#fff6d2', '#ffa81e', '#d8620a'],
   blade: ['#fffbe2', '#ffc62e', '#ea6a12'], doom: ['#ffc2b4', '#ff3524', '#8e0a18'], sky: ['#ffffff', '#8fd0ff', '#3d7df0'],
   volt: ['#fffff0', '#ffe25a', '#e09a18'], sword: ['#fffdf2', '#ffd27a', '#e07a3c'], staff: ['#fbfff0', '#b4ec9a', '#3fae86'], fire: ['#fff4c2', '#ff9a2e', '#c4281c'], ice: ['#ffffff', '#b6e8ff', '#6db4ec'],
-  grav: ['#f7e6ff', '#a566ff', '#34157c'], light: ['#fffef0', '#ffe07a', '#c98a1e'], guard: ['#ffffff', '#9fd4ff', '#3f68d8'], parry: ['#ffffff', '#86e6ff', '#2f8dff'], stone: ['#fff6ea', '#b9a7a2', '#8d7f86'], smoke: ['#ffffff', '#f3f1f6', '#c9c3d3'], dust: ['#fffaf8', '#ece2ea', '#c3b6cc'],
+  grav: ['#f7e6ff', '#a566ff', '#34157c'], light: ['#fffef0', '#ffe07a', '#c98a1e'], guard: ['#ffffff', '#9fd4ff', '#3f68d8'], parry: ['#ffffff', '#86e6ff', '#2f8dff'], soot: ['#ffb03a', '#8a3c1a', '#3b1a15'], ash: ['#9a5a3a', '#5a3226', '#2f1b1a'], zap: ['#fffff0', '#ffdb1f', '#2f8df0'], frost: ['#ffffff', '#8fd6ff', '#3f86df'], wind: ['#f4fff2', '#7fe6a8', '#1f9468'], stone: ['#fff6ea', '#b9a7a2', '#8d7f86'], smoke: ['#ffffff', '#f3f1f6', '#c9c3d3'], dust: ['#fffaf8', '#ece2ea', '#c3b6cc'],
 };
 const col = c => new THREE.Color(c).convertLinearToSRGB();   // 指定した色がそのまま画面に出るように
 const QUAD = new THREE.PlaneGeometry(2, 2), FLOOR = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
@@ -74,6 +74,22 @@ crown: `void main(){vec2 q=vec2(p.x*1.05,u.y);float r=length(q),a=atan(q.y,q.x),
     vec3 c=mix(c2,c1,smoothstep(.05,.65,e+fil*.15));c=mix(c,c0,clamp(ed+pow(e,7.)+e2*.6,0.,1.));lit(c,(body+ed+e2+hz)*pow(s,.7)*(1.-smoothstep(.55,1.,k)*.8),.55);}`,
   // 切り抜けた跡: 細長い一筋の閃光
   streak: `void main(){float x=p.x,e=1.-pow(1.-min(1.,k*5.),3.);if(x>e*2.-1.)discard;float t0=pow(max(0.,1.-x*x),.8),n=nl(vec2(x*.7+sd,p.y*.06+.3)),y=abs(p.y),w=.20*t0*(1.-.75*smoothstep(.2,1.,k))+.004;float er=smoothstep(k*1.5-.62,k*1.5-.38,n);float core=smoothstep(w,w*.35,y),halo=exp(-y/max(.02,.26*t0))*.62*(1.-smoothstep(.75,1.,y))*t0;vec3 c=mix(mix(c2,c1,smoothstep(.05,.45,halo)),c0,core);lit(c,(core+halo)*er*(1.-smoothstep(.7,1.,k)),.35+.4*core);}`,
+  // 炎の当たり（原作のマリオの横スマッシュ）: 黒くこげた星の形に、穴があいて燃え落ちる。穴と端のふちが赤く光る
+  blast: `void main(){float r=length(p),a=atan(p.y,p.x),e=1.-pow(1.-min(1.,k*5.),3.),R=0.;for(int i=0;i<12;i++){float f=float(i),an=(f+.7*(h1(f+4.)-.5))/12.*6.28318,l=.52+.46*h1(f+8.),d=abs(mod(a-an+9.42478,6.28318)-3.14159);R=max(R,l*pow(max(0.,1.-d/.50),1.25));}R=max(R,.34)*e;
+    float n=nl(p*.42+sd)*.62+nl(p*1.05-sd)*.38,d=(R-r)/max(.05,R),eat=smoothstep(.05,1.,k)*.95+.22;float v=min(d*1.6,(n-eat*.62)*3.4);if(v<=0.)discard;float ed=1.-smoothstep(0.,.26,v);vec3 c=mix(mix(c2,c1,n*.9),c0,ed);lit(c,smoothstep(0.,.05,v)*(1.-smoothstep(.88,1.,k)),.97);}`,
+  // 炎のかたまり: 外へ伸びる舌。中は白黄、外は赤。内側から空いて、ちぎれて消える
+  flame: `void main(){float r=length(p),a=atan(p.y,p.x);vec2 o=vec2(cos(a),sin(a));float e=1.-pow(1.-min(1.,k*4.),2.5),n=nl(o*.30+vec2(sd,sd)-r*.20+k*.35)*.55+nl(o*.72+vec2(sd*1.7)-r*.45+k*.7)*.45,m=texture2D(N,p*.9+vec2(sd,-k*.9)).r;float d=(.30+.92*pow(n,1.3))*e-r+(m-.5)*.22-k*.10;float hole=smoothstep(k*1.25-.55,k*1.25-.30,r+(m-.5)*.5);d*=hole;if(d<=0.)discard;vec3 c=mix(c2,c1,smoothstep(.0,.15,d));c=mix(c,vec3(1.,.86,.30),smoothstep(.13,.27,d));c=mix(c,c0,smoothstep(.27,.44,d)*(1.-k*.7));lit(c,smoothstep(0.,.035,d)*(1.-smoothstep(.82,1.,k)),.82);}`,
+  // 雷の当たり: かくかくと折れたとげの星。中は白、体は黄、ふちに水色の線。1/30 秒ごとに形が変わる
+  zap: `float ray(float x,float y,float f,float st,float l){if(x<0.||x>l)return -1.;float q=x/l,z=q*(3.+2.*h1(f+st)),g=floor(z),u=fract(z),o0=(h1(g+f*7.+st*3.)-.5)*step(.5,g),o1=(h1(g+1.+f*7.+st*3.)-.5);float mid=mix(o0,o1,u)*.24*l*(.35+q),w=.088*pow(1.-q,.8)*(.7+.6*h1(f+3.))+.006;return w-abs(y-mid);}
+    void main(){float st=floor(t*26.),e=1.-pow(1.-min(1.,k*6.),3.),d=-1.,r=length(p);for(int i=0;i<9;i++){float f=float(i),an=(f+1.1*(h1(f+st*1.3+2.)-.5))/9.*6.28318,c=cos(an),s=sin(an),l=(h1(f+5.+st)>.55?.95:.50+.25*h1(f+9.+st))*e;d=max(d,ray(c*p.x+s*p.y,c*p.y-s*p.x,f,st,l));}d=max(d,(.20*e*(1.-k)-r)*.9);if(d<-.020)discard;float hole=smoothstep(k*1.1-.70,k*1.1-.62,r);float body=cut(d),edge=cut(d+.018)*(1.-body);vec3 col=mix(c1,c0,smoothstep(.030,.060,d));lit(mix(c2,col,body),max(body,edge)*hole*(1.-smoothstep(.85,1.,k)),.95);}`,
+  // 氷の当たり: 結晶のかけらが放射に突き出す。面ごとに明暗が分かれ、稜線が白く光る
+  crystal: `void main(){float al=0.;vec3 C=vec3(0.);float e=1.-pow(1.-min(1.,k*6.),3.);for(int i=0;i<10;i++){float f=float(i),bg=step(.62,h1(f+15.)),an=(f+1.25*(h1(f+2.)-.5))/10.*6.28318,c=cos(an),s=sin(an),x=c*p.x+s*p.y,y=c*p.y-s*p.x,l=(bg>.5?.98:.34+.34*h1(f+5.))*e,r0=.02+.50*smoothstep(.30,1.,k+.3*h1(f+6.)),w=(bg>.5?.115:.055+.03*h1(f+8.))*(1.-.5*smoothstep(.5,1.,k));if(x<r0||x>l)continue;float q=(x-r0)/max(.001,l-r0),sh=.62,W=w*(q<sh?.55+.45*q/sh:(1.-q)/(1.-sh))*min(1.,(x-r0)*14.+.02),v=W-abs(y);if(v<=0.)continue;float fa=step(0.,y+.25*w*sin(q*9.+f)),rg=exp(-sq(y/(w*.13))),bd=1.-smoothstep(0.,w*.22,v);vec3 cc=mix(mix(c2,c1,.10+.55*q),mix(c1,c0,.15+.55*q),fa);cc=mix(cc,c0,clamp(rg*.95+bd*.55,0.,1.));C=cc;al=max(al,smoothstep(0.,w*.05,v));}
+    if(al<.01)discard;lit(C,al*(1.-smoothstep(.75,1.,k)),.95);}`,
+  // 風の当たり: 三日月が 3 枚、渦を巻いて開く
+  swirl: `void main(){float r=length(p),a=atan(p.y,p.x),e=1.-pow(1.-k,2.4),o=0.,wh=0.;for(int i=0;i<5;i++){float f=float(i),an=f*1.2566+h1(f)*.5+e*3.4,hw=1.05+.5*h1(f+3.),d=mod(a-an+6.28318,6.28318)/hw;if(d>1.)continue;float R=(.34+.16*h1(f+5.)+.46*e)*(.72+.34*d),w=(.15-.07*k)*pow(1.-d,.8)*pow(smoothstep(0.,.42,d),.8)*1.25,q=(r-R)/max(w,.004);if(abs(q)>1.)continue;float v=1.-abs(q);o=max(o,v);wh=max(wh,smoothstep(.62,.95,q*.5+.5)*smoothstep(0.,.25,v));}if(o<=.01)discard;float n=texture2D(N,vec2(a*.4+sd,r*5.)).r;lit(mix(mix(c2,c1,smoothstep(.30,.62,n)),c0,wh),smoothstep(0.,.2,o)*(1.-smoothstep(.55,1.,k)),.75);}`,
+  // 光の柱（原作のパルテナの上スマッシュ）: まっ白でなめらかな芯、金のにじみ、両わきに細い縦の光。上へ流れ、最後は細くなって消える
+  column: `void main(){float y=u.y,x=p.x,op=min(1.,k*9.),nar=1.-.90*smoothstep(.45,1.,k),n=nl(vec2(x*.55+sd,y*.12-t*1.3)),fine=texture2D(N,vec2(x*3.2+sd,y*.05-t*.55)).r*.6+texture2D(N,vec2(x*7.5,y*.07-t*.9)).a*.4;float w=(.40+.10*exp(-y*7.)+.04*(n-.5))*nar*op,ax=abs(x),core=smoothstep(w,w*.55,ax),halo=exp(-max(0.,ax-w*.6)/(.17*nar+.02))*.72;
+    float fil=smoothstep(.60,.70,fine)*smoothstep(1.,.35,ax)*(1.-core)*(.35+.65*smoothstep(.35,.65,nl(vec2(x*2.+sd,y*.4-t*1.8))));float fade=smoothstep(0.,.05,y)*(1.-smoothstep(.45,1.,y+(n-.5)*.35))*(1.-smoothstep(.72,1.,k));vec3 c=mix(mix(c2,c1,smoothstep(.10,.55,halo)),c0,clamp(core+fil*.8,0.,1.));lit(c,max(core*.93,max(halo,fil*.9))*fade,.55+.35*core);}`,
   // 斬った線: 画面を横切る長い光の帯。まん中が太く白く、ふちだけ色がつく。細くなりながら両側へ抜ける
   beam: `void main(){float x=p.x,e=1.-pow(1.-min(1.,k*6.),3.),y=abs(p.y);if(abs(x)>e)discard;float t0=pow(max(0.,1.-sq(x/e)),.55)*(.55+.45*smoothstep(-1.,.3,x)),w=.40*t0*pow(max(0.,1.-k),1.6)+.010*t0;float n=nl(vec2(x*.8+sd,p.y*.10));w*=.86+.28*n;float core=smoothstep(w,w*.72,y),fr=smoothstep(w*1.75+.02,w*.9,y)*(1.-core),hz=exp(-y/max(.03,w*2.2))*.30*(1.-smoothstep(.8,1.,y));
     float gap=smoothstep(k*1.5-.9,k*1.5-.5,1.-abs(x)*.6+n*.3);lit(mix(mix(c2,c1,.65),c0,core),(core+fr*.95+hz)*gap*(1.-smoothstep(.8,1.,k)),.5+.4*core);}`,
@@ -129,7 +145,7 @@ class Dots {
 }
 const CPC = {}; const CP = pal => CPC[pal] || (CPC[pal] = [col((PAL[pal] || PAL.sword)[0]), col((PAL[pal] || PAL.sword)[1])]);
 export const GLOW = 1;   // にじむ光を付けるものを入れておく層
-const PLAIN = {dust: 1, smoke: 1};
+const PLAIN = {dust: 1, smoke: 1, soot: 1, ash: 1};
 
 export class Vfx {
   constructor(scene) { this.scene = scene; this.L = []; this.ices = []; this.D = new Dots(scene); this.S = new Smoke(scene); this.D.m.layers.enable(GLOW); }
@@ -154,14 +170,42 @@ export class Vfx {
   impact(p, ang, pow, pal, cut = null) {
     const s = .46 + .66 * pow, q = p.clone(); q.z = .55; const warm = pal === 'sword' || pal === 'light' ? 'blade' : pal;
     this.quad('glow', pal, q, s * .95, s * .95, 0, .09 + .08 * pow, null, 5);
+    if (pal === 'fire' || pal === 'volt' || pal === 'ice') cut = null;   // 魔法の当たりに、斬った線は出さない
     if (cut !== null) { const L = s * (1.1 + 2.5 * pow), b = q.clone(); b.z = .62; this.quad('beam', warm, b, L * .92, s * (.12 + .13 * pow), cut, .15 + .13 * pow, null, 9); if (pow > .55) this.quad('beam', warm, b, L * .6, s * .09, cut + (Math.random() < .5 ? 1 : -1) * rnd(.5, .8), .17, null, 8); }
-    this.quad('shard', warm, q, s * (1.35 + .6 * pow), s * (1.1 + .5 * pow), ang, .15 + .09 * pow, null, 7);
-    this.quad('star', pal, q, s * (cut === null ? 1.2 : .8), s * (cut === null ? 1.05 : .7), ang, .13 + .07 * pow, null, 8);
-    this.quad('lines', pal, q, s * 2.0, s * 2.0, ang, .16 + .07 * pow, null, 6);
+    const el = this.element(pal, q, s, pow, ang); if (!el) {
+      this.quad('shard', warm, q, s * (1.35 + .6 * pow), s * (1.1 + .5 * pow), ang, .15 + .09 * pow, null, 7);
+      this.quad('star', pal, q, s * (cut === null ? 1.2 : .8), s * (cut === null ? 1.05 : .7), ang, .13 + .07 * pow, null, 8);
+      this.quad('lines', pal, q, s * 2.0, s * 2.0, ang, .16 + .07 * pow, null, 6);
+    }
     if (pow > .25) { const r = q.clone().add(new V3(Math.cos(ang) * s * .35, Math.sin(ang) * s * .35, -.1)), d = new V3(Math.cos(ang), Math.sin(ang), 0).multiplyScalar(s * (2.2 + 4 * pow)); this.quad('wave', 'dust', r, s * .9, s * .9, ang, .24 + .16 * pow, (k, dt, m) => { m.position.addScaledVector(d, dt * (1 - k)); m.scale.setScalar(s * (.9 + 1.1 * k)); }, 6); }
     for (let i = 0; i < 10 + pow * 34; i++) this.D.emit(q.x, q.y, q.z, ang + rnd(-1, 1) * (i % 4 ? .75 : 2.6), rnd(4, 18) * (.45 + pow), rnd(.008, .020) * (.8 + pow * .5), rnd(.16, .5), pal, 0);
     this.glitter(q, 5 + pow * 18 | 0, .25 + .35 * pow, pal, {v: 3, size: .85});
     if (pow > .6) for (let i = 0; i < 8; i++) { const a = ang + rnd(-.45, .45), v = rnd(3, 11) * pow; this.puff(q.clone().add(new V3(Math.cos(a) * .3, Math.sin(a) * .3, -.4)), {v: [Math.cos(a) * v, Math.sin(a) * v], size: rnd(.22, .44), life: rnd(.35, .65)}); }
+  }
+  // 属性の当たり。どれも形がちがう: 炎 = こげた爆発と火のかけらと黒い煙、雷 = 折れたとげと体をはう稲妻、氷 = 結晶と霜、風 = 渦
+  element(pal, q, s, pow, ang) {
+    const E = (n, c, z, k, rot, life, o) => { const p = q.clone(); p.z = z; const r = this.quad(n, c, p, s * k, s * k, rot, life, null, o); r.o.layers.set(0); return r; }, D = this.D, go = (n, v0, v1, z0, z1, l0, l1, c, sh, g, dr) => { for (let i = 0; i < n; i++) { const a = i % 3 ? ang + rnd(-1.1, 1.1) : rnd(0, 6.28); D.emit(q.x, q.y, q.z + .05, a, rnd(v0, v1) * (.5 + .6 * pow), rnd(z0, z1), rnd(l0, l1), c, sh, g, dr); } };
+    if (pal === 'fire') {
+      E('blast', 'soot', .50, 1.45 + .35 * pow, rnd(0, 6), .24 + .10 * pow, 6); E('flame', 'fire', .54, 1.30 + .35 * pow, rnd(0, 6), .30 + .12 * pow, 7); E('thorn', 'volt', .6, .62, ang, .12, 9);
+      go(12 + 16 * pow | 0, 4, 13, .035, .085, .3, .7, 'fire', 3, 5, 3.2); go(14 + 18 * pow | 0, 3, 14, .012, .03, .35, .9, 'fire', 2, 2, 2.4);
+      for (let i = 0; i < 4 + 5 * pow; i++) { const a = rnd(0, 6.28), v = rnd(1, 4); this.puff(q.clone().add(new V3(Math.cos(a) * s * .3, Math.sin(a) * s * .3 + .1, .1)), {v: [Math.cos(a) * v, Math.sin(a) * v + 1.6], size: rnd(.14, .28) * (.7 + .5 * pow), life: rnd(.35, .6), pal: i % 3 ? 'ash' : 'fire', grow: 1.25}); }
+      return true;
+    }
+    if (pal === 'volt') {
+      const a = E('zap', 'zap', .56, 1.55 + .4 * pow, rnd(0, 6), .22 + .08 * pow, 8); a.o.material.uniforms.t.value = rnd(0, 9); E('glow', 'zap', .45, 1.5, 0, .2, 5);
+      for (let i = 0; i < 4 + 4 * pow; i++) { const g = rnd(0, 6.28), l = s * rnd(.9, 1.7), b = q.clone().setZ(.62); this.bolt(b.clone().add(new V3(Math.cos(g) * s * .2, Math.sin(g) * s * .2, 0)), b.clone().add(new V3(Math.cos(g) * l, Math.sin(g) * l, 0)), rnd(.10, .18), rnd(.12, .26)); }
+      go(16 + 20 * pow | 0, 6, 18, .010, .020, .15, .4, 'zap', 0, 10, 3); this.glitter(q, 8, s * .8, 'zap', {v: 2}); return true;
+    }
+    if (pal === 'ice') {
+      E('crystal', 'frost', .56, 1.35 + .4 * pow, rnd(0, 6), .30 + .12 * pow, 8); E('crystal', 'frost', .48, .75 + .2 * pow, rnd(0, 6), .36 + .12 * pow, 9); E('ring', 'frost', .5, 1.3, 0, .3, 6);
+      go(14 + 18 * pow | 0, 3, 12, .03, .075, .4, .9, 'frost', 3, 13, 2.2); this.glitter(q, 14 + 10 * pow | 0, s * .9, 'frost', {v: 1.4, up: -.7, life: 1.5});
+      for (let i = 0; i < 5; i++) { const a = rnd(0, 6.28); this.puff(q.clone().add(new V3(Math.cos(a) * s * .35, Math.sin(a) * s * .35, -.2)), {v: [Math.cos(a) * 2, Math.sin(a) * 1.4 - .4], size: rnd(.18, .3), life: rnd(.35, .6), pal: 'ice', grow: 1.6}); } return true;
+    }
+    if (pal === 'staff') {
+      E('swirl', 'wind', .56, 1.5 + .4 * pow, rnd(0, 6), .28 + .1 * pow, 8); E('swirl', 'wind', .46, 1.0 + .3 * pow, rnd(0, 6), .22 + .1 * pow, 7); this.quad('shard', 'wind', q, s * (1.2 + .5 * pow), s * (1.0 + .4 * pow), ang, .16, null, 6);
+      go(12 + 12 * pow | 0, 5, 14, .03, .06, .25, .6, 'wind', 3, 1, 3.4); return true;
+    }
+    return false;
   }
   // はねる火花: 重い粒が落ちて、床で 1〜2 回はねて転がる（10の試練 58章と同じ 反発 0.5）。floor: 下にある床の高さ
   bounce(p, ang, n, v, pal, floor) { for (let i = 0; i < n; i++) this.D.emit(p.x, p.y, p.z + rnd(-.1, .2), ang + rnd(-.9, .9), v * rnd(.45, 1.1), rnd(.013, .024), rnd(.55, 1.05), i % 3 ? pal : 'light', 0, 21, .5, floor + .02); }

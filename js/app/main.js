@@ -269,7 +269,7 @@ function renderFn(dt, k = 0) {
 const loop = makeLoop({stepFn, renderFn, now: () => performance.now()});
 window.__game.tick = () => loop.tick();
 window.__game.render = () => renderFn(1 / 60);
-window.__game.view = () => ({views, STRIDE});
+window.__game.view = () => ({views, STRIDE, fx});
 window.__game.scene = () => view.scene;
 window.__game.step1 = () => stepFn();
 window.__game.debug = () => ({cam: view.camera.position.toArray().map(v => Math.round(v * 100) / 100), fx: fx.fx.items.length, projs: fx.projs.size, tris: view.renderer.info.render.triangles, calls: view.renderer.info.render.calls});
