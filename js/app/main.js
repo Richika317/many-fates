@@ -25,6 +25,7 @@ import {Profiles} from './profiles.js';
 import {dial} from './deco.js';
 import {createMenu, HELP} from './menu.js';
 import {createTouch} from './touch.js';
+import {Crowd, CALLS} from './crowd.js';
 import {createMusic} from './music.js';
 import {createOnline} from './online.js';
 import {Training} from './training.js';
@@ -68,6 +69,10 @@ function showOverlay(html, onClick) { overlay.innerHTML = html; overlay.hidden =
 
 // 通信対戦。net: 部屋にいて試合をしている間だけ入る {room, play}。keep: 部屋に入る前の、1 台用の設定
 let net = null, keep = null;
+// 実況: 大きな文字と一緒に声を出す。声がある時は、合図の音は小さくする
+const call = (text, cls, v, rate = 1) => { hud.say(text, cls); const n = CALLS[text]; au.sfx('ready', {v: n && au.has(n) ? v * .35 : v, rate}); if (n) au.voice(n, 1); };
+// 観客。同じ声が続かないよう、2 つあるものは交互に
+let crowd = null; const turnOf = {}; const cheer = L => { for (const q of L) { const two = au.has(q.n + '2'), n = two && (turnOf[q.n] = !turnOf[q.n]) ? q.n + '2' : q.n; au.voice(n, q.v * .8); } };
 const online = createOnline({storage: safeStorage, view, showStage, au,
   onStart: room => { const I = room.info; if (!keep) keep = {count: cfg.count, slots: cfg.slots.map(s => ({...s})), stocks: cfg.stocks, time: cfg.time, stage: cfg.stage, tm: cfg.tm, ta: cfg.ta}; cfg.count = I.players.length; cfg.tm = I.tm; cfg.ta = I.ta; cfg.stocks = I.stocks; cfg.time = I.time; cfg.stage = I.stage; I.players.forEach((p, i) => { cfg.slots[i] = {kind: 'net', char: p.char, skin: p.skin, team: p.team, name: p.name, lv: 3}; }); net = {room, g: I.g, play: null}; start(); },
   onLobby: () => { if (net) { net = null; toMenu('room'); } restore(); }, onEnd: () => { const was = !!net; net = null; restore(); if (was || menu.screen === 'room') toMenu('online'); else menu.redraw(); }});
@@ -146,6 +151,7 @@ async function start(same = false) {
   cpus = cfg.training ? [null, null] : players().map((p, i) => p.kind === 'cpu' ? new CpuLine(p.lv, (Math.random() * 1e9 | 0) + i, i, !MANUAL) : null);
   state = createMatch({stage: cfg.stage, stocks: cfg.stocks, time: cfg.training ? 0 : cfg.time, players: cfg.chars.map((c, i) => teams() ? {char: c, team: cfg.slots[i].team} : {char: c}), ta: teams() && cfg.ta ? 1 : 0, duel: cfg.chars.length === 2});
   if (N) N.play = N.room.begin(0, state); before = null;
+  crowd = new Crowd(STAGES[cfg.stage].blast, STAGES[cfg.stage].ground);
   setFine(cfg.chars.length > 2);   // 3 人以上のときは布の計算を軽くする
   fx.views = views; fx.clear(); fx.warm(view); view.snap(); hud.start(state, players().map((p, i) => cfg.training ? (i ? '相手' : '自分') : nameOf(i)), cfg.slots.map(s => s.skin), players().map((p, i) => net ? i === net.room.slot : p.kind === 'human')); hud.box.classList.remove('fin', 'pre'); hud.box.classList.toggle('train', !!cfg.training); fitLow();
   if (cfg.training) { tr = training; state = tr.start(state); splash.hidden = true; sudden = false; mode = 'fight'; paused = false; for (const v of views) v.ent = undefined; hud.say(''); music.battle(cfg.stage); loop.reset(); return; }
@@ -166,6 +172,7 @@ const winner = () => { const r = final && result(final); return r && r.type === 
 const place = () => { const w = winner() < 0 ? -1 : final.fighters[winner()].team; return tally(final.fighters).sort((a, b) => (b.team === w) - (a.team === w) || b.stocks - a.stocks || a.dmg - b.dmg); };
 const order = () => place().flatMap(q => [...q.who].sort((a, b) => (b.slot === winner()) - (a.slot === winner()) || b.stocks - a.stocks || a.dmg - b.dmg));
 function celebrate() {
+  if (au.has('cend')) au.voice('cend', .7);
   wipe.classList.remove('on'); void wipe.offsetWidth; wipe.classList.add('on');
   hud.say(''); hud.hide(); fx.clear(); mode = 'result'; netbar.hidden = netwait.hidden = true; if (net) overlay.hidden = true; setFine(false);
   victory = new Victory(views, order().map(f => f.slot), winner(), {mates: winner() < 0 ? [] : final.fighters.filter(f => mates(f, final.fighters[winner()])).map(f => f.slot), fx, sfx: (n, o) => au.sfx(n, o), color: SLOT_COLOR[Math.max(0, winner())]}); if (winner() >= 0) music.win(); else music.menu('chars');
@@ -200,7 +207,8 @@ function netStep() {
   controls.takeLost(); const P = net.play, r = P.tick(controls.poll(1, [true])[0]); before = r.moved ? state : r.state; state = r.state;
   netwait.hidden = P.stall < 40; if (state.frame % 30 === 0) netbar.firstChild.textContent = net.room.rtt ? `通信 ${Math.round(net.room.rtt)}ミリ秒` : '';
   for (const q of r.plays) if (q.e.k !== 'ko') { fx.play(q.e, q.state); react(q.e, false); }
-  for (const s of r.final) { for (const e of s.events) if (e.k === 'hit') stats[e.slot].taken += e.v; else if (e.k === 'ko') { fx.play(e, s); react(e, true, s); } if (s.over) { state = s; before = null; P.sealed = true; break; } }
+  if (crowd && r.moved) { crowd.net = true; cheer(crowd.step({...state, events: r.plays.map(q => q.e)})); }   // 撃墜の歓声だけは、確定してから
+  for (const s of r.final) { if (crowd && s.events.some(e => e.k === 'ko')) cheer(crowd.ko()); for (const e of s.events) if (e.k === 'hit') stats[e.slot].taken += e.v; else if (e.k === 'ko') { fx.play(e, s); react(e, true, s); } if (s.over) { state = s; before = null; P.sealed = true; break; } }
 }
 function stepFn() {
   if (net && net.play && mode !== 'fight') net.play.pump();
@@ -212,14 +220,14 @@ function stepFn() {
     if (countdown > COUNT) return;   // 登場
     hud.box.classList.remove('pre');
     const n = Math.ceil((countdown - 24) / 32);
-    if (countdown > 24) { if (hud.shown !== n) { hud.shown = n; hud.say(String(n), 'num'); au.sfx('ready', {v: .5}); } }
-    else if (hud.shown !== 0) { hud.shown = 0; hud.say('GO!', 'call'); au.sfx('ready', {v: .8, rate: 1.4}); }
+    if (countdown > 24) { if (hud.shown !== n) { hud.shown = n; call(String(n), 'num', .5); } }
+    else if (hud.shown !== 0) { hud.shown = 0; call('GO!', 'call', .8, 1.4); }
     if (countdown <= 0) { mode = 'fight'; for (const v of views) v.ent = undefined; hud.shown = -1; setTimeout(() => { if (mode === 'fight') hud.say(''); }, 500); }
     return;
   }
   if (mode === 'sudden') {
     // 引き分け: 同点の人だけで、300％ の一発勝負
-    if (--countdown === 75) { state = next; before = null; fx.clear(); view.snap(); for (const v of views) v.hide(); hud.say('SUDDEN DEATH', 'call'); au.sfx('ready', {v: .9, rate: .7}); }
+    if (--countdown === 75) { state = next; before = null; fx.clear(); view.snap(); for (const v of views) v.hide(); call('SUDDEN DEATH', 'call', .9, .7); crowd = null; }
     if (countdown <= 0) { mode = 'count'; countdown = 30; hud.shown = -1; } return;
   }
   if (mode === 'end') {
@@ -238,12 +246,12 @@ function stepFn() {
     if (tr) { tr.d.before(state); if (tr.o.act === 'cpu') { if (!cpus[1]) cpus[1] = new CpuLine(tr.o.lv, Math.random() * 1e9 | 0, 1, !MANUAL); } else if (tr.o.act !== 'human') inp[1] = tr.d.input(state); }
     cpus.forEach((c, i) => { if (c) inp[i] = c.think(state); });
     before = state; state = step(state, inp); if (tr) tr.d.after(before, state);
-    fx.consume(state); for (const e of state.events) react(e);
+    fx.consume(state); for (const e of state.events) react(e); if (crowd && !tr) cheer(crowd.step(state));
   }
   // 時間切れの 5 秒前から、残りの秒を大きく出す（サドンデスとトレーニングには制限時間が無い）
-  const left = lastSecond(state); if (left && left !== hud.shown && !tr) { hud.shown = left; hud.say(String(left), 'num last'); au.sfx('ready', {v: .55, rate: left === 1 ? 1.25 : 1}); }
-  if (state.over && !sudden && state.res.type === 'draw' && (next = suddenDeath(state))) { sudden = true; if (net) net.play = net.room.begin(1, next); mode = 'sudden'; countdown = 130; hud.say(state.timer <= 0 ? 'TIME UP' : 'DRAW', 'call'); au.sfx('ready', {v: .8}); return; }
-  if (state.over) { mode = 'end'; endT = 118; slowK = 0; final = state; music.stop(1.2); hud.say(state.timer <= 0 ? 'TIME UP' : 'GAME SET', 'call fin'); hud.box.classList.add('fin'); }
+  const left = lastSecond(state); if (left && left !== hud.shown && !tr) { hud.shown = left; call(String(left), 'num last', .55, left === 1 ? 1.25 : 1); }
+  if (state.over && !sudden && state.res.type === 'draw' && (next = suddenDeath(state))) { sudden = true; if (net) net.play = net.room.begin(1, next); mode = 'sudden'; countdown = 130; call(state.timer <= 0 ? 'TIME UP' : 'DRAW', 'call', .8); return; }
+  if (state.over) { mode = 'end'; endT = 118; slowK = 0; final = state; music.stop(1.2); call(state.timer <= 0 ? 'TIME UP' : 'GAME SET', 'call fin', 0); hud.box.classList.add('fin'); }
 }
 // 60Hz より速い画面では、計算のコマとコマの間も動かして見せる（計算は毎秒 60 回のまま）
 let lite = false, ema = 16.7, slow = 0, before = null;

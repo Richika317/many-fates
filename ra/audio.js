@@ -56,3 +56,6 @@ export function bgm(n,boss=0){
     at+=st;i++}},80);
 }
 export const missing=()=>Object.keys(S).filter(k=>!man[k]);
+// 声（実況・観客）。高さを揺らさず、そのまま鳴らす。音源がまだ無い名前は、何も鳴らさない
+export const has=n=>!!man[n];
+export function voice(n,v=1){window.__sl?.(n,v,1);if(!C||C.state!=='running'||!buf[n])return false;const s=C.createBufferSource(),g=C.createGain();s.buffer=buf[n];g.gain.value=v;s.connect(g).connect(sfxBus);s.start();return true}
