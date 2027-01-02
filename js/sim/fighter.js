@@ -84,7 +84,7 @@ export function newFighter(slot, charId, spawn, stocks) {
   return {slot, team: slot, char: charId, x: spawn.x, y: spawn.y, vx: 0, vy: 0, rush: 0, rk: 0, fi: 0, tip: 0, rise: 0, face: spawn.x > 0 ? -1 : 1, ground: true, plat: -1,
     st: 'idle', t: 0, jumps: 1, dmg: 0, stocks, inv: 0, hitlag: 0, hitstun: 0, move: '', hitIds: [], gauge: 0,
     dropT: 0, lag: 0, ff: false, charge: 0, chold: 0, tapX: 99, tapY: 99, tapD: 0,
-    dk: '', wt: 0, di0: 0, di1: 0, ddx: 0, ddy: 0, airDodged: false, stale: 0, staleT: 0, dcan: 0, dmx: 0, sh: GUARD.max, q: [], shot: false, noUp: false, help: 0, partner: -1, pc: 0, sj: false, lc: 0, lgT: 0, tkT: 0, tkL: 0, bi: 0, bt: 0, bx: 99, by: 99, fr: 0, rs: 0, la: 0, ls: 0, sdT: 0, ae: 0, airT: 0, fa: 0, out: 0, star: 0, tum: 0, lk: 0, tt: 0, gi: 0, lt: 0, sjq: 0, gx: 0, gy: 0, adk: 1000, pb: 0, lj: 0, sg: 0, lastInp: 0};
+    dk: '', wt: 0, di0: 0, di1: 0, ddx: 0, ddy: 0, airDodged: false, stale: 0, staleT: 0, dcan: 0, dmx: 0, sh: GUARD.max, q: [], shot: false, noUp: false, help: 0, partner: -1, pc: 0, sj: false, lc: 0, lgT: 0, tkT: 0, tkL: 0, bi: 0, bt: 0, bx: 99, by: 99, fr: 0, rs: 0, la: 0, ls: 0, sdT: 0, ae: 0, airT: 0, fa: 0, out: 0, star: 0, tum: 0, lk: 0, tt: 0, gi: 0, lt: 0, sjq: 0, gx: 0, gy: 0, adk: 1000, pb: 0, lj: 0, sg: 0, qk: 0, lastInp: 0};
 }
 
 // 今立っている面（地面か床）
@@ -149,7 +149,7 @@ function startAttack(f, id, I) {
   // 空ダの 2 式・4 式: 空中で後ろへはじいてすぐ必殺技を押すと、振り向いて出る（勢いはそのまま）
   else if (!f.ground && (id === 'nspecial' || id === 'dspecial') && f.tapX <= TURN_B && f.tapD === -f.face) f.face = -f.face;
   if (MOVES[f.char][id].up) { f.noUp = true; f.jumps = 0; f.ff = false; }
-  f.st = 'attack'; f.move = id; f.t = 0; f.hitIds = []; f.charge = 0; f.shot = false;
+  f.st = 'attack'; f.move = id; f.t = 0; f.hitIds = []; f.charge = 0; f.shot = false; f.qk = 0;
 }
 
 // つかみを出す。走っているときはダッシュつかみ、走りながら反対を入れているか切り返し中なら振り向きつかみ
@@ -168,7 +168,7 @@ function attackControl(f, I, P, c) {
   if (m.charge && f.t === m.charge.from && held && f.charge < m.charge.max) { f.charge++; f.chold = 0; }   // ためている間は進めない
   else if (m.charge && !m.charge.sp && f.t === m.charge.from && held && f.charge > 0 && f.chold < CHARGE_HOLD) f.chold++;   // ためきっても、押している間はさらに 2 秒まで構えていられる
   else f.t++;
-  if (f.t >= m.total) { if (m.turn) f.face = -f.face; if (m.helpless && !f.ground) f.help = 1; f.st = f.ground ? 'idle' : 'air'; f.t = 0; f.move = ''; f.hitIds = []; }
+  if (f.t >= (f.qk && m.endHit ? m.endHit : m.total)) { if (m.turn) f.face = -f.face; if (m.helpless && !f.ground) f.help = 1; f.st = f.ground ? 'idle' : 'air'; f.t = 0; f.move = ''; f.hitIds = []; }
 }
 
 // 必殺技の「決まった速さで進む」区間。進んでいる間は true（落ちない）

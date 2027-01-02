@@ -48,10 +48,10 @@ test('通常必殺: 小さい火球を飛ばす。後隙は原作のルフレの
   const m = MOVES.astral.nspecial; assert.equal(m.shoot.kind, 'ember'); assert.ok(m.total - m.shoot.f <= 24); assert.ok(PROJ.ember.r < PROJ.fire.r && PROJ.ember.dmg < PROJ.fire.dmg);
   let s = mk('astral', 'elfin', 3000); s = play(s, 1, SPECIAL); s = play(s, 45); assert.equal(s.fighters[1].dmg, fresh(PROJ.ember.dmg)); assert.ok(s.fighters[1].x > 3000);
 });
-test('横必殺: ちょうど 3 回斬り、3 回目で大きく飛ばす。0〜100％で途中で抜けられない', () => {
+test('横必殺: ちょうど 3 回斬り、3 回目で軽く浮かせる（コンボの始まり。本人の注文）。0〜100％で途中で抜けられない', () => {
   for (const pct of [0, 50, 100]) for (const gap of [900, 1800, 2600]) {
     let s = mk('astral', 'elfin', gap); s.fighters[1].dmg = pct * 10; s = play(s, 1, SPECIAL | RIGHT); let n = 0, free = false, launched = false;
-    s = until(s, 150, 0, 0, t => { const v = t.fighters[1]; n += t.events.filter(e => e.k === 'hit' && e.slot === 1).length; if (n > 0 && n < 3 && v.hitstun <= 0) free = true; if (n === 3 && v.vx > 60) launched = true; });
+    s = until(s, 150, 0, 0, t => { const v = t.fighters[1]; n += t.events.filter(e => e.k === 'hit' && e.slot === 1).length; if (n > 0 && n < 3 && v.hitstun <= 0) free = true; if (n === 3 && v.vy > 60 && v.vx < 200) launched = true; });
     assert.equal(n, 3, `${pct}% ${gap}`); assert.equal(free, false, '途中で抜けられない'); assert.ok(launched);
   }
 });
@@ -114,3 +114,11 @@ test('下必殺: 最大までためると竜巻。連続で当てながら押し
     assert.equal(kind, 'tornado'); assert.ok(n >= 6, `${n} 回`); assert.ok(end.x > x0 + 1500, '押している ' + (end.x - x0)); assert.equal(free, false, '途中で抜けない'); assert.ok(end.v > PROJ.tornado.dmg * 2 && end.sp > 150, JSON.stringify(end)); }
 });
 test('竜巻と必殺技のためは、離すと止まる。最大ためは自動で出る', () => { let s = mk('elfin', 'astral', 6000); s = cast(s, SPECIAL | DOWN, E.dspecial.charge.max + E.dspecial.shoot.f + 3); assert.equal(s.projs.length, 1); });
+test('横必殺: 最後の斬り上げは相手を吹っ飛ばさず浮かせ、0〜150％ のどこでも、どう逃げても、上必殺が全部つながる', () => {
+  for (const other of ['astral', 'elfin']) for (const pct of [0, 30, 60, 100, 150]) for (const gap of [900, 2200]) for (const di of [0, 1, 2, 4, 8, 5, 6, 9, 10]) {
+    let s = mk('astral', other, gap); s.fighters[1].dmg = pct * 10; s = step(s, [SPECIAL | RIGHT, 0]); let up = false, n = 0, slip = false, far = 0;
+    for (let i = 0; i < 190 && !s.over; i++) { const a = s.fighters[0], v = s.fighters[1]; if (a.move === 'uspecial') up = true; const w = a.st === 'attack' && a.move === 'sspecial' && a.t >= 40; if (!up) far = Math.max(far, Math.abs(v.x - a.x));
+      if (n > 0 && n < 10 && v.hitstun <= 0 && v.hitlag <= 0) slip = true; if (up && a.st !== 'attack') break; s = step(s, [!up && w ? (i % 2 ? UP | SPECIAL : UP) : 0, v.hitlag > 0 || v.hitstun > 0 ? (i % 3 ? di : 0) : di]); n += s.events.filter(e => e.k === 'hit' && e.slot === 1).length; }
+    assert.ok(up && n >= 10, `${other} ${pct}% 距離${gap} 入力${di}: 合計 ${n} 回`); assert.equal(slip, false, `${other} ${pct}% 距離${gap} 入力${di}: 途中で動ける`); assert.ok(far < 3000, '飛びすぎ ' + far);
+  }
+});

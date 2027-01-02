@@ -133,7 +133,7 @@ export function land(state, a, v, h, mul, dir, hx, hy, proj = false, kbMul = mul
   }
   if (lock) { v.st = 'down'; v.lk++; v.hitstun = 0; v.vy = 0; v.ground = true; v.plat = plat0; v.vx = dir * 45; v.ls = 0; v.rush = 0; v.rk = 0; }
   v.t = 0; v.move = ''; v.hitIds = []; v.charge = 0; v.ff = false; v.lag = 0; v.dk = ''; v.airDodged = false; v.noUp = false; v.help = 0; v.sj = false;
-  if (!proj) { a.hitlag = lag; stopMove(a, 'stopHit'); } v.hitlag = lag;
+  if (!proj) { a.hitlag = lag; stopMove(a, 'stopHit'); if (h.quick) a.qk = 1; } v.hitlag = lag; if (h.still) v.sdT = lag + 2;   // still: 止まっている間に、ずらして抜けられない
   state.events.push({k: 'hit', slot: v.slot, x: hx, y: hy, v: dmg});
 }
 // 突進技が当たった・ガードされた: その場で止まり、隙のフレームへ移る
