@@ -6,6 +6,7 @@ import {MOVES, PROJ} from './moves.js';
 import {CHARS} from './chars.js';
 import {JUMP, QUIT} from './input.js';
 import {clamp, div} from './fix.js';
+import {SD, blastOf} from './arena.js';
 
 export const MATCH_FRAMES = 28800, NO_LIMIT = 1e9;   // 8 分。NO_LIMIT = 制限時間なし
 export const STOCKS = [1, 2, 3, 4, 5], TIMES = [3, 5, 8, 0];   // 選べる決まり（時間は分。0 = なし）
@@ -23,13 +24,13 @@ export const REVIVE = {drop: 30, max: 300, inv: 120, least: 60, gap: 1700, from:
 // duel: 2 人だけの試合。受けるダメージが 1.2 倍（原作の 1on1 と同じ。吹っ飛びやガードには影響しない）
 export function createMatch({stage, stocks, players, duel = false, time = 8}) {
   const st = STAGES[stage];
-  return {frame: 0, timer: time === 0 ? NO_LIMIT : time * 3600, stageId: stage, duel, over: false, res: null, events: [], projs: [], pid: 0,
+  return {frame: 0, timer: time === 0 ? NO_LIMIT : time * 3600, stageId: stage, duel, over: false, res: null, events: [], projs: [], pid: 0, sd: 0, orbs: [],
     fighters: players.map((p, i) => newFighter(i, p.char, st.spawns[i], stocks))};
 }
 
 export function clone(s) {
   return {frame: s.frame, timer: s.timer, stageId: s.stageId, duel: s.duel, over: s.over, res: s.res ? {...s.res} : null,
-    events: s.events.map(e => ({...e})), projs: s.projs.map(p => ({...p, hit: [...p.hit]})), pid: s.pid, fighters: s.fighters.map(f => ({...f, hitIds: [...f.hitIds], q: [...f.q]}))};
+    events: s.events.map(e => ({...e})), projs: s.projs.map(p => ({...p, hit: [...p.hit]})), pid: s.pid, sd: s.sd, orbs: s.orbs.map(o => ({...o})), fighters: s.fighters.map(f => ({...f, hitIds: [...f.hitIds], q: [...f.q]}))};
 }
 
 // 状態の指紋（32bit）。通信で全員の状態が同じか照合するのに使う
@@ -38,7 +39,7 @@ export function hash(s) {
   let h = 2166136261;
   const mix = n => { h = Math.imul(h ^ (n & 0xffff), 16777619); h = Math.imul(h ^ ((n >> 16) & 0xffff), 16777619); };
   const str = t => { for (let i = 0; i < t.length; i++) mix(t.charCodeAt(i)); mix(-1); };
-  mix(s.frame); mix(s.timer); mix(s.over ? 1 : 0); mix(s.pid);
+  mix(s.frame); mix(s.timer); mix(s.over ? 1 : 0); mix(s.pid); mix(s.sd); for (const o of s.orbs) { mix(o.id); mix(o.x); mix(o.y); mix(o.vy); }
   for (const p of s.projs) { mix(p.id); mix(p.owner); mix(p.x); mix(p.y); mix(p.dir); mix(p.t); mix(p.pw); mix(p.rep); str(p.mv); str(p.kind); for (const h of p.hit) mix(h); }
   for (const f of s.fighters) {
     for (const k of NUM) mix(f[k]);
@@ -54,7 +55,7 @@ export const result = s => s.res;
 
 function knockOut(f, s) {
   // 上へ飛ばされた撃墜の 3 回に 2 回は、星になる（残りストックがあるときだけ。最後の 1 ストックはその場で決着）
-  const star = f.y > STAGES[s.stageId].blast.y1 && f.stocks > 1 && s.frame % 3 !== 0 ? 1 : 0; f.star = star;
+  const star = f.y > blastOf(s).y1 && f.stocks > 1 && s.frame % 3 !== 0 ? 1 : 0; f.star = star;
   s.events.push({k: 'ko', slot: f.slot, x: f.x, y: f.y, v: star});
   f.stocks--; f.dmg = 0; f.gauge = 0;
   f.st = 'dead'; f.t = 0; f.vx = 0; f.vy = 0; f.move = ''; f.hitIds = []; f.hitstun = 0; f.hitlag = 0; f.charge = 0; f.lag = 0; f.ff = false; f.dk = ''; f.airDodged = false; f.help = 0; f.stale = 0; f.staleT = 0; f.sh = GUARD.max; f.q = []; f.noUp = false; f.shot = false; f.pc = 0; f.sj = false; f.lc = 0; f.lgT = 0; f.tkT = 0; f.tkL = 0; f.bt = 0; f.fr = 0; f.rs = 0; f.ls = 0; f.sdT = 0; f.ae = 0; f.airT = 0; f.fa = 0; f.out = 0; f.tum = 0; f.lk = 0; f.tt = 0; f.gi = 0; f.lt = 0; f.sjq = 0; f.gx = 0; f.gy = 0; f.pb = 0; f.wt = 0; f.lj = 0; f.sg = 0;
@@ -82,12 +83,14 @@ function timeUp(fs) {
 }
 
 // サドンデス: 決着がつかなかった人だけで、1 ストック・300％ から始める（原作と同じ）
-export const SUDDEN = {dmg: 3000, timer: 7200};
+// 時間切れの 5 秒前から 5・4・3・2・1。それ以外は 0
+export const lastSecond = s => s.over || s.timer > 300 || s.timer <= 0 ? 0 : div(s.timer + 59, 60);
+export const SUDDEN = {dmg: 3000};   // 時間切れは無い（原作）。かわりに撃墜ラインが迫る（arena.js）
 export function suddenDeath(s) {
   const fs = s.fighters, alive = fs.filter(f => f.stocks > 0); let tied = fs.filter(f => f.st === 'dead' && f.t === 0);   // 同時に最後の 1 つを失った人たち
   if (alive.length) { const top = Math.max(...alive.map(f => f.stocks)), a = alive.filter(f => f.stocks === top), low = Math.min(...a.map(f => f.dmg)); tied = a.filter(f => f.dmg === low); }
   if (tied.length < 2) return null;
-  const n = createMatch({stage: s.stageId, stocks: 1, players: fs.map(f => ({char: f.char})), duel: s.duel}); n.timer = SUDDEN.timer;
+  const n = createMatch({stage: s.stageId, stocks: 1, players: fs.map(f => ({char: f.char})), duel: s.duel}); n.timer = NO_LIMIT; n.sd = 1;
   for (const f of n.fighters) if (tied.some(q => q.slot === f.slot)) f.dmg = SUDDEN.dmg; else { f.stocks = 0; f.st = 'dead'; f.ground = false; f.plat = -2; }
   return n;
 }
@@ -131,6 +134,23 @@ function stepProjectiles(s, blast) {
     if (!gone) keep.push(p);
   }
   s.projs = keep.filter(p => !p.gone);
+}
+
+// サドンデスの光の玉: 空から落ちてきて、人か床に触れると、まわりを巻きこんではじける。落ちる場所は試合の状態から決まる（だれの画面でも同じ）
+const ORB = {dmg: 250, angle: 65, kb: 70, kbg: 85, hl: 100};
+function stepOrbs(s, stage, b) {
+  const O = SD.orb, n = s.frame - SD.shrink - SD.wait;
+  if (n >= 0) { const gap = Math.max(O.least, O.gap - div(n, O.faster)); if (s.orbs.length === 0 && n === 0 || s.orbs.every(o => s.frame - o.id >= gap)) { let x = Math.imul(s.frame ^ 0x5bd1e995, 2654435761) >>> 0; x = Math.imul(x ^ (x >>> 15), 2246822519) >>> 0; x ^= x >>> 13; const w = b.x1 - 500; s.orbs.push({id: s.frame, x: (x >>> 0) % (w * 2) - w, y: b.y1 + O.y, vy: O.vy}); } }
+  const keep = [];
+  for (const o of s.orbs) {
+    const y0 = o.y; o.vy = Math.max(O.max, o.vy - O.g); o.y += o.vy; let at = null;
+    for (const f of stage.platforms.concat([stage.ground])) if (at === null && y0 >= f.y && o.y <= f.y && o.x >= f.x0 && o.x <= f.x1) at = f.y;
+    if (at === null && s.fighters.some(f => hittable(f) && touches(f, o.x, o.y, O.r))) at = o.y;
+    if (at === null) { if (o.y > b.y0) keep.push(o); continue; }
+    s.events.push({k: 'orb', slot: 0, x: o.x, y: at, v: o.id});
+    for (const v of s.fighters) if (hittable(v) && touches(v, o.x, at, O.blast)) land(s, {slot: -1, dmg: 0, x: o.x, face: 1, move: '', t: 0}, v, ORB, 1000, v.x >= o.x ? 1 : -1, v.x, v.y + 900, true);
+  }
+  s.orbs = keep;
 }
 
 // 押し合い: 同じ面に立っている 2 人は体が重ならない（回避・受け身・つかみ中などは除く）
@@ -186,6 +206,7 @@ function stomp(f, inp, s) {
 // 画面の外（撃墜ラインの内側）にいる間: 1 秒ごとに 1％ 受ける。150％ で止まる
 export const SCREEN = {x: 13000, y0: -5000, y1: 11000};
 function offScreen(f, s) {
+  if (s.sd) return;   // サドンデスでは、画面のふちがそのまま撃墜ライン
   if (f.x <= SCREEN.x && f.x >= -SCREEN.x && f.y >= SCREEN.y0 && f.y <= SCREEN.y1) { f.out = 0; return; }
   if (++f.out % 60 === 0 && f.dmg < 1500) f.dmg += s.duel ? 12 : 10;
 }
@@ -193,8 +214,8 @@ function offScreen(f, s) {
 export function stepMut(s, inputs) {
   s.events = [];
   if (s.over) return s;
-  const stage = STAGES[s.stageId], b = stage.blast;
-  s.frame++;
+  const stage = STAGES[s.stageId];
+  s.frame++; const b = blastOf(s);
   const prev = s.fighters.map(f => f.lastInp);
   for (const f of s.fighters) {
     const inp = inputs[f.slot] | 0;
@@ -218,7 +239,7 @@ export function stepMut(s, inputs) {
   ledgeTrump(s);
   resolveHits(s);
   resolveGrabs(s, inputs, prev);
-  stepProjectiles(s, b);
+  stepProjectiles(s, b); if (s.sd) stepOrbs(s, stage, b);
   for (const f of s.fighters) if (f.st !== 'dead' && (f.x < b.x0 || f.x > b.x1 || f.y < b.y0 || (f.y > b.y1 && (f.st === 'hitstun' || f.st === 'tumble')))) knockOut(f, s);   // 上は、吹っ飛ばされている間だけ撃墜
   if (s.timer < NO_LIMIT) s.timer--;
   if (s.fighters.length > 1) {

@@ -1,7 +1,7 @@
 // レンダラー、光、空、カメラ。カメラは全員が収まるように自動で寄り引きする
 import {gamen} from '../../ra/cel2.js';
 import * as THREE from 'three';
-import {FOV, follow} from './camera.js';
+import {FOV, follow, fixed} from './camera.js';
 import {Warp} from './yugami.js';
 
 
@@ -55,6 +55,7 @@ export function createScene(canvas) {
     follow(cam, fighters, dt, camera.aspect, tight);
     camera.position.set(cam.x, cam.y + cam.d * .035, cam.d); camera.lookAt(cam.x, cam.y, 0);
   }
-  const out = {q: 1, warp, renderer, scene, camera, sun, hemi, resize, frameCamera, render: lit => { renderer.setRenderTarget(null); renderer.render(scene, camera); if (lit) glow.draw(scene, camera, 1); warp.draw(); }, snap: () => { cam.ready = false; }};
+  function frameArena(v, dt) { fixed(cam, v, dt, camera.aspect); camera.position.set(cam.x, cam.y + cam.d * .035, cam.d); camera.lookAt(cam.x, cam.y, 0); }
+  const out = {q: 1, warp, renderer, scene, camera, sun, hemi, resize, frameCamera, frameArena, render: lit => { renderer.setRenderTarget(null); renderer.render(scene, camera); if (lit) glow.draw(scene, camera, 1); warp.draw(); }, snap: () => { cam.ready = false; }};
   return out;
 }

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import {CHARS} from '../sim/chars.js';
 import {art} from '../app/skins.js';
-import {STAGES} from '../sim/stage.js';
+import {blastOf} from '../sim/arena.js';
 import {SLOT_COLOR} from './fighterview.js';
 
 const P = new THREE.Vector3();
@@ -29,9 +29,9 @@ export class Hud {
   }
   // 画面の外にいる人を、画面の端の丸い枠で知らせる。撃墜ラインに近いほど小さくなり、危ないときは黄色く光る
   lens(state, camera) {
-    if (!this.glass) return; const b = STAGES[state.stageId].blast;
+    if (!this.glass) return; const b = blastOf(state);
     state.fighters.forEach((f, i) => {
-      const g = this.glass[i]; if (!g) return; if (f.st === 'dead' || f.st === 'revive') { g.hidden = true; return; }
+      const g = this.glass[i]; if (!g) return; if (state.sd || f.st === 'dead' || f.st === 'revive') { g.hidden = true; return; }
       P.set(f.x / 1000, f.y / 1000 + .85, 0).project(camera); const out = Math.abs(P.x) > 1.03 || P.y > 1.06 || P.y < -1.06; g.hidden = !out; if (!out) return;
       const x = Math.max(-.92, Math.min(.92, P.x)), y = Math.max(-.62, Math.min(.84, P.y)), near = Math.min(b.x1 - Math.abs(f.x), b.y1 - f.y, f.y - b.y0) / 3000, k = Math.max(.55, Math.min(1, .55 + .45 * near));
       g.style.left = (x + 1) * 50 + '%'; g.style.top = (1 - y) * 50 + '%'; g.style.setProperty('--s', k); g.style.setProperty('--a', Math.atan2(-(P.y - y), P.x - x) + 'rad'); g.classList.toggle('risk', near < .5);

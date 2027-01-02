@@ -1,7 +1,8 @@
 // 通信対戦の部屋: 集まる・始める・抜ける・試合が全員同じになる
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {createMatch, hash} from '../js/sim/match.js';
+import {createMatch, hash, step, suddenDeath} from '../js/sim/match.js';
+import {SD} from '../js/sim/arena.js';
 import {Room, cleanName, delayFor, SILENT} from '../js/net/room.js';
 import {simId} from '../js/net/simid.js';
 const rnd = seed => () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
@@ -49,4 +50,16 @@ test('色ちがい: 全員に同じ色が届き、同じキャラは必ずちが
   assert.deepEqual(seen(a), seen(h)); assert.deepEqual(seen(b), seen(h)); assert.equal(new Set(seen(h)).size, 3); assert.equal(h.info.players[0].skin, 1);
   a.pick({char: 'elfin', skin: 1}); w.step(60); assert.equal(h.info.players[1].char + h.info.players[1].skin, 'elfin1'); assert.deepEqual(seen(b), seen(h));
   h.start(); w.step(60); const was = seen(h); a.loaded(); b.loaded(); h.loaded(); w.step(60); assert.deepEqual(seen(h), was); assert.deepEqual(seen(a), was); assert.deepEqual(seen(b), was);
+});
+test('部屋: おまかせは、始める時にホストが決めて全員に配る。部屋にもどると「おまかせ」のまま', () => {
+  const w = new World({loss: 0}), h = w.host(), a = w.join(h), b = w.join(h); w.step(60); h.pick({rnd: 1}); a.pick({rnd: 1}); h.set({stage: 'rnd'}); w.step(60); for (const r of [h, a, b]) { assert.deepEqual(r.info.players.map(p => p.rnd), [1, 1, 0]); assert.equal(r.info.rs, 1); }
+  const got = new Set(); for (let k = 0; k < 12; k++) { h.start(); w.step(60); const s = r => JSON.stringify([r.info.stage, r.info.players.map(p => [p.char, p.skin])]); assert.equal(s(a), s(h)); assert.equal(s(b), s(h)); assert.equal(new Set(h.info.players.map(p => p.char + p.skin)).size, 3); got.add(h.info.stage + h.info.players[0].char); h.lobby(); w.step(90); assert.deepEqual(a.info.players.map(p => p.rnd), [1, 1, 0]); } assert.ok(got.size > 1);
+  a.pick({char: 'elfin'}); h.set({stage: 'summit'}); w.step(60); assert.equal(h.info.players[a.slot].rnd, 0); assert.equal(h.info.players[a.slot].char, 'elfin'); assert.equal(b.info.rs, 0); assert.equal(b.info.stage, 'summit'); const q = h.q; w.step(200); assert.equal(h.q, q, '変わっていないのに配り続けない');
+});
+test('部屋: サドンデス（迫る撃墜ラインと光の玉）も、全員同じになる', () => {
+  const w = new World({lag: 4, loss: .05}), h = w.host(), a = w.join(h), R = [h, a]; w.step(100); h.start(); w.step(60); for (const r of R) r.loaded(); w.step(120);
+  const mk = I => { const s = state(I); s.timer = 1; const n = suddenDeath(step(s, [0, 0])); n.frame = SD.shrink + SD.wait - 30; for (const f of n.fighters) f.dmg = 0; return n; };
+  const P = R.map((r, i) => { r.on.desync = f => assert.fail('ずれた ' + f); return {st: r.begin(1, mk(r.info)), in: mash(i + 5), hs: [], orb: 0, over: 0}; });
+  w.each = () => { for (const p of P) { if (p.over) { p.st.pump(); continue; } for (const s of p.st.tick(p.in()).final) { if (p.over) break; p.hs.push(hash(s)); p.orb += s.orbs.length; if (s.over) p.over = 1; } } }; w.step(900); w.each = null;
+  const n = Math.min(P[0].hs.length, P[1].hs.length); assert.ok(n > 60, '進んだ ' + n); assert.ok(P[0].orb > 0); assert.deepEqual(P[0].hs.slice(0, n), P[1].hs.slice(0, n));
 });

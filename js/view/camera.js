@@ -4,6 +4,11 @@ export const FOV = 30;
 const TV = Math.tan(FOV * Math.PI / 360), LIM = {x: SCREEN.x / 1000, y0: SCREEN.y0 / 1000, y1: SCREEN.y1 / 1000};   // 撃墜ラインの少し内側まで追う。その外は虫めがね
 const LOW = -.60, HIGH = .86, SIDE = .84, MIN_H = 4.4, MIN_W = 7.4;            // 画面の下端 -1 〜 上端 1 のうち、人を入れる範囲
 const cl = (v, a, b) => Math.min(b, Math.max(a, v));
+// サドンデス: 人を追わず、撃墜ラインが画面のふちのすぐ内側に見えるように固定して、迫るのに合わせて寄る。横に長い画面でも、人の背丈は切らない
+export function fixed(cam, view, dt, aspect) {
+  const d = Math.max(view.w / 1000 * 1.045 / (TV * aspect), 2.75 / TV), y = view.y / 1000, k = cam.ready ? 1 - Math.exp(-dt * 8) : 1; cam.ready = true;
+  cam.x += (0 - cam.x) * k; cam.y += (y - cam.y) * k; cam.d += (d - cam.d) * k;
+}
 export function follow(cam, fighters, dt, aspect, tight = false) {
   let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, n = 0;
   for (const f of fighters) {

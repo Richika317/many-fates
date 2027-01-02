@@ -4,7 +4,7 @@ import {SLOT_COLOR} from '../view/fighterview.js';
 import {STAGES} from '../sim/stage.js';
 import {STOCKS, TIMES} from '../sim/match.js';
 import {CHARS} from '../sim/chars.js';
-import {settle, art, free, dots} from './skins.js';
+import {settle, art, free, dots, veil, QTILE} from './skins.js';
 import {openKeyConfig} from './keyconfig.js';
 import {dial} from './deco.js';
 
@@ -20,7 +20,7 @@ export const HELP = `<p>攻撃を当てて％をためるほど、相手は遠�
   <tr><td>ガード・回避</td><td>${k('L')}<small>押しながら左右・下で回避</small></td><td>${b('L2')}${b('R2')}</td></tr>
   <tr><td>盾を傾ける</td><td>${k('L K')}<small>を押したまま方向</small></td><td>ガード中にスティックをゆっくり倒す</td></tr>
   <tr><td>床を降りる・急降下</td><td>${k('S')}</td><td>スティック下</td></tr></table>`;
-const NOTE = {altar: '足場が3枚。上を取り合う、読み合いの多いステージ', summit: '足場のない平らな床。まっすぐ向き合って戦うステージ'};
+const NOTE = {rnd: '始める時に、どれか1つに決まります', altar: '足場が3枚。上を取り合う、読み合いの多いステージ', summit: '足場のない平らな床。まっすぐ向き合って戦うステージ'};
 const MODES = [['対戦', '1台で2〜4人。CPUだけの観戦もできます', 'data-go="chars"'], ['トレーニング', '相手の％や動きを決めて、技をためせます', 'data-go="train"'], ['オンライン', 'はなれた人と2〜4人で', 'data-go="online"'], ['操作設定', 'キーとボタンの割り当て', 'data-cfg="0"'], ['あそびかた', '操作と基本のルール', 'data-help="1"'], ['音量', '曲と効果音の大きさ', 'data-vol="1"']];
 const FACE = {astral: 46, elfin: 53};   // 立ち絵の中で、顔のまん中がある位置（左から %）
 
@@ -39,22 +39,22 @@ export function createMenu({ui, cfg, controls, profiles, useProfiles, players, a
       <button class="back float" data-go="title">もどる</button>`,
     chars: () => {
       const P = settle(players()), hum = P.filter(p => p.kind === 'human').length, need = hum - 1 - controls.padCount();
-      const lane = (p, i) => `<section class="lane ${i === active ? 'act' : ''} ${i === picked ? 'new' : ''}" data-panel="${i}" style="--c:${SLOT_COLOR[i]}"><div class="in"><s class="ghost" aria-hidden="true">${p.char}</s>
-          <img class="art" src="${art('cut', p.char, p.skin)}" alt="" style="--fx:${FACE[p.char]}%">
-          <div class="info"><div class="nm"><em>${who(p, i)}</em><b>${CHARS[p.char].name}</b></div>${dots(P, i, n => `data-skin="${i}:${n}"`)}
+      const lane = (p, i) => `<section class="lane ${i === active ? 'act' : ''} ${i === picked ? 'new' : ''}" data-panel="${i}" style="--c:${SLOT_COLOR[i]}"><div class="in"><s class="ghost" aria-hidden="true">${p.rnd ? 'random' : p.char}</s>
+          ${p.rnd ? veil() : `<img class="art" src="${art('cut', p.char, p.skin)}" alt="" style="--fx:${FACE[p.char]}%">`}
+          <div class="info"><div class="nm"><em>${who(p, i)}</em><b>${p.rnd ? 'おまかせ' : CHARS[p.char].name}</b></div>${p.rnd ? '' : dots(P, i, n => `data-skin="${i}:${n}"`)}
           <div class="ctl">${cfg.training && i ? '<small class="tnote">動きや％は、始めてから選べます</small>' : ''}<div class="seg" ${cfg.training ? 'hidden' : ''}><button data-kind="${i}:human" class="${p.kind === 'human' ? 'on' : ''}">人</button><button data-kind="${i}:cpu" class="${p.kind === 'cpu' ? 'on' : ''}">CPU</button></div>
           ${cfg.training && i ? '' : p.kind === 'cpu' ? `<div class="lv" aria-label="CPUのつよさ"><span>つよさ <b>${p.lv}</b></span><div>${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button data-lvset="${i}:${n}" class="${n <= p.lv ? 'on' : ''}" aria-label="つよさ ${n}"></button>`).join('')}</div></div>`
             : `<div class="cfg"><select data-prof="${i}" aria-label="使う操作設定">${profiles.names().map(n => `<option ${n === profiles.selected(i) ? 'selected' : ''}>${n}</option>`).join('')}</select><button data-cfg="${i}">変更</button></div>`}</div></div></div></section>`;
       return top('home', cfg.training ? 'トレーニング' : 'ファイターを選ぶ', cfg.training ? '' : `<span>人数</span>${seg('count', [2, 3, 4], '人')}<span>ストック</span>${seg('stocks', STOCKS, '')}<span>時間</span>${seg('time', TIMES, '分')}`)
         + `<div class="lanes n${cfg.count}">${P.map(lane).join('')}</div><svg class="threads" aria-hidden="true"></svg>
         <footer class="base"><p class="msg" style="--c:${SLOT_COLOR[active]}"><b>${who(P[active], active)}</b>のファイターを選んでください${cfg.training ? '' : hum === 0 ? '<small>全員CPUなので観戦になります</small>' : hum > 1 && need > 0 ? `<small>コントローラーがあと${need}台必要です</small>` : ''}</p>
-        <div class="roster">${Object.keys(CHARS).map(c => `<button class="tile ${P[active].char === c ? 'on' : ''}" data-pick="${c}" style="--c:${SLOT_COLOR[active]}"><img src="./img/fc_${c}.webp" alt=""><b>${CHARS[c].name}</b></button>`).join('')}</div>
+        <div class="roster">${Object.keys(CHARS).map(c => `<button class="tile ${!P[active].rnd && P[active].char === c ? 'on' : ''}" data-pick="${c}" style="--c:${SLOT_COLOR[active]}"><img src="./img/fc_${c}.webp" alt=""><b>${CHARS[c].name}</b></button>`).join('')}<button class="tile rnd ${P[active].rnd ? 'on' : ''}" data-pick="rnd" style="--c:${SLOT_COLOR[active]}">${QTILE}</button></div>
         <button class="go" data-go="stage">ステージへ</button></footer>`;
     },
     ...online.draw,
-    stage: () => top('chars', 'ステージを選ぶ', players().map((p, i) => `<span class="chip" style="--c:${SLOT_COLOR[i]}"><img src="${art('fc', p.char, p.skin)}" alt=""><b>${who(p, i)}</b></span>`).join(''))
-      + `<div class="sname"><h3>${STAGES[cfg.stage].name}</h3><p>${NOTE[cfg.stage] || ''}</p></div>
-      <footer class="base st"><div class="cards">${Object.keys(STAGES).map(id => `<button class="scard ${cfg.stage === id ? 'on' : ''}" data-stage="${id}"><canvas width="480" height="270" data-shot="${id}"></canvas><b>${STAGES[id].name}</b></button>`).join('')}</div><button class="go" data-go="fight">${cfg.training ? 'はじめる' : '対戦開始'}</button></footer>`,
+    stage: () => top('chars', 'ステージを選ぶ', players().map((p, i) => `<span class="chip" style="--c:${SLOT_COLOR[i]}">${p.rnd ? '<i class="q">？</i>' : `<img src="${art('fc', p.char, p.skin)}" alt="">`}<b>${who(p, i)}</b></span>`).join(''))
+      + `<div class="sname"><h3>${cfg.stageRnd ? 'おまかせ' : STAGES[cfg.stage].name}</h3><p>${NOTE[cfg.stageRnd ? 'rnd' : cfg.stage] || ''}</p></div>
+      <footer class="base st"><div class="cards">${Object.keys(STAGES).map(id => `<button class="scard ${!cfg.stageRnd && cfg.stage === id ? 'on' : ''}" data-stage="${id}"><canvas width="480" height="270" data-shot="${id}"></canvas><b>${STAGES[id].name}</b></button>`).join('')}<button class="scard rnd ${cfg.stageRnd ? 'on' : ''}" data-stage="rnd">${QTILE}</button></div><button class="go" data-go="fight">${cfg.training ? 'はじめる' : '対戦開始'}</button></footer>`,
   };
 
   // ステージの小さな絵は、本物の3Dを一度だけ描いて写し取る
@@ -71,7 +71,7 @@ export function createMenu({ui, cfg, controls, profiles, useProfiles, players, a
   function threads() {
     const s = box.querySelector('.threads'); if (!s) return; const R = e => e.getBoundingClientRect(), W = innerWidth, H = innerHeight; s.setAttribute('viewBox', `0 0 ${W} ${H}`); const seen = {};
     s.innerHTML = players().map((p, i) => {
-      const a = R(box.querySelector(`[data-pick="${p.char}"]`)), L = box.querySelector('.lanes').getBoundingClientRect(), n = seen[p.char] = (seen[p.char] || 0) + 1, N = cfg.count, x0 = a.left + a.width * (.2 + .2 * (n - 1)), y0 = a.top, y1 = L.bottom, x1 = W * (i + .5) / N - H * .02;
+      const a = R(box.querySelector(`[data-pick="${p.rnd ? 'rnd' : p.char}"]`)), L = box.querySelector('.lanes').getBoundingClientRect(), q = p.rnd ? 'rnd' : p.char, n = seen[q] = (seen[q] || 0) + 1, N = cfg.count, x0 = a.left + a.width * (.2 + .2 * (n - 1)), y0 = a.top, y1 = L.bottom, x1 = W * (i + .5) / N - H * .02;
       const d = `M${x0} ${y0}C${x0} ${y0 - (y0 - y1) * 1.1},${x1} ${y1 + (y0 - y1) * 1.1},${x1} ${y1}`;
       return `<g style="--c:${SLOT_COLOR[i]}" class="${i === active ? 'act' : ''} ${i === picked ? 'new' : ''}"><path d="${d}" class="o" pathLength="1"/><path d="${d}" pathLength="1"/><circle cx="${x0}" cy="${y0}" r="5.5"/><circle cx="${x1}" cy="${y1}" r="7"/></g>`;
     }).join('');
@@ -102,11 +102,11 @@ export function createMenu({ui, cfg, controls, profiles, useProfiles, players, a
     if (d.help) return showOverlay(`<div class="help"><h3>あそびかた</h3>${HELP}<button data-a="x">とじる</button></div>`, () => { hideOverlay(); box.querySelector('.m5')?.focus(); });
     if (d.vol) return volume();
     if (d.cfg !== undefined) { box.hidden = true; openKeyConfig({root: ui, profiles, controls, slot: +d.cfg, onClose: () => { useProfiles(); box.hidden = false; draw(); if (screen === 'home') box.querySelector('.m4')?.focus(); }}); return; }
-    if (d.pick) { const p = cfg.slots[active], P = players(); if (p.char !== d.pick) { p.char = d.pick; p.skin = [0, 1, 2, 3].find(n => free(P, active, n)) || 0; } picked = active; active = (active + 1) % cfg.count; au.sfx('ok', {v: .5}); }
+    if (d.pick) { const p = cfg.slots[active], P = players(), was = p.rnd; p.rnd = d.pick === 'rnd' ? 1 : 0; if (!p.rnd && (was || p.char !== d.pick)) { p.char = d.pick; p.skin = [0, 1, 2, 3].find(n => free(P, active, n)) || 0; } picked = active; active = (active + 1) % cfg.count; au.sfx('ok', {v: .5}); }
     else if (d.skin) { const [i, n] = d.skin.split(':').map(Number); if (free(players(), i, n)) cfg.slots[i].skin = n; active = i; au.sfx('ok', {v: .4}); }
     else if (d.kind) { const [i, k] = d.kind.split(':'); cfg.slots[+i].kind = k; active = +i; }
     else if (d.lvset) { const [i, n] = d.lvset.split(':'); cfg.slots[+i].lv = +n; active = +i; }
-    else if (d.stage) { if (cfg.stage === d.stage && keyed) return go('fight'); cfg.stage = d.stage; showStage(cfg.stage); au.sfx('ok', {v: .4}); }
+    else if (d.stage) { const now = cfg.stageRnd ? 'rnd' : cfg.stage; if (now === d.stage && keyed) return go('fight'); cfg.stageRnd = d.stage === 'rnd'; if (!cfg.stageRnd) { cfg.stage = d.stage; showStage(cfg.stage); } au.sfx('ok', {v: .4}); }
     else if (d.k) { cfg[d.k] = +d.v; if (active >= cfg.count) active = 0; }
     draw();
   }
@@ -126,7 +126,7 @@ export function createMenu({ui, cfg, controls, profiles, useProfiles, players, a
     if (!box.contains(c) || !L.includes(c)) { (over() ? L[0] : box.querySelector(FIRST[screen]) || L[0])?.focus(); return; }
     const r = e => { const q = e.getBoundingClientRect(); return [q.left + q.width / 2, q.top + q.height / 2, q.width / 2, q.height / 2]; }, a = r(c), grp = e => e.closest('.base,.lanes,.top,.tl,.tb,.rbtn'); let best = null, bs = 1e9;   // 左右は、まず同じ帯の中で探す
     for (const e of L) { if (e === c) continue; const q = r(e), x = q[0] - a[0], y = q[1] - a[1], f = x * dx + y * dy; if (f < 4) continue; const s = Math.max(0, Math.abs(x * dy + y * dx) - (dx ? q[3] : q[2]) * .6); if (s > f * 2.5) continue; const v = f + s * 2.2 + (dx && grp(e) !== grp(c) ? innerWidth : 0); if (v < bs) { bs = v; best = e; } }
-    if (best) { best.focus({preventScroll: true}); au.sfx('step', {v: .25}); if (best.dataset.stage && screen === 'stage' && best.dataset.stage !== cfg.stage) act(best); }
+    if (best) { best.focus({preventScroll: true}); au.sfx('step', {v: .25}); if (best.dataset.stage && screen === 'stage' && best.dataset.stage !== (cfg.stageRnd ? 'rnd' : cfg.stage)) act(best); }
   }
   const back = () => { const b = box.querySelector('.back'); if (b) { keyed = true; act(b); } };
   box.addEventListener('input', e => { if (e.target.dataset.in) online.input(e.target); });

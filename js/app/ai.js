@@ -2,6 +2,7 @@
 // 強さは 1〜9。数字が大きいほど、反応が速く、よく守り、よく攻め、場外からうまく戻る
 import {LEFT, RIGHT, UP, DOWN, ATTACK, SPECIAL, JUMP, SHIELD, GRAB, C_LEFT, C_RIGHT, C_UP, C_DOWN, RUN} from '../sim/input.js';
 import {STAGES} from '../sim/stage.js';
+import {blastOf} from '../sim/arena.js';
 import {CHARS} from '../sim/chars.js';
 import {TECH, ledgeLock} from '../sim/fighter.js';
 import {step, stepMut, clone, REVIVE} from '../sim/match.js';
@@ -96,6 +97,13 @@ export class Cpu {
     const mid = (g.x0 + g.x1) / 2, under = me.y < g.y && me.x > g.x0 && me.x < g.x1;   // under: 台の真下にいる。このときは外へ出てから上がる
     const home = (me.x < mid) !== under ? RIGHT : LEFT, off = me.x < g.x0 || me.x > g.x1;
 
+    // サドンデス: 迫ってくる撃墜ラインから中央へ逃げる。降ってくる光の玉の下からも離れる（弱い CPU は気づくのが遅い）
+    if (state.sd && !off && (/^(idle|walk|dash|crouch|turn|shield)$/.test(me.st) || me.st === 'air' && !me.help || me.st === 'attack' && !me.ground)) {
+      const lim = Math.min(blastOf({...state, frame: state.frame + 50}).x1 - 1000, g.x1 - mid - 300), x = me.x - mid, run = x * me.vx > 0 && !me.ground ? Math.abs(me.vx) * 12 : 0;
+      if (me.st === 'attack') { if (Math.abs(x) + run > lim) return x > 0 ? LEFT : RIGHT; }
+      else if (Math.abs(x) + run > lim) { this.queue.length = 0; this.kept = undefined; this.tailN = 0; return (x > 0 ? LEFT : RIGHT) | (me.ground ? RUN : me.jumps && me.vy < 0 && Math.abs(x) > lim + 700 ? JUMP : 0); }
+      const o = me.ground && me.st !== 'attack' && state.orbs.find(o => Math.abs(o.x - me.x) < 1500 && o.y > me.y && o.y - me.y < (this.lv >= 7 ? 4200 : this.lv >= 4 ? 3000 : 1600)); if (o) { this.queue.length = 0; this.kept = undefined; if (o.y - me.y < 1300) return SHIELD; const d = me.x >= o.x ? 1 : -1, go = Math.abs(me.x + d * 1500 - mid) < lim ? d : -d; return (go > 0 ? RIGHT : LEFT) | RUN; }
+    }
     // 復活の足場: ひと息おいてから、相手のいるほうへ降りる
     if (me.st === 'revive') { this.queue.length = 0; this.kept = undefined; this.tailN = 0; if (me.t < 2 || this.getOff === undefined) this.getOff = REVIVE.drop + 8 + (this.rnd() * 40 | 0); return me.t >= this.getOff ? toward : 0; }
     // 相手がまだ足場の上（無敵）: 手を出さず、台のまん中で待つ

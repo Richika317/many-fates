@@ -12,12 +12,13 @@ import {lethal} from './lethal.js';
 import {isSplat, SPLAT, frontAt} from './splat.js';
 import {band} from './smoke.js';
 import {Vfx, makeShot, dropShot, ENCHANT} from './vfx.js';
+import {ArenaFx} from './arenafx.js';
 
 const KEEP = 240;   // 何フレーム前まで「再生済み」を覚えておくか
 // その場所の真下にある床の高さ。無ければ null
 export const floorUnder = (id, x, y) => { const S = STAGES[id]; let b = null; for (const p of [S.ground, ...S.platforms]) if (x >= p.x0 && x <= p.x1 && p.y <= y + 200 && (b === null || p.y > b)) b = p.y; return b; };
 export class FxView {
-  constructor(scene) { this.scene = scene; this.projs = new Map(); this.fx = new FX(scene); this.v = new Vfx(scene); this.trailT = {}; this.seen = new Map(); this.shake = 0; this.views = []; }
+  constructor(scene) { this.scene = scene; this.projs = new Map(); this.fx = new FX(scene); this.v = new Vfx(scene); this.arena = new ArenaFx(scene, this.v); this.trailT = {}; this.seen = new Map(); this.shake = 0; this.views = []; }
   resize(h, pr) { if (this.fx.pm?.uniforms?.h) this.fx.pm.uniforms.h.value = h * pr * .9; }
   // 巻き戻しで同じフレームがもう一度来ても、同じ出来事は二度鳴らさない
   consume(state) {
@@ -91,6 +92,7 @@ export class FxView {
       for (let i = 0; i < 7; i++) { const q = c.x + F * (i * .28 - .5); this.v.streak(new THREE.Vector3(q, p.y, .3), new THREE.Vector3(q + F * .1, p.y + 2.2 - i * .2, .3), i % 2 ? 'light' : 'sword', .07, .3 + i * .02); } for (let i = 0; i < 18; i++) this.v.spark(c, Math.PI / 2 + (Math.random() - .5) * 2.2, 5 + Math.random() * 9, 'sword');
       this.shake = Math.max(this.shake, .5); au.sfx('impact', {v: .75});
     }
+    else if (e.k === 'orb') { p.y += .25; this.v.quad('star', 'blade', p, 1.5, 1.5, Math.random() * 3, .26, null, 8); this.v.quad('ring', 'blade', p, .5, 1.5, 0, .32); this.v.quad('glow', 'blade', p, 2, 2, 0, .34); this.v.dust(new THREE.Vector3(p.x, p.y - .25, 0), 12, {v: 7, size: .4}); for (let i = 0; i < 18; i++) this.v.spark(p, Math.random() * 6.3, 4 + Math.random() * 8, 'blade'); this.shake = Math.max(this.shake, .4); au.sfx('impact', {v: .7, rate: 1.25}); }
     else if (e.k === 'freeze') { p.y += .8; this.v.quad('ring', 'ice', p, 1, 1, 0, .34); for (let i = 0; i < 16; i++) this.v.spark(p, Math.random() * 6.3, 4 + Math.random() * 7, 'ice'); au.sfx('frost', {v: .9}); }
     else if (e.k === 'thaw') { this.v.quad('star', 'ice', p, .8, .8, .3, .2, null, 8); for (let i = 0; i < 22; i++) this.v.spark(p, Math.random() * 6.3, 4 + Math.random() * 9, 'ice'); this.fx.shards?.({x: p.x, y: p.y - .8, z: 0}, {n: 12, r: .5, h: 1.4, s: 1, v: 5, life: .7}); au.sfx('shatter', {v: .8}); }
     else if (e.k === 'wall') { const k = Math.min(1, e.v / 700); this.v.quad('ring', 'light', p, .7 + .6 * k, .7 + .6 * k, 0, .26); this.v.dust(p.clone(), 8 + 8 * k, {v: 4 + 4 * k, size: .34}); this.shake = Math.max(this.shake, .12 + .3 * k); au.sfx('land', {v: .8, rate: .8}); }
@@ -271,7 +273,7 @@ export class FxView {
   }
   // 飛び道具を状態に合わせて出し入れする
   syncProjs(state, t) {
-    const live = new Set(), dt = this.pt === undefined ? 0 : Math.min(.05, Math.max(0, t - this.pt)); this.pt = t;
+    const live = new Set(), dt = this.pt === undefined ? 0 : Math.min(.05, Math.max(0, t - this.pt)); this.pt = t; this.arena.sync(state, dt);
     for (const p of state ? state.projs : []) {
       live.add(p.id); let m = this.projs.get(p.id); if (!m) { m = makeShot(p.kind); this.scene.add(m.o); this.projs.set(p.id, m); } m.kind = p.kind;
       m.o.position.set(p.x / 1000, p.y / 1000, .1); m.step(p, dt, this.v);

@@ -77,6 +77,10 @@ crown: `void main(){vec2 q=vec2(p.x*1.05,u.y);float r=length(q),a=atan(q.y,q.x),
   bolt: `uniform float len,op;uniform vec3 vc;float zig(float x,float s){float q=x*len*2.6+s*17.;float i=floor(q),f=fract(q);return mix(h1(i+s),h1(i+1.+s),f)-.5;}void main(){float x=u.x,st=floor(t*26.),e=smoothstep(0.,.05,x)*(1.-smoothstep(.93,1.,x)),b=0.,w0=0.,vi=0.;
     for(int i=0;i<4;i++){float s=float(i)*3.7+st*1.3,am=i==0?.55:.95,y=p.y-zig(x,s)*am*e-zig(x*2.7,s+5.)*.28*e;float w=(i==0?.26:.10)*(1.-.45*x)*(1.-k*k);float d=w-abs(y);if(i>1&&x>.55+.4*h1(s))d=-1.;if(d>b){b=d;w0=w;vi=i>1?1.:0.;}}
     if(b<=0.)discard;float q=b/w0;vec3 c=mix(mix(c2,vc,vi),c1,smoothstep(.15,.5,q));c=mix(c,c0,smoothstep(.45,.75,q));lit(c,smoothstep(0.,.45,q),op);}`,
+  // サドンデスのふち: 迫ってくる光の幕。u.x=ln が撃墜ラインで、内側へ炎のように伸びて薄れる
+  curtain: `uniform float ln,op;void main(){float x=(u.x-ln)/(1.-ln),y=p.y*11.5;float n=texture2D(N,vec2(y*.09+sd,x*.05-t*.16)).r*.6+texture2D(N,vec2(y*.23-sd,x*.11-t*.34)).a*.5;float d=x<0.?1.:1.-x*(1.55-.9*n);if(d<=0.)discard;float e=exp(-sq(x/.035));vec3 c=mix(c2,c1,smoothstep(.25,.95,d));c=mix(c,c0,e*.9);lit(c,(x<0.?.62:pow(d,1.6)*.85+e*.5)*op,.8);}`,
+  // 光の玉が落ちる場所の印: 床に寝かせたように平たい、縮んでいく二重の輪
+  mark: `void main(){float r=length(p),w=.045,R=.95-.55*k;float a=exp(-sq((r-R)/w))+.8*exp(-sq((r-.36)/.04))+(1.-smoothstep(.0,.95,r))*.28;if(r>1.)discard;lit(mix(c1,c0,.2),a*(.5+.5*k),.9);}`,
   // 地面に走る衝撃: 横に伸びる低い土けむり
   slam: `void main(){float e=1.-pow(1.-k,3.2),x=abs(p.x),y=u.y,m=nz(vec2(p.x*.55+sd,y*.22-k*.25)),h=nl(vec2(p.x*2.6+sd,.2)),env=smoothstep(e+.02,e-.30,x)*smoothstep(e-1.,e-.2,x),H=(.98-.6*e)*env*(.25+.55*m+.55*pow(h,3.)),d=H-y;if(d<=0.)discard;float f=texture2D(N,vec2(p.x*3.4+sd,y*.4-k*.5)).a;float a=smoothstep(0.,.22,d)*(.35+.65*smoothstep(.35,.7,f+m*.3))*smoothstep(k*1.1-.35,k*1.1,m+.1);lit(mix(c1,c0,smoothstep(.10,.45,d)*f*1.4),a*.95,.8);}`,
 };
@@ -179,6 +183,7 @@ export class Vfx {
 }
 
 // ---- 飛び道具 ----  make(kind, view) は {o, step(p, dt, vfx)} を返す。p は対戦の計算の中の飛び道具
+export function sheet(name, pal, extra) { const m = new THREE.Mesh(QUAD, mat(name, F[name], pal, extra)); m.renderOrder = 6; m.layers.enable(GLOW); return m; }
 export function makeShot(kind) {
   const g = new THREE.Group(), q = (name, pal, sx, sy, extra) => { const m = new THREE.Mesh(QUAD, mat(name, F[name], pal, extra)); m.scale.set(sx, sy, 1); m.renderOrder = 6; m.layers.enable(GLOW); g.add(m); return m; }, T = (m, dt) => { m.material.uniforms.t.value += dt; };
   if (kind === 'fire' || kind === 'ember') { const z = kind === 'fire' ? 1 : .62, a = q('fire', 'fire', .95 * z, .5 * z); a.position.x = -.42 * z; let e = 0; return {o: g, step(p, dt, X) { T(a, dt); const pw = p.pw / 1000, s = Math.min(1, .4 + p.t * .12) * pw * (1 + (pw - 1) * .6); g.scale.set(p.dir * s, s, 1);

@@ -4,7 +4,7 @@ import {Rollback} from './rollback.js';
 import {step, hash, okStocks, okTime} from '../sim/match.js';
 import {QUIT} from '../sim/input.js';
 import {CHARS} from '../sim/chars.js';
-import {okSkin, settle} from '../app/skins.js';
+import {okSkin, settle, roll, any} from '../app/skins.js';
 import {STAGES} from '../sim/stage.js';
 export const PEOPLE = 4, NAME_MAX = 8, SILENT = 9000;   // 何ミリ秒 何も届かなければ、切れたとみなすか
 export const cleanName = s => [...String(s ?? '').replace(/[<>&"'`\\\u0000-\u001f\u007f]/g, '').trim()].slice(0, NAME_MAX).join('').trim() || 'ななし';
@@ -14,9 +14,9 @@ export const delayFor = rtt => rtt < 70 ? 2 : rtt < 130 ? 3 : rtt < 200 ? 4 : 5;
 
 export class Room {
   // link: 参加する側だけが渡す、ホストへの線
-  constructor({host, name, char, skin, sim, now = () => performance.now(), link = null, stage = 'altar', stocks = 3, time = 8}) {
-    Object.assign(this, {host, sim, now}); this.me = {name: cleanName(name), char: okChar(char), skin: okSkin(skin)}; this.on = {}; this.q = 0; this.seen = 0; this.over = ''; this.got = 0; this.beat = 0; this.play = null; this.links = []; this.rtt = 0;
-    this.info = {phase: 'lobby', g: 0, stage: okStage(stage), stocks: okStocks(stocks), time: okTime(time), delay: 2, players: []}; this.slot = host ? 0 : -1;
+  constructor({host, name, char, skin, rnd = 0, sim, now = () => performance.now(), link = null, stage = 'altar', stocks = 3, time = 8}) {
+    Object.assign(this, {host, sim, now}); this.me = {name: cleanName(name), char: okChar(char), skin: okSkin(skin), rnd: rnd ? 1 : 0}; this.on = {}; this.q = 0; this.seen = 0; this.over = ''; this.got = 0; this.beat = 0; this.play = null; this.links = []; this.rtt = 0;
+    this.info = {phase: 'lobby', g: 0, stage: okStage(stage), rs: 0, stocks: okStocks(stocks), time: okTime(time), delay: 2, players: []}; this.slot = host ? 0 : -1;
     if (host) this.info.players = [{...this.me, ready: 0}]; else { this.link = link; this.wire(link); this.tell(); }
   }
   emit(k, ...a) { if (this.on[k]) this.on[k](...a); }
@@ -29,33 +29,33 @@ export class Room {
     if (m.t === 'me') {
       if (l.slot < 0) {
         if (m.sim !== this.sim) return this.refuse(l, 'ver'); if (this.info.phase !== 'lobby') return this.refuse(l, 'busy'); if (this.info.players.length >= PEOPLE) return this.refuse(l, 'full');
-        l.slot = this.info.players.length; this.info.players.push({name: cleanName(m.name), char: okChar(m.char), skin: l.want = okSkin(m.skin), ready: 0}); this.emit('join', this.info.players[l.slot]); this.cast(); return;
+        l.slot = this.info.players.length; this.info.players.push({name: cleanName(m.name), char: okChar(m.char), skin: l.want = okSkin(m.skin), rnd: m.rnd ? 1 : 0, ready: 0}); this.emit('join', this.info.players[l.slot]); this.cast(); return;
       }
-      const p = this.info.players[l.slot], c = okChar(m.char), n = cleanName(m.name), r = m.ready | 0, k = okSkin(m.skin); if (!p || (m.q | 0) < (l.q || 0)) return; l.q = m.q | 0;
-      const lobby = this.info.phase === 'lobby'; if ((lobby && (p.char !== c || p.name !== n || l.want !== k)) || p.ready !== r) { if (lobby) { p.char = c; p.name = n; p.skin = l.want = k; } p.ready = r; this.check(); this.cast(); }
+      const p = this.info.players[l.slot], c = okChar(m.char), n = cleanName(m.name), r = m.ready | 0, k = okSkin(m.skin), R = m.rnd ? 1 : 0; if (!p || (m.q | 0) < (l.q || 0)) return; l.q = m.q | 0;
+      const lobby = this.info.phase === 'lobby'; if ((lobby && (p.char !== c || p.name !== n || p.rnd !== R || l.want !== k)) || p.ready !== r) { if (lobby) { p.char = c; p.name = n; p.rnd = R; p.skin = l.want = k; } p.ready = r; this.check(); this.cast(); }
     } else if (m.t === 'in' && this.play && l.slot > 0) this.play.fromGuest(l.slot, m);
   }
-  cast() { if (this.info.phase !== 'play') settle(this.info.players); this.q++; for (const l of this.links) if (l.slot > 0) l.send({t: 'room', q: this.q, you: l.slot, info: this.info}); this.emit('change', this.info); }
-  set(o) { if (!this.host) return; if (this.info.phase !== 'lobby') return; if (o.stage) this.info.stage = okStage(o.stage); if (o.stocks !== undefined) this.info.stocks = okStocks(o.stocks); if (o.time !== undefined) this.info.time = okTime(o.time); this.cast(); }
+  cast() { if (this.info.phase === 'lobby') settle(this.info.players); this.q++; for (const l of this.links) if (l.slot > 0) l.send({t: 'room', q: this.q, you: l.slot, info: this.info}); this.emit('change', this.info); }
+  set(o) { if (!this.host) return; if (this.info.phase !== 'lobby') return; if (o.stage) { this.info.rs = o.stage === 'rnd' ? 1 : 0; if (!this.info.rs) this.info.stage = okStage(o.stage); } if (o.stocks !== undefined) this.info.stocks = okStocks(o.stocks); if (o.time !== undefined) this.info.time = okTime(o.time); this.cast(); }
   start() {
     if (!this.host || this.info.phase === 'load') return false; if (this.info.phase === 'play') { this.play = null; this.sweep(); } if (this.info.players.length < 2) { this.lobby(); return false; } const r = this.links.filter(l => l.slot > 0).map(l => l.rtt || 60).sort((a, b) => b - a);
-    this.info.phase = 'load'; this.info.g++; this.info.delay = delayFor(r.length > 1 ? r[0] + r[1] : r[0]); for (const p of this.info.players) p.ready = 0; this.gone = new Set(); this.cast(); return true;
+    this.info.phase = 'load'; this.info.g++; this.info.delay = delayFor(r.length > 1 ? r[0] + r[1] : r[0]); for (const p of this.info.players) p.ready = 0; roll(this.info.players, Object.keys(CHARS)); if (this.info.rs) this.info.stage = any(Object.keys(STAGES)); this.gone = new Set(); this.cast(); return true;
   }
   check() { if (this.info.phase === 'load' && this.info.players.every((p, i) => p.ready === this.info.g || (this.gone && this.gone.has(i)))) { this.info.phase = 'play'; } }
   lobby() { if (!this.host) return; this.info.phase = 'lobby'; this.play = null; this.sweep(); this.cast(); }
   // 抜けた人の枠をつめる
   sweep() { const keep = this.info.players.map((p, i) => i === 0 || this.links.some(l => l.slot === i)); let n = 0; const to = keep.map(k => k ? n++ : -1); this.info.players = this.info.players.filter((_, i) => keep[i]); for (const l of this.links) if (l.slot > 0) l.slot = to[l.slot]; this.gone = new Set(); }
   // ---- 参加した人 ----
-  tell() { this.mq = (this.mq || 0) + 1; this.link.send({t: 'me', q: this.mq, sim: this.sim, name: this.me.name, char: this.me.char, skin: this.me.skin, ready: this.readyG || 0}); }
+  tell() { this.mq = (this.mq || 0) + 1; this.link.send({t: 'me', q: this.mq, sim: this.sim, name: this.me.name, char: this.me.char, skin: this.me.skin, rnd: this.me.rnd, ready: this.readyG || 0}); }
   listen(m) {
     if (m.t === 'no') return this.end(m.why === 'ver' || m.why === 'full' || m.why === 'busy' ? m.why : 'no'); if (m.t === 'bye') return this.end('host');
     if (m.t === 'room') { if (!(m.q > this.seen) || !m.info || !Array.isArray(m.info.players)) return; this.seen = m.q; const I = m.info;
-      this.info = {phase: ['lobby', 'load', 'play'].includes(I.phase) ? I.phase : 'lobby', g: I.g | 0, stage: okStage(I.stage), stocks: okStocks(I.stocks), time: okTime(I.time), delay: Math.max(1, Math.min(8, I.delay | 0)), players: I.players.slice(0, PEOPLE).map(p => ({name: cleanName(p && p.name), char: okChar(p && p.char), skin: okSkin(p && p.skin), ready: p ? p.ready | 0 : 0}))};
+      this.info = {phase: ['lobby', 'load', 'play'].includes(I.phase) ? I.phase : 'lobby', g: I.g | 0, stage: okStage(I.stage), rs: I.rs ? 1 : 0, stocks: okStocks(I.stocks), time: okTime(I.time), delay: Math.max(1, Math.min(8, I.delay | 0)), players: I.players.slice(0, PEOPLE).map(p => ({name: cleanName(p && p.name), char: okChar(p && p.char), skin: okSkin(p && p.skin), rnd: p && p.rnd ? 1 : 0, ready: p ? p.ready | 0 : 0}))};
       this.slot = Math.max(0, Math.min(this.info.players.length - 1, m.you | 0)); if (this.info.phase === 'lobby') this.play = null; this.emit('change', this.info); }
     else if (m.t === 'in' && this.play) this.play.fromHost(m);
   }
   // ---- 両方 ----
-  pick(o) { if (o.char) this.me.char = okChar(o.char); if (o.skin !== undefined) this.me.skin = okSkin(o.skin); if (o.name !== undefined) this.me.name = cleanName(o.name); if (this.host) { Object.assign(this.info.players[0], this.me); this.cast(); } else { if (this.info.players[this.slot] && this.info.phase === 'lobby') Object.assign(this.info.players[this.slot], this.me); this.tell(); this.emit('change', this.info); } }
+  pick(o) { if (o.char) { this.me.char = okChar(o.char); this.me.rnd = 0; } if (o.rnd) this.me.rnd = 1; if (o.skin !== undefined) this.me.skin = okSkin(o.skin); if (o.name !== undefined) this.me.name = cleanName(o.name); if (this.host) { Object.assign(this.info.players[0], this.me); this.cast(); } else { if (this.info.players[this.slot] && this.info.phase === 'lobby') Object.assign(this.info.players[this.slot], this.me); this.tell(); this.emit('change', this.info); } }
   loaded() { this.readyG = this.info.g; if (this.host) { this.info.players[0].ready = this.info.g; this.check(); this.cast(); } else this.tell(); }
   begin(round, state) { const p = new Play(this, this.info.g * 10 + round, state); p.prev = this.play && Math.floor(this.play.e / 10) === this.info.g ? this.play : null; if (p.prev) p.prev.prev = null; this.play = p; return p; }
   lost(l) {
