@@ -339,7 +339,7 @@ export class FighterView {
     this.tw1 = Math.max(0, Math.min(1, (this.tw1 || 0) + (this.key === 'teeter' ? 8 : -12) * dt)); if (this.key === 'teeter') { holdFoot(N, f, this.tw1); aimEdge(N, this.rig, f, this.tw1); }
     starsUpdate(this.stars, f.st === 'stun', N, f.face, frozen ? 0 : dt);
     if (!this.step) this.step = new Step(N); if (!frozen) this.step.update(f.y / 1000, PL && !lift && f.st === 'attack' && f.t > 1, adt); this.blend.keep(frozen || !adt || blendTime(f, this.key) === 0 ? 0 : .62 * Math.min(3, adt * 60), f.st === 'attack');
-    g.updateMatrixWorld(true); this.rig.drape();   // マント・腰の布・ふさは、体の形が全部決まってから（跳びこみ斬りの弱4段目だけは、元の順番のほうが布がきれいに広がる）
+    g.updateMatrixWorld(true); this.k.laid = f.st === 'down'; this.rig.drape();   // マント・腰の布・ふさは、体の形が全部決まってから（跳びこみ斬りの弱4段目だけは、元の順番のほうが布がきれいに広がる）
     this.lastFace = f.face; this.last = {x: f.x, y: f.y};
     this.freeze(f, dt);
     // 表情: 攻撃を受けている間・つかまれている間は、痛そうな顔になる

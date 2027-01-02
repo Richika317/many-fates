@@ -1,4 +1,5 @@
 // 当たり判定、ダメージ、吹っ飛び、ヒットストップ
+import {BODY} from './body.js';
 import {BLADES} from './blades.js';
 import {div, clamp, cosd, sind} from './fix.js';
 import {CHARS} from './chars.js';
@@ -134,10 +135,22 @@ export function land(state, a, v, h, mul, dir, hx, hy, proj = false, kbMul = mul
 function stopMove(a, key) { const m = a.st === 'attack' ? MOVES[a.char][a.move] : null; if (m && m[key] !== undefined) { a.t = m[key]; a.vx = 0; } }
 
 // 相手の体（縦長のカプセル。しゃがむと低くなる）に、中心 (hx, hy)・半径 r の円が触れているか
+// 攻撃が当たる体の形: 太さ hurt の線。立っている間はまっすぐな縦の線、技の間と倒れている間は、画面の体の 足 → 腰 → 頭（BODY。tools/body.mjs で測ったもの）
+// 原作も、踏みこめば体ごと前へ、低くなれば低く、当たる所が動く
+export function bodyOf(v) {
+  const c = CHARS[v.char], lo = c.hurt, L = v.st === 'attack' ? BODY[v.char][v.move] : v.st === 'down' ? BODY[v.char].down : null;
+  if (!L) return [v.x, v.y + lo, v.x, v.y + (v.st === 'crouch' ? div(c.height * 6, 10) : c.height) - lo];
+  const q = L[v.st === 'down' ? 0 : clamp((v.t - 1) >> 1, 0, L.length - 1)], y = n => v.y + (v.ground && n < lo ? lo : n);
+  return [v.x + v.face * q[0], y(q[1]), v.x + v.face * q[2], y(q[3]), v.x + v.face * q[4], y(q[5])];
+}
 export function touches(v, hx, hy, r0) {
-  const c = CHARS[v.char], top = v.st === 'crouch' ? div(c.height * 6, 10) : c.height;
-  const dx = hx - v.x, dy = hy - clamp(hy, v.y + c.hurt, v.y + top - c.hurt), r = r0 + c.hurt;
-  return dx * dx + dy * dy <= r * r;
+  const p = bodyOf(v), r = r0 + CHARS[v.char].hurt;
+  if (p.length === 4) { const dx = hx - p[0], dy = hy - clamp(hy, p[1], p[3]); return dx * dx + dy * dy <= r * r; }
+  for (let i = 0; i + 3 < p.length; i += 2) {
+    const ex = p[i + 2] - p[i], ey = p[i + 3] - p[i + 1], l = ex * ex + ey * ey, k = l === 0 ? 0 : clamp(div(((hx - p[i]) * ex + (hy - p[i + 1]) * ey) * 1000, l), 0, 1000);
+    const dx = hx - p[i] - div(ex * k, 1000), dy = hy - p[i + 1] - div(ey * k, 1000); if (dx * dx + dy * dy <= r * r) return true;
+  }
+  return false;
 }
 // 武器で殴る技: 画面で武器が通った所だけに当たる。BLADES は見た目の武器の [手もと, 先] を 1 コマずつ測ったもの（tools/blades.mjs）。
 // 1 コマのあいだの動きは 4 つに割って調べ、触れた点を返す

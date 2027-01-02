@@ -4,7 +4,7 @@ import {Drill, ACTS, SPOTS, DIS, SPEEDS, MAX} from './drill.js';
 import {MOVES, PROJ} from '../sim/moves.js';
 import {BLADES} from '../sim/blades.js';
 import {CHARS} from '../sim/chars.js';
-import {shieldAt, shieldR, hittable} from '../sim/combat.js';
+import {bodyOf, shieldAt, shieldR, hittable} from '../sim/combat.js';
 
 const el = (cls, html = '') => { const e = document.createElement('div'); e.className = cls; e.innerHTML = html; return e; };
 const KEYS = {KeyR: 'place', Digit1: 'down', Digit2: 'up', Digit3: 'speed', Digit4: 'step'};
@@ -71,7 +71,7 @@ export class Training {
     const show = on && this.o.show; if (this.cv.hidden === show) this.cv.hidden = !show; if (!show) return; const w = innerWidth, h = innerHeight, c = this.cv, g = c.getContext('2d'); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } g.clearRect(0, 0, w, h); g.lineWidth = Math.max(2, h * .003);
     const at = (x, y) => { P.set(x / 1000, y / 1000, 0).project(cam); return [(P.x + 1) * w / 2, (1 - P.y) * h / 2]; }, o = at(0, 0), u = at(1000, 0), k = Math.hypot(u[0] - o[0], u[1] - o[1]) / 1000;
     const pill = (x0, y0, x1, y1, r, f) => { const a = at(x0, y0), b = at(x1, y1), t = Math.atan2(b[1] - a[1], b[0] - a[0]); g.beginPath(); g.arc(a[0], a[1], r * k, t + Math.PI / 2, t - Math.PI / 2); g.arc(b[0], b[1], r * k, t - Math.PI / 2, t + Math.PI / 2); g.closePath(); g.fillStyle = f + '55'; g.strokeStyle = f; g.fill(); g.stroke(); };
-    for (const f of s.fighters) { if (/^(dead|revive)$/.test(f.st)) continue; const C = CHARS[f.char], top = f.st === 'crouch' ? C.height * .6 : C.height; pill(f.x, f.y + C.hurt, f.x, f.y + top - C.hurt, C.hurt, hittable(f) ? '#ffd84a' : '#5aa8ff'); if (f.st === 'shield') { const [x, y] = shieldAt(f); pill(x, y, x + 1, y, shieldR(f), '#6fe3ff'); } }
+    for (const f of s.fighters) { if (/^(dead|revive)$/.test(f.st)) continue; const b = bodyOf(f); for (let i = 0; i + 3 < b.length; i += 2) pill(b[i], b[i + 1], b[i + 2], b[i + 3], CHARS[f.char].hurt, hittable(f) ? '#ffd84a' : '#5aa8ff'); if (f.st === 'shield') { const [x, y] = shieldAt(f); pill(x, y, x + 1, y, shieldR(f), '#6fe3ff'); } }
     for (const f of s.fighters) { const m = f.st === 'attack' ? MOVES[f.char][f.move] : null; if (!m) continue; const B = BLADES[f.char]?.[f.move], L = m.hits.filter(q => f.t >= q.f0 && f.t <= q.f1 && !(q.need && f.charge < q.need)); for (const q of L) if (!B || q.free) pill(f.x + q.x * f.face, f.y + q.y, f.x + q.x * f.face + 1, f.y + q.y, q.r, '#ff3b4e');
       if (B && L.some(q => !q.free)) for (const i of [f.t - B.f0 - 1, f.t - B.f0]) { const q = B.s[i]; if (q) pill(f.x + f.face * q[0], f.y + q[1], f.x + f.face * q[2], f.y + q[3], 130, '#ff3b4e'); } }
     for (const p of s.projs) pill(p.x, p.y, p.x + 1, p.y, PROJ[p.kind].r * p.pw / 1000, '#ff3b4e');
