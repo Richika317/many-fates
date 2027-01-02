@@ -1,0 +1,18 @@
+# 実況と観客の声の出どころ（すべて CC0 1.0 = 自由に使える）
+- 実況 v1〜v5, vtime, vgame, vsudden: Kenney「Voiceover Pack: Fighter」 https://kenney.nl/assets/voiceover-pack-fighter （声を少し高くし、会場の響きを足した。「GAME SET」は同じ声優の Game / Sudden / Death / Fight の音をつないだもの。「GO!」はこの声優の録音に無い）
+- 観客 c*: Freesound の CC0 の録音を重ねたもの（sfx-mcp の整理済みの切り出しを使用）
+  - gameshow_ooh_01, gameshow_ooh_02, gameshow_ooh_03: noah0189 https://freesound.org/people/noah0189/sounds/264499/ CC0
+  - third_crowd_ooh_01: deleted_user_2104797 https://freesound.org/people/deleted_user_2104797/sounds/324890/ CC0
+  - studio_crowd_gasp_01: deleted_user_2104797 https://freesound.org/people/deleted_user_2104797/sounds/324895/ CC0
+  - small_group_gasp_01: dreamstobecome https://freesound.org/people/dreamstobecome/sounds/439258/ CC0
+  - classroom_gasp_01: CaptainVideo890 https://freesound.org/people/CaptainVideo890/sounds/106237/ CC0
+  - arena_cheer_01: kyles https://freesound.org/people/kyles/sounds/629884/ CC0
+  - hall_applause_01: peridactyloptrix https://freesound.org/people/peridactyloptrix/sounds/196090/ CC0
+  - theatre_whoops_01: Smice_6 https://freesound.org/people/Smice_6/sounds/609446/ CC0
+  - stadium_goal_01, stadium_goal_02: felix.blume https://freesound.org/people/felix.blume/sounds/241630/ CC0
+  - arena_cheer_02, arena_cheer_03, arena_cheer_end_01: FoolBoyMedia https://freesound.org/people/FoolBoyMedia/sounds/397435/ CC0
+  - group_gasp_01: HowardV https://freesound.org/people/HowardV/sounds/264376/ CC0
+  - ovation_01: tosha73 https://freesound.org/people/tosha73/sounds/504647/ CC0
+  - gameshow_wow_01: noah0189 https://freesound.org/people/noah0189/sounds/264499/ CC0
+  - impressed_crowd_01, impressed_crowd_02: deleted_user_2104797 https://freesound.org/people/deleted_user_2104797/sounds/324896/ CC0
+  - rising_whoa_01, rising_whoa_02: deleted_user_2104797 https://freesound.org/people/deleted_user_2104797/sounds/324890/ CC0

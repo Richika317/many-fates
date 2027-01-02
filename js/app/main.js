@@ -67,7 +67,7 @@ const splash = el('div', 'splash'); splash.hidden = true; ui.append(splash);   /
 const flash = el('div', 'koflash'); ui.append(flash);                          // 撃墜の瞬間の光
 const bigname = el('div', 'bigname'); bigname.hidden = true; ui.append(bigname);   // 勝ちポーズが決まった瞬間に出る名前
 const wipe = el('div', 'wipe'); ui.append(wipe);                               // 場面を切り替えるときの白い光
-const INTRO = 94, COUNT = 120, SLOW = .25;   // 誰 対 誰 → 登場（ENTRY）→ 3・2・1
+const INTRO = 94, BEAT = 44, COUNT = 24 + BEAT * 3, SLOW = .25;   // 誰 対 誰 → 登場（ENTRY）→ 3・2・1
 function showOverlay(html, onClick) { overlay.innerHTML = html; overlay.hidden = false; overlay.onclick = e => { const b = e.target.closest('button'); if (b && onClick) onClick(b.dataset.a); }; if (mode !== 'count') overlay.querySelector('button')?.focus(); }
 
 // 通信対戦。net: 部屋にいて試合をしている間だけ入る {room, play}。keep: 部屋に入る前の、1 台用の設定
@@ -75,7 +75,7 @@ let net = null, keep = null;
 // 実況: 大きな文字と一緒に声を出す。声がある時は、合図の音は小さくする
 const call = (text, cls, v, rate = 1) => { hud.say(text, cls); const n = CALLS[text]; au.sfx('ready', {v: n && au.has(n) ? v * .35 : v, rate}); if (n) au.voice(n, 1); };
 // 観客。同じ声が続かないよう、2 つあるものは交互に
-let crowd = null; const turnOf = {}; const cheer = L => { for (const q of L) { const two = au.has(q.n + '2'), n = two && (turnOf[q.n] = !turnOf[q.n]) ? q.n + '2' : q.n; au.voice(n, q.v * .8); } };
+let crowd = null; const turnOf = {}; const cheer = L => { for (const q of L) { const two = au.has(q.n + '2'), n = two && (turnOf[q.n] = !turnOf[q.n]) ? q.n + '2' : q.n; au.voice(n, q.v * .62); } };
 const online = createOnline({storage: safeStorage, view, showStage, au,
   onStart: room => { const I = room.info; if (!keep) keep = {count: cfg.count, slots: cfg.slots.map(s => ({...s})), stocks: cfg.stocks, time: cfg.time, stage: cfg.stage, tm: cfg.tm, ta: cfg.ta}; cfg.count = I.players.length; cfg.tm = I.tm; cfg.ta = I.ta; cfg.stocks = I.stocks; cfg.time = I.time; cfg.stage = I.stage; I.players.forEach((p, i) => { cfg.slots[i] = {kind: 'net', char: p.char, skin: p.skin, team: p.team, name: p.name, lv: 3}; }); net = {room, g: I.g, play: null}; start(); },
   onLobby: () => { if (net) { net = null; toMenu('room'); } restore(); }, onEnd: () => { const was = !!net; net = null; restore(); if (was || menu.screen === 'room') toMenu('online'); else menu.redraw(); }});
@@ -176,7 +176,7 @@ const winner = () => { const r = final && result(final); return r && r.type === 
 const place = () => { const w = winner() < 0 ? -1 : final.fighters[winner()].team; return tally(final.fighters).sort((a, b) => (b.team === w) - (a.team === w) || b.stocks - a.stocks || a.dmg - b.dmg); };
 const order = () => place().flatMap(q => [...q.who].sort((a, b) => (b.slot === winner()) - (a.slot === winner()) || b.stocks - a.stocks || a.dmg - b.dmg));
 function celebrate() {
-  if (au.has('cend')) au.voice('cend', .7);
+  if (au.has('cend')) au.voice('cend', .5);
   wipe.classList.remove('on'); void wipe.offsetWidth; wipe.classList.add('on');
   hud.say(''); hud.hide(); fx.clear(); mode = 'result'; netbar.hidden = netwait.hidden = true; if (net) overlay.hidden = true; setFine(false);
   victory = new Victory(views, order().map(f => f.slot), winner(), {mates: winner() < 0 ? [] : final.fighters.filter(f => mates(f, final.fighters[winner()])).map(f => f.slot), fx, sfx: (n, o) => au.sfx(n, o), color: SLOT_COLOR[Math.max(0, winner())]}); if (winner() >= 0) music.win(); else music.menu('chars');
@@ -223,9 +223,9 @@ function stepFn() {
     const e = COUNT + ENTRY - countdown; if (!sudden && e >= 0) views.forEach((v, i) => { if (v.ent === undefined) return; v.ent = e - enterAt(i, views.length); if (v.ent === 0) { const f = state.fighters[i]; fx.v.arrive(new THREE.Vector3(f.x / 1000, f.y / 1000, 0)); au.sfx('cast', {v: .7, rate: 1.15}); } });
     if (countdown > COUNT) return;   // 登場
     hud.box.classList.remove('pre');
-    const n = Math.ceil((countdown - 24) / 32);
+    const n = Math.ceil((countdown - 24) / BEAT);
     if (countdown > 24) { if (hud.shown !== n) { hud.shown = n; call(String(n), 'num', .5); } }
-    else if (hud.shown !== 0) { hud.shown = 0; call('GO!', 'call', .8, 1.4); }
+    else if (hud.shown !== 0) { hud.shown = 0; call('GO!', 'call', .8, 1.4); cheer([{n: 'cko', v: .55}]); }
     if (countdown <= 0) { mode = 'fight'; for (const v of views) v.ent = undefined; hud.shown = -1; setTimeout(() => { if (mode === 'fight') hud.say(''); }, 500); }
     return;
   }

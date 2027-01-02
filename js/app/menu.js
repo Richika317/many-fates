@@ -22,7 +22,8 @@ export const HELP = `<p>攻撃を当てて％をためるほど、相手は遠�
   <tr><td>つかみ</td><td>${k('U')}<small>つかんだら方向で投げ</small></td><td>${b('L1')}${b('R1')}</td></tr>
   <tr><td>ガード・回避</td><td>${k('L')}<small>押しながら左右・下で回避</small></td><td>${b('L2')}${b('R2')}</td></tr>
   <tr><td>盾を傾ける</td><td>${k('L K')}<small>を押したまま方向</small></td><td>ガード中にスティックをゆっくり倒す</td></tr>
-  <tr><td>床を降りる・急降下</td><td>${k('S')}</td><td>スティック下</td></tr></table>`;
+  <tr><td>床を降りる・急降下</td><td>${k('S')}</td><td>スティック下</td></tr></table>
+  <p class="cred">実況の声: Kenney（kenney.nl）、観客の声: Freesound の録音（どちらも CC0）。効果音: ElevenLabs（elevenlabs.io）</p>`;
 const NOTE = {rnd: '始める時に、どれか1つに決まります', altar: '足場が3枚。上を取り合う、読み合いの多いステージ', summit: '足場のない平らな床。まっすぐ向き合って戦うステージ'};
 const MODES = [['対戦', '1台で2〜4人。CPUだけの観戦もできます', 'data-go="rule"'], ['トレーニング', '相手の％や動きを決めて、技をためせます', 'data-go="train"'], ['オンライン', 'はなれた人と2〜4人で', 'data-go="online"'], ['操作設定', 'キーとボタンの割り当て', 'data-cfg="0"'], ['あそびかた', '操作と基本のルール', 'data-help="1"'], ['音量', '曲と効果音の大きさ', 'data-vol="1"']];
 // ルールの行: [印, 名前, 選べる値, 値の見せ方, 説明]
