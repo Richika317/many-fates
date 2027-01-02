@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import {sheet} from './vfx.js';
 import {SD, blastOf} from '../sim/arena.js';
 import {STAGES} from '../sim/stage.js';
-const V = THREE.Vector3, R = Math.random, OUT = 9, IN = 1.7;
+const V = THREE.Vector3, R = Math.random, OUT = 9, IN = 2.9;
 export class ArenaFx {
   constructor(scene, v) { this.scene = scene; this.v = v; this.orbs = new Map(); this.side = null; this.T = 0; }
   make() { this.side = [-1, 1].map(s => { const m = sheet('curtain', 'doom', {ln: OUT / (OUT + IN), op: 0}); m.scale.set(-s * (OUT + IN) / 2, 40, 1); m.renderOrder = 9; this.scene.add(m); return m; }); }

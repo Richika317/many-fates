@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import {CHARS} from '../sim/chars.js';
 import {art} from '../app/skins.js';
 import {blastOf} from '../sim/arena.js';
+import {lender} from '../sim/teams.js';
 import {SLOT_COLOR} from './fighterview.js';
 
 const P = new THREE.Vector3();
@@ -13,7 +14,7 @@ export const dmgColor = d => { const p = d / 10; return p < 40 ? '#ffffff' : p <
 
 export class Hud {
   constructor(root) { this.root = root; this.box = el('div', 'hud'); this.box.hidden = true; root.append(this.box); this.ps = []; }
-  start(state, labels = [], skins = []) { const face1 = f => art('fc', f.char, skins[f.slot]);
+  start(state, labels = [], skins = [], mine = []) { const face1 = f => art('fc', f.char, skins[f.slot]);
     this.box.innerHTML = ''; this.box.hidden = false;
     this.clock = el('div', 'clock'); this.big = el('div', 'big'); this.bar = el('div', 'bar'); this.pts = el('div', 'pts');
     this.box.append(this.clock, this.big, this.pts, this.bar); this.bar.className = 'bar n' + state.fighters.length;
@@ -21,7 +22,8 @@ export class Hud {
       const p = el('div', 'pl'); p.style.setProperty('--c', SLOT_COLOR[f.slot]);
       const face = el('div', 'face', `<svg class="ring" viewBox="-50 -50 100 100"><circle r="48" class="bg"/><circle r="43" class="tk"/><circle r="43" class="vl" pathLength="150" stroke-dasharray="0 400"/></svg><img src="${face1(f)}" alt="">`);
       const info = el('div', 'info'), name = el('div', 'nm', `<b>${labels[f.slot] || f.slot + 1 + 'P'}</b>${CHARS[f.char].name}`), dmg = el('div', 'dmg'), st = el('div', 'st');
-      info.append(dmg, name); p.append(face, info, st); this.bar.append(p); return {p, dmg, st, ring: face.querySelector('.vl'), last: -1, stocks: -1, face: face1(f)};
+      info.append(dmg, name); const ask = mine[f.slot] ? el('div', 'ask', '攻撃＋必殺で<wbr>味方から1つ借りる') : null; if (ask) ask.hidden = true;
+      p.append(face, info, st); if (ask) p.append(ask); this.bar.append(p); return {p, dmg, st, ask, ring: face.querySelector('.vl'), last: -1, stocks: -1, face: face1(f)};
     });
     // 画面の外に出た人の虫めがね
     this.glass = state.fighters.map(f => { const g = el('div', 'glass', `<i></i><img src="${face1(f)}" alt="">`); g.style.setProperty('--c', SLOT_COLOR[f.slot]); g.hidden = true; this.box.append(g); return g; });
@@ -33,7 +35,7 @@ export class Hud {
     state.fighters.forEach((f, i) => {
       const g = this.glass[i]; if (!g) return; if (state.sd || f.st === 'dead' || f.st === 'revive') { g.hidden = true; return; }
       P.set(f.x / 1000, f.y / 1000 + .85, 0).project(camera); const out = Math.abs(P.x) > 1.03 || P.y > 1.06 || P.y < -1.06; g.hidden = !out; if (!out) return;
-      const x = Math.max(-.92, Math.min(.92, P.x)), y = Math.max(-.62, Math.min(.84, P.y)), near = Math.min(b.x1 - Math.abs(f.x), b.y1 - f.y, f.y - b.y0) / 3000, k = Math.max(.55, Math.min(1, .55 + .45 * near));
+      const x = Math.max(-.92, Math.min(.92, P.x)), y = Math.max(-.62, Math.min(.84, P.y)), near = Math.min(b.x1 - Math.abs(f.x), b.y1 - f.y, f.y - b.y0) / 5000, k = Math.max(.55, Math.min(1, .55 + .45 * near));
       g.style.left = (x + 1) * 50 + '%'; g.style.top = (1 - y) * 50 + '%'; g.style.setProperty('--s', k); g.style.setProperty('--a', Math.atan2(-(P.y - y), P.x - x) + 'rad'); g.classList.toggle('risk', near < .5);
     });
   }
@@ -43,6 +45,7 @@ export class Hud {
     state.fighters.forEach((f, i) => {
       const o = this.ps[i];
       if (f.dmg !== o.last) { const p = f.dmg / 10; o.dmg.innerHTML = Math.floor(p) + '<small>.' + (f.dmg % 10) + '%</small>'; o.dmg.style.color = o.ring.style.stroke = dmgColor(f.dmg); o.ring.setAttribute('stroke-dasharray', Math.min(150, p) + ' 400'); if (f.dmg > o.last && o.last >= 0) { o.dmg.classList.remove('pop'); void o.dmg.offsetWidth; o.dmg.classList.add('pop'); } o.last = f.dmg; }
+      if (o.ask) o.ask.hidden = !(f.st === 'dead' && f.t >= 60 && f.stocks <= 0 && !state.over && lender(state, f));
       if (f.stocks !== o.stocks) { o.st.innerHTML = `<i style="background-image:url(${o.face})"></i>`.repeat(Math.max(0, f.stocks)); o.stocks = f.stocks; o.p.classList.toggle('out', f.stocks <= 0); }
     });
   }

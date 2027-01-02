@@ -1,4 +1,5 @@
 // キャラの見た目。モデルと動きの仕組みは 10の試練 のものを使い、対戦の計算の状態を毎フレーム映す
+import {ink} from '../../ra/cel2.js';
 import * as THREE from 'three';
 import {makeGirl} from '../../ra/girl.js';
 import {Rig} from '../../ra/rig.js';
@@ -38,7 +39,9 @@ const UPRIGHT = {air: 1, jumpsquat: 1, ledge: 1, getup: 1, land: 1};   // エル
 
 const MODEL_H = {astral: 1.574, elfin: 1.611};   // モデルの元の身長
 const YAW = 1.2;                                  // 横向きから少しだけ手前へ向ける（ラジアン）
-export const SLOT_COLOR = ['#ff5a5a', '#4f8dff', '#ffc93c', '#4fd07a'];
+const COLORS = ['#ff5a5a', '#4f8dff', '#ffc93c', '#4fd07a'];
+export const SLOT_COLOR = [...COLORS];   // 枠の色。チーム戦では、枠の番号ではなくチームの色になる
+export function tint(teams) { COLORS.forEach((_, i) => { SLOT_COLOR[i] = COLORS[teams ? teams[i] : i]; }); }
 
 // 進む速さ → 足の回転の速さ。足が床をすべりにくい値を tools/ugoki.mjs で測って決める
 const GT = new THREE.Vector3(), LQ = new THREE.Quaternion(), LR = new THREE.Quaternion(), LV = new THREE.Vector3();
@@ -63,6 +66,11 @@ export const STAR_FLY = 100;
 // 星になって飛んでいく道すじ。u: 0 → 1。画面の上から入ってきて、空の奥へ小さくなる（どの引き具合でも見えるよう、カメラから見た場所で決める）
 const RAY = new THREE.Vector3();
 export function starAt(camera, nx, u, out) { const e = 1 - (1 - u) * (1 - u); RAY.set(nx * (1 - .25 * e), 1.35 - .95 * Math.min(1, e * 1.25) + .12 * u * u, .5).unproject(camera).sub(camera.position).normalize(); return out.copy(camera.position).addScaledVector(RAY, 13 + 40 * u * u + 6 * u); }
+// チームの色のふち。体の輪郭だけに出るよう、少し奥へ（見ている線に沿って）下げる。太さは画面で測って、いつも同じ
+function teamLine(c) {
+  const m = ink(.01, c, 0, 1), a = m.vertexShader.indexOf('float px='), b = m.vertexShader.indexOf('gl_Position=projectionMatrix*p;');
+  m.vertexShader = m.vertexShader.slice(0, a) + 'float px=-p.z/(projectionMatrix[1][1]*hp);p.xyz+=n*clamp(hp*.0062,2.2,7.)*px;p.xyz*=1.+.30/max(.5,-p.z);vS=1.;' + m.vertexShader.slice(b); return m;
+}
 export class FighterView {
   dress(n) { if (n !== (this.skin || 0)) { this.skin = n; this.k.dye(n); } }   // 色ちがい
   static async create(scene, charId, slot) {
@@ -361,7 +369,14 @@ export class FighterView {
     const on = !!m && !globalThis.__still && f.hitlag <= 0 && m.hits.some(h => !h.need && f.t >= h.f0 - 2 && f.t < h.f0); if (!on && !B.on) return; B.on = on; const k = on ? 1.14 : 1;
     N.weaponR.scale.set(B.w.x * (on ? .92 : 1), B.w.y, B.w.z * (on ? 1.22 : 1)); N.foreR.position.copy(B.f).multiplyScalar(k); N.handR.position.copy(B.h).multiplyScalar(k);
   }
-  setLabel(slot, text) { if (this.label === text) return; this.label = text; drawTag(this.tag.material.map.image, slot, text); this.tag.material.map.needsUpdate = true; }
+  // 枠の色に合わせて、盾・足場を塗り直す。team: 体のまわりに、チームの色のふちを出す（原作と同じ目印）
+  recolor(team) {
+    const c = SLOT_COLOR[this.slot]; this.bubble.material.uniforms.c.value.set(c); if (this.padC !== c) { this.scene.remove(this.pad); this.pad = makePad(c); this.scene.add(this.pad); this.pad.visible = false; this.padC = c; }
+    if (team && !this.fuchi) { const m = this.fuchi = teamLine(c), L = []; this.k.root.traverse(o => { if (o.isMesh && o.material.side === THREE.BackSide && o.geometry.attributes.sn) L.push(o); });
+      this.rims = L.map(o => { const e = o.isSkinnedMesh ? new THREE.SkinnedMesh(o.geometry, m) : new THREE.Mesh(o.geometry, m); e.frustumCulled = false; e.castShadow = false; e.position.copy(o.position); e.quaternion.copy(o.quaternion); e.scale.copy(o.scale); if (o.isSkinnedMesh) e.bind(o.skeleton, o.bindMatrix); if (o.morphTargetInfluences) { e.morphTargetDictionary = o.morphTargetDictionary; e.morphTargetInfluences = o.morphTargetInfluences; } o.parent.add(e); return e; }); }
+    if (this.fuchi) { this.fuchi.uniforms.c.value.set(c); for (const e of this.rims) e.visible = !!team; }
+  }
+  setLabel(slot, text) { const key = text + SLOT_COLOR[slot]; if (this.label === key) return; this.label = key; drawTag(this.tag.material.map.image, slot, text); this.tag.material.map.needsUpdate = true; }
   // 凍っている間: 体は止まり、大きな氷塊に閉じ込められる。とける前は小刻みに震える
   freeze(f, dt) {
     const on = f.st === 'frozen'; if (on && !this.ice) { this.ice = iceBlock(); this.ice.rotation.y = 1.1; this.scene.add(this.ice); this.iceT = 0; } if (!this.ice) return; this.ice.visible = on && this.g.visible; if (!on) { this.iceT = 0; return; }

@@ -1,7 +1,7 @@
 // 原作の決まり: 踏み台ジャンプ、画面外のダメージ、星になる撃墜
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {createMatch, step, SCREEN, STAR_WAIT, suddenDeath} from '../js/sim/match.js';
+import {createMatch, step, STAR_WAIT, suddenDeath} from '../js/sim/match.js';
 import {CHARS} from '../js/sim/chars.js';
 import {STAGES} from '../js/sim/stage.js';
 import {JUMP} from '../js/sim/input.js';
@@ -15,7 +15,7 @@ test('踏み台ジャンプ: 空中の相手は下へ落ちる。離れていれ
   const t = step(mk({x: 1500, y: top + 80, vy: -40, jumps: 1, ...AIR}), [JUMP, 0]); assert.equal(t.fighters[0].jumps, 0); assert.equal(t.fighters[1].st, 'idle');
 });
 test('画面の外にいると 1 秒ごとに 1％（1on1 は 1.2％）。150％ で止まる', () => {
-  const go = (d, duel) => { let s = mk({x: 0}, {dmg: d}, {duel}); for (let i = 0; i < 60; i++) { Object.assign(s.fighters[1], {x: SCREEN.x + 800, y: 4000, vx: 0, vy: 0, ...AIR}); s = step(s, [0, 0]); } return s.fighters[1].dmg - d; };
+  const go = (d, duel) => { let s = mk({x: 0}, {dmg: d}, {duel}); for (let i = 0; i < 60; i++) { Object.assign(s.fighters[1], {x: 16500, y: 4000, vx: 0, vy: 0, ...AIR}); s = step(s, [0, 0]); } return s.fighters[1].dmg - d; };
   assert.equal(go(500, false), 10); assert.equal(go(500, true), 12); assert.equal(go(1500, true), 0);
 });
 test('上へ飛ばされた撃墜は、星になることがある（復活は約 2 秒後）。最後の 1 ストックは必ずその場で決着', () => {

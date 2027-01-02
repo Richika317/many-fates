@@ -54,7 +54,7 @@ test('回避の疲れ: 前転は 40F・8〜14、後ろは 53F・9〜14 まで重
 test('倒れたまま放っておくと、245F で起き上がる', () => { assert.equal(TECH.downAuto, 245); const f = spawn(); Object.assign(f, {st: 'down', t: 0}); run(f, 244, 0); assert.equal(f.st, 'down'); run(f, 2, 0); assert.equal(f.st, 'tech'); });
 test('起き上がり攻撃は 6％', async () => { const {MOVES} = await import('../js/sim/moves.js'); for (const c in MOVES) for (const h of MOVES[c].downatk.hits) assert.equal(h.dmg, 60); });
 test('吹っ飛んで壁にぶつかると、0.8 倍の勢いで跳ね返る。受け身を取れば止まる', () => {
-  const hitWall = o => { const f = spawn(), ev = []; Object.assign(f, {st: 'tumble', ground: false, plat: -2, vx: 400, vy: 20, hitstun: 60, x: -4872, y: G.y - 3000, tkT: 0, ...o}); stepMovement(f, 0, 0, altar, ev); return {f, ev}; };
+  const hitWall = o => { const f = spawn(), ev = []; Object.assign(f, {st: 'tumble', ground: false, plat: -2, vx: 400, vy: 20, hitstun: 60, x: G.x0 * (G.depth - 3000) / G.depth - 200 | 0, y: G.y - 3000, tkT: 0, ...o}); stepMovement(f, 0, 0, altar, ev); return {f, ev}; };
   const a = hitWall({}); assert.ok(a.f.vx < -290 && a.f.vx > -330, String(a.f.vx)); assert.equal(a.f.st, 'tumble'); assert.ok(a.ev.some(e => e.k === 'wall'));
   const t = hitWall({tkT: 5}); assert.equal(t.f.vx, 0); assert.equal(t.f.st, 'air');
   const slow = hitWall({vx: 90}); assert.equal(slow.f.vx, 0, 'ゆっくり触れただけなら跳ね返らない');

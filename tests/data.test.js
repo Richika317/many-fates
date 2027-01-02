@@ -22,9 +22,9 @@ test('初期位置は 4 つあり、地面の上にある', () => {
   for (const p of s.spawns) { assert.equal(p.y, s.ground.y); assert.ok(p.x > s.ground.x0 && p.x < s.ground.x1); }
   assert.ok(s.respawn.y > 5000 && s.respawn.y < s.blast.y1);
 });
-test('ステージはキャラの身長の 8 倍ほどの幅で、床は大ジャンプで届く高さにある', () => {
+test('ステージはキャラの身長の 7.3 倍の幅（原作の映像で測った比）で、床は大ジャンプで届く高さにある', () => {
   const s = STAGES.altar, w = s.ground.x1 - s.ground.x0;
-  assert.ok(w >= 12000 && w <= 14000, 'w=' + w);
+  assert.ok(w >= 12000 && w <= 12800, 'w=' + w);
   const apex = c => Math.trunc(c.jumpV * c.jumpV / (2 * c.gravity)) + 4 * c.rise;
   assert.equal(s.platforms[1].y, s.platforms[0].y);
   for (const c of [CHARS.astral, CHARS.elfin]) {
@@ -32,7 +32,7 @@ test('ステージはキャラの身長の 8 倍ほどの幅で、床は大ジ�
     assert.ok(a >= s.platforms[0].y + 300 && a <= s.platforms[0].y + 800, '大ジャンプは左右の床にちょうど乗れる高さ ' + a);
     assert.ok(a < s.platforms[2].y, '上の床は 1 回のジャンプでは届かない'); assert.ok(a + a2 > s.platforms[2].y + 200, '空中ジャンプを足せば届く');
   }
-  assert.ok(s.blast.x1 - s.ground.x1 >= 8000 && s.blast.x1 - s.ground.x1 <= 10000);
+  assert.ok(s.blast.x1 === s.ground.x1 * 3);
 });
 test('塔の頂は床のない平らな浮島で、初期位置と撃墜ラインを持つ', () => {
   const s = STAGES.summit; assert.equal(s.name, '塔の頂'); assert.equal(s.platforms.length, 0); assert.equal(s.spawns.length, 4);

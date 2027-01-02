@@ -63,3 +63,9 @@ test('部屋: サドンデス（迫る撃墜ラインと光の玉）も、全員
   w.each = () => { for (const p of P) { if (p.over) { p.st.pump(); continue; } for (const s of p.st.tick(p.in()).final) { if (p.over) break; p.hs.push(hash(s)); p.orb += s.orbs.length; if (s.over) p.over = 1; } } }; w.step(900); w.each = null;
   const n = Math.min(P[0].hs.length, P[1].hs.length); assert.ok(n > 60, '進んだ ' + n); assert.ok(P[0].orb > 0); assert.deepEqual(P[0].hs.slice(0, n), P[1].hs.slice(0, n));
 });
+test('部屋: チーム戦。決まりはホスト、チームは本人が選ぶ。入った順に少ないほうへ分かれる', () => {
+  const w = new World({loss: 0}), h = w.host(), a = w.join(h), b = w.join(h), c = w.join(h); w.step(80); assert.deepEqual([h.info.tm, h.info.ta], [0, 0]); assert.deepEqual(h.info.players.map(p => p.team), [0, 1, 0, 1]);
+  h.set({tm: 1, ta: 1}); a.pick({team: 2}); w.step(60); for (const r of [h, a, b, c]) { assert.deepEqual([r.info.tm, r.info.ta], [1, 1]); assert.equal(r.info.players[a.slot].team, 2); }
+  a.pick({char: 'astral'}); w.step(60); assert.equal(h.info.players[a.slot].team, 2); a.pick({team: 99}); w.step(60); assert.equal(h.info.players[a.slot].team, 0);
+  for (const r of [a, b, c]) r.pick({team: 0}); w.step(60); assert.equal(h.start(), false, '1 チームだけでは始まらない'); h.set({tm: 0}); assert.equal(h.start(), true);
+});

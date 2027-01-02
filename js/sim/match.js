@@ -4,7 +4,8 @@ import {newFighter, stepMovement, bufferInput, GUARD, LEDGE} from './fighter.js'
 import {resolveHits, resolveGrabs, hitlagFrame, land, touches, hittable, clashShot, pokes, release, staleMul, kbDamageMul, note, guarded} from './combat.js';
 import {MOVES, PROJ} from './moves.js';
 import {CHARS} from './chars.js';
-import {JUMP, QUIT} from './input.js';
+import {ATTACK, SPECIAL, JUMP, QUIT} from './input.js';
+import {spared, tally, leaders, head, lender} from './teams.js';
 import {clamp, div} from './fix.js';
 import {SD, blastOf} from './arena.js';
 
@@ -21,25 +22,31 @@ const NOSTOMP = {dead: 1, revive: 1, ledge: 1, held: 1, hold: 1, throw: 1, getup
 // drop: 上から降りてくる間（操作できない）、gap: 何人も同時に復活したときの足場の間隔
 export const REVIVE = {drop: 30, max: 300, inv: 120, least: 60, gap: 1700, from: 2600};
 
+// team: チームの番号（書かなければ個人戦）。ta: 味方への攻撃あり
 // duel: 2 人だけの試合。受けるダメージが 1.2 倍（原作の 1on1 と同じ。吹っ飛びやガードには影響しない）
-export function createMatch({stage, stocks, players, duel = false, time = 8}) {
-  const st = STAGES[stage];
-  return {frame: 0, timer: time === 0 ? NO_LIMIT : time * 3600, stageId: stage, duel, over: false, res: null, events: [], projs: [], pid: 0, sd: 0, orbs: [],
-    fighters: players.map((p, i) => newFighter(i, p.char, st.spawns[i], stocks))};
+export function createMatch({stage, stocks, players, duel = false, time = 8, ta = 0}) {
+  const st = STAGES[stage], team = players.map((p, i) => p.team === undefined ? i : p.team), spots = placed(st.spawns, team);
+  return {frame: 0, timer: time === 0 ? NO_LIMIT : time * 3600, stageId: stage, duel, over: false, res: null, events: [], projs: [], pid: 0, sd: 0, ta: ta ? 1 : 0, orbs: [],
+    fighters: players.map((p, i) => ({...newFighter(i, p.char, spots[i], stocks), team: team[i]}))};
+}
+// 始まりの位置。チーム戦では、同じチームがとなりどうしになるよう左から並べる
+function placed(spawns, team) {
+  if (new Set(team).size === team.length) return spawns; const at = spawns.slice(0, team.length).sort((a, b) => a.x - b.x), out = [];
+  team.map((t, i) => [t, i]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).forEach(([, i], n) => { out[i] = at[n]; }); return out;
 }
 
 export function clone(s) {
   return {frame: s.frame, timer: s.timer, stageId: s.stageId, duel: s.duel, over: s.over, res: s.res ? {...s.res} : null,
-    events: s.events.map(e => ({...e})), projs: s.projs.map(p => ({...p, hit: [...p.hit]})), pid: s.pid, sd: s.sd, orbs: s.orbs.map(o => ({...o})), fighters: s.fighters.map(f => ({...f, hitIds: [...f.hitIds], q: [...f.q]}))};
+    events: s.events.map(e => ({...e})), projs: s.projs.map(p => ({...p, hit: [...p.hit]})), pid: s.pid, sd: s.sd, ta: s.ta, orbs: s.orbs.map(o => ({...o})), fighters: s.fighters.map(f => ({...f, hitIds: [...f.hitIds], q: [...f.q]}))};
 }
 
 // 状態の指紋（32bit）。通信で全員の状態が同じか照合するのに使う
-const NUM = ['x', 'y', 'vx', 'vy', 'face', 'plat', 't', 'jumps', 'dmg', 'stocks', 'inv', 'hitlag', 'hitstun', 'gauge', 'dropT', 'lag', 'charge', 'tapX', 'tapY', 'tapD', 'help', 'lastInp', 'di0', 'di1', 'ddx', 'ddy', 'stale', 'staleT', 'dcan', 'sh', 'dmx', 'partner', 'pc', 'lc', 'lgT', 'tkT', 'tkL', 'bi', 'bt', 'bx', 'by', 'fr', 'rs', 'la', 'ls', 'sdT', 'ae', 'airT', 'fa', 'out', 'star', 'tum', 'lk', 'tt', 'gi', 'lt', 'sjq', 'rush', 'rk', 'fi', 'tip', 'rise', 'gx', 'gy', 'adk', 'pb', 'wt', 'lj', 'sg'];
+const NUM = ['team', 'x', 'y', 'vx', 'vy', 'face', 'plat', 't', 'jumps', 'dmg', 'stocks', 'inv', 'hitlag', 'hitstun', 'gauge', 'dropT', 'lag', 'charge', 'tapX', 'tapY', 'tapD', 'help', 'lastInp', 'di0', 'di1', 'ddx', 'ddy', 'stale', 'staleT', 'dcan', 'sh', 'dmx', 'partner', 'pc', 'lc', 'lgT', 'tkT', 'tkL', 'bi', 'bt', 'bx', 'by', 'fr', 'rs', 'la', 'ls', 'sdT', 'ae', 'airT', 'fa', 'out', 'star', 'tum', 'lk', 'tt', 'gi', 'lt', 'sjq', 'rush', 'rk', 'fi', 'tip', 'rise', 'gx', 'gy', 'adk', 'pb', 'wt', 'lj', 'sg'];
 export function hash(s) {
   let h = 2166136261;
   const mix = n => { h = Math.imul(h ^ (n & 0xffff), 16777619); h = Math.imul(h ^ ((n >> 16) & 0xffff), 16777619); };
   const str = t => { for (let i = 0; i < t.length; i++) mix(t.charCodeAt(i)); mix(-1); };
-  mix(s.frame); mix(s.timer); mix(s.over ? 1 : 0); mix(s.pid); mix(s.sd); for (const o of s.orbs) { mix(o.id); mix(o.x); mix(o.y); mix(o.vy); }
+  mix(s.frame); mix(s.timer); mix(s.over ? 1 : 0); mix(s.pid); mix(s.sd); mix(s.ta); for (const o of s.orbs) { mix(o.id); mix(o.x); mix(o.y); mix(o.vy); }
   for (const p of s.projs) { mix(p.id); mix(p.owner); mix(p.x); mix(p.y); mix(p.dir); mix(p.t); mix(p.pw); mix(p.rep); str(p.mv); str(p.kind); for (const h of p.hit) mix(h); }
   for (const f of s.fighters) {
     for (const k of NUM) mix(f[k]);
@@ -62,6 +69,7 @@ function knockOut(f, s) {
   f.ground = false; f.plat = -2;
 }
 
+const SHARE = ATTACK | SPECIAL;
 function respawn(f, s, stage) {
   // 先に足場を出している人がいたら、横へずらす: 中央 → 右 → 左 → さらに右
   let x = stage.respawn.x; for (const d of [0, 1, -1, 2]) { x = stage.respawn.x + d * REVIVE.gap; if (!s.fighters.some(o => o !== f && o.st === 'revive' && Math.abs(o.x - x) < REVIVE.gap)) break; }
@@ -74,24 +82,18 @@ function onRevive(f, inp, stage) {
   const t = f.t > REVIVE.max ? REVIVE.max : f.t; f.st = 'air'; f.inv = REVIVE.inv - div((REVIVE.inv - REVIVE.least) * (t - REVIVE.drop), REVIVE.max - REVIVE.drop); f.t = 0; f.jumps = (inp & JUMP) !== 0 ? 2 : 1; f.lastInp = 0; return true;   // 足場からのジャンプは、空中ジャンプの回数に入れない
 }
 
-// 時間切れの勝敗: ストックが多い人 → 同数なら％が低い人 → それも同じなら引き分け
-function timeUp(fs) {
-  const alive = fs.filter(f => f.stocks > 0);
-  const top = Math.max(...alive.map(f => f.stocks)), a = alive.filter(f => f.stocks === top);
-  const low = Math.min(...a.map(f => f.dmg)), b = a.filter(f => f.dmg === low);
-  return b.length === 1 ? {type: 'win', slot: b[0].slot} : {type: 'draw'};
-}
+// 時間切れの勝敗: ストックの合計が多いチーム → 同数なら％の合計が低いチーム → それも同じなら引き分け（個人戦では 1 人 = 1 チーム）
+function timeUp(fs) { const b = leaders(fs.filter(f => f.stocks > 0)); return b.length === 1 ? {type: 'win', slot: head(b[0]).slot} : {type: 'draw'}; }
 
 // サドンデス: 決着がつかなかった人だけで、1 ストック・300％ から始める（原作と同じ）
 // 時間切れの 5 秒前から 5・4・3・2・1。それ以外は 0
 export const lastSecond = s => s.over || s.timer > 300 || s.timer <= 0 ? 0 : div(s.timer + 59, 60);
 export const SUDDEN = {dmg: 3000};   // 時間切れは無い（原作）。かわりに撃墜ラインが迫る（arena.js）
 export function suddenDeath(s) {
-  const fs = s.fighters, alive = fs.filter(f => f.stocks > 0); let tied = fs.filter(f => f.st === 'dead' && f.t === 0);   // 同時に最後の 1 つを失った人たち
-  if (alive.length) { const top = Math.max(...alive.map(f => f.stocks)), a = alive.filter(f => f.stocks === top), low = Math.min(...a.map(f => f.dmg)); tied = a.filter(f => f.dmg === low); }
-  if (tied.length < 2) return null;
-  const n = createMatch({stage: s.stageId, stocks: 1, players: fs.map(f => ({char: f.char})), duel: s.duel}); n.timer = NO_LIMIT; n.sd = 1;
-  for (const f of n.fighters) if (tied.some(q => q.slot === f.slot)) f.dmg = SUDDEN.dmg; else { f.stocks = 0; f.st = 'dead'; f.ground = false; f.plat = -2; }
+  const fs = s.fighters, alive = fs.filter(f => f.stocks > 0), tied = new Set(alive.length ? leaders(alive).map(q => q.team) : fs.filter(f => f.st === 'dead' && f.t === 0).map(f => f.team));   // 並んだチームの全員。全滅なら、同時に最後の 1 つを失ったチーム
+  if (tied.size < 2) return null;
+  const n = createMatch({stage: s.stageId, stocks: 1, players: fs.map(f => ({char: f.char, team: f.team})), duel: s.duel, ta: s.ta}); n.timer = NO_LIMIT; n.sd = 1;
+  for (const f of n.fighters) if (tied.has(f.team)) f.dmg = SUDDEN.dmg; else { f.stocks = 0; f.st = 'dead'; f.ground = false; f.plat = -2; }
   return n;
 }
 
@@ -114,14 +116,14 @@ function stepProjectiles(s, blast) {
     if (d.multi) {
       // 竜巻: 決まった間隔で当て続け、中心へ吸い寄せながら運ぶ。消えるときに吹き飛ばす
       const last = p.t >= d.life || gone; if (last || p.t % d.multi.gap === 0) for (const v of s.fighters) {
-        if (v.slot === p.owner || !hittable(v) || !touches(v, p.x, p.y, d.r)) continue;
+        if (v.slot === p.owner || spared(s, s.fighters[p.owner], v) || !hittable(v) || !touches(v, p.x, p.y, d.r)) continue;
         const pull = Math.trunc((p.x + p.dir * 100 - v.x) / 8), up = Math.trunc((p.y - 300 - v.y) / 8);
         const [mul, kbMul] = power(p, v, false); land(s, s.fighters[p.owner], v, last ? {...d.end} : {dmg: d.dmg, angle: d.angle, kb: d.kb, kbg: d.kbg, carry: {x: p.dir * d.vx + pull, y: up + 35, n: d.multi.stun}}, mul, p.dir, p.x, v.y + 800, true, kbMul);
       }
       if (!last) keep.push(p); else s.events.push({k: 'burst', slot: p.owner, x: p.x, y: p.y, v: 0}); continue;
     }
     for (const v of s.fighters) {
-      if (gone || v.slot === p.owner || !hittable(v) || p.hit.includes(v.slot) || !touches(v, p.x, p.y, Math.trunc(d.r * p.pw / 1000))) continue;
+      if (gone || v.slot === p.owner || spared(s, s.fighters[p.owner], v) || !hittable(v) || p.hit.includes(v.slot) || !touches(v, p.x, p.y, Math.trunc(d.r * p.pw / 1000))) continue;
       // 盾の突進は、前から来た飛び道具をはね返す。持ち主が入れ替わり、1.3 倍の強さで戻っていく
       const rm = v.st === 'attack' ? MOVES[v.char][v.move].reflect : null;
       if (rm && !d.stay && v.t >= rm.f0 && v.t <= rm.f1 && p.dir === -v.face) { p.owner = v.slot; p.dir = v.face; p.t = 0; p.hit = []; p.mv = ''; p.rep = 100000; p.pw = p.pw * 13 / 10 > 2000 ? 2000 : Math.trunc(p.pw * 13 / 10); s.events.push({k: 'reflect', slot: v.slot, x: p.x, y: p.y, v: 0}); break; }
@@ -194,7 +196,7 @@ export function step(state, inputs) { return stepMut(clone(state), inputs); }
 function stomp(f, inp, s) {
   if (f.st !== 'air' || f.help || f.fa > 0 || (inp & JUMP) === 0 || (f.lastInp & JUMP) !== 0) return false;
   for (const v of s.fighters) {
-    if (v === f || NOSTOMP[v.st] || !hittable(v) || v.partner >= 0) continue; const top = CHARS[v.char].height, dx = f.x - v.x, dy = f.y - (v.y + (v.st === 'crouch' ? (top * 6) / 10 | 0 : top));
+    if (v === f || spared(s, f, v) || NOSTOMP[v.st] || !hittable(v) || v.partner >= 0) continue; const top = CHARS[v.char].height, dx = f.x - v.x, dy = f.y - (v.y + (v.st === 'crouch' ? (top * 6) / 10 | 0 : top));
     if (dx > STOMP.x || dx < -STOMP.x || dy < STOMP.lo || dy > STOMP.hi) continue;
     f.vy = CHARS[f.char].jumpV; f.ff = false; f.sj = false; f.t = 0;
     v.move = ''; v.hitIds = []; v.charge = 0; v.dk = ''; v.lag = 0; v.t = 0; v.vx = 0; v.ls = 0; v.rush = 0; v.rk = 0; v.ff = false;
@@ -204,10 +206,9 @@ function stomp(f, inp, s) {
   return false;
 }
 // 画面の外（撃墜ラインの内側）にいる間: 1 秒ごとに 1％ 受ける。150％ で止まる
-export const SCREEN = {x: 13000, y0: -5000, y1: 11000};
 function offScreen(f, s) {
   if (s.sd) return;   // サドンデスでは、画面のふちがそのまま撃墜ライン
-  if (f.x <= SCREEN.x && f.x >= -SCREEN.x && f.y >= SCREEN.y0 && f.y <= SCREEN.y1) { f.out = 0; return; }
+  const c = STAGES[s.stageId].cam; if (f.x <= c.x && f.x >= -c.x && f.y >= c.y0 && f.y <= c.y1) { f.out = 0; return; }
   if (++f.out % 60 === 0 && f.dmg < 1500) f.dmg += s.duel ? 12 : 10;
 }
 // 渡された状態をそのまま書き換えて 1 フレーム進める（先読みで何百フレームも進めるとき用。ふだんは step を使う）
@@ -223,6 +224,7 @@ export function stepMut(s, inputs) {
     if (f.st === 'dead') {
       f.t++;
       if (f.stocks > 0 && f.t >= (f.star ? STAR_WAIT : RESPAWN_WAIT)) respawn(f, s, stage);
+      else if (f.stocks <= 0 && f.t >= RESPAWN_WAIT && (inp & QUIT) === 0 && (inp & SHARE) === SHARE && (f.lastInp & SHARE) !== SHARE) { const q = lender(s, f); if (q) { q.stocks--; f.stocks = 1; respawn(f, s, stage); s.events.push({k: 'share', slot: f.slot, x: f.x, y: f.y, v: q.slot}); } }   // 味方のストックを 1 つ借りて戻る（原作のおすそわけ）
     } else if (f.st === 'revive' && !onRevive(f, inp, stage)) { /* 足場の上で待っている */ }
     else if (f.hitlag > 0) { f.hitlag--; bufferInput(f, inp, f.lastInp); hitlagFrame(f, inp, f.lastInp, stage.ground, s.events); }
     else {
@@ -243,8 +245,8 @@ export function stepMut(s, inputs) {
   for (const f of s.fighters) if (f.st !== 'dead' && (f.x < b.x0 || f.x > b.x1 || f.y < b.y0 || (f.y > b.y1 && (f.st === 'hitstun' || f.st === 'tumble')))) knockOut(f, s);   // 上は、吹っ飛ばされている間だけ撃墜
   if (s.timer < NO_LIMIT) s.timer--;
   if (s.fighters.length > 1) {
-    const alive = s.fighters.filter(f => f.stocks > 0);
-    if (alive.length === 1) s.res = {type: 'win', slot: alive[0].slot};
+    const alive = tally(s.fighters.filter(f => f.stocks > 0));
+    if (alive.length === 1) s.res = {type: 'win', slot: head(alive[0]).slot};
     else if (alive.length === 0) s.res = {type: 'draw'};
     else if (s.timer <= 0) s.res = timeUp(s.fighters);
   } else if (s.timer <= 0) s.res = {type: 'draw'};

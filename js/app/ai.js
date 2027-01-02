@@ -3,6 +3,7 @@
 import {LEFT, RIGHT, UP, DOWN, ATTACK, SPECIAL, JUMP, SHIELD, GRAB, C_LEFT, C_RIGHT, C_UP, C_DOWN, RUN} from '../sim/input.js';
 import {STAGES} from '../sim/stage.js';
 import {blastOf} from '../sim/arena.js';
+import {lender} from '../sim/teams.js';
 import {CHARS} from '../sim/chars.js';
 import {TECH, ledgeLock} from '../sim/fighter.js';
 import {step, stepMut, clone, REVIVE} from '../sim/match.js';
@@ -82,17 +83,17 @@ export class Cpu {
     // 弱が空振りしたら、続きの段を出さない（本家の強い CPU と同じ）
     if (me && this.lv >= 4 && me.st === 'attack' && /^jab/.test(me.move) && !me.hitIds.length && (inp & ATTACK)) { const m = MOVES[me.char][me.move]; if (m.cancel && me.t >= 1) return inp & ~ATTACK; }
     // 着地と重なって空中攻撃がスマッシュに化けるのを防ぐ（低い％では、右スティックは強攻撃として出す）
-    if (me && me.ground && me.st !== 'jumpsquat' && (inp & (C_LEFT | C_RIGHT | C_UP | C_DOWN)) && !(inp & CTILT) && state.fighters.every(f => f === me || f.st === 'dead' || f.dmg < 550)) return inp | CTILT;
+    if (me && me.ground && me.st !== 'jumpsquat' && (inp & (C_LEFT | C_RIGHT | C_UP | C_DOWN)) && !(inp & CTILT) && state.fighters.every(f => f.team === me.team || f.st === 'dead' || f.dmg < 550)) return inp | CTILT;
     return inp;
   }
   decide(state, slot) {
     const me = state.fighters[slot], st = STAGES[state.stageId], g = st.ground, T = this.T;
-    if (!me || me.st === 'dead' || state.over) { this.queue.length = 0; return 0; }
+    if (!me || me.st === 'dead' || state.over) { this.queue.length = 0; return me && !state.over && me.t > 90 && me.t % 20 === 0 && lender(state, me) ? ATTACK | SPECIAL : 0; }   // 味方に余りがあれば、いつも借りて戻る（原作の CPU と同じ）
     // ねらう相手: 生きている中でいちばん近い人
     let foe = null, best = 1e12;
-    for (const f of state.fighters) { if (f === me || f.st === 'dead' || f.stocks <= 0) continue; const d = Math.abs(f.x - me.x) + Math.abs(f.y - me.y) * .5 + (f.st === 'revive' ? 1e6 : 0); if (d < best) { best = d; foe = f; } }
+    for (const f of state.fighters) { if (f.team === me.team || f.st === 'dead' || f.stocks <= 0) continue; const d = Math.abs(f.x - me.x) + Math.abs(f.y - me.y) * .5 + (f.st === 'revive' ? 1e6 : 0); if (d < best) { best = d; foe = f; } }
     // 相手が全員、復活を待っている間: 足場に出てくるものとして動く（何もしないと、場外にいるときに落ちてしまう）
-    if (!foe) { const w = state.fighters.find(f => f !== me && f.stocks > 0); if (!w) { if (me.ground) return 0; } foe = {...(w || me), x: st.respawn.x, y: st.respawn.y, vx: 0, vy: 0, st: 'revive', move: '', ground: false, hitstun: 0, hitlag: 0}; }
+    if (!foe) { const w = state.fighters.find(f => f.team !== me.team && f.stocks > 0); if (!w) { if (me.ground) return 0; } foe = {...(w || me), x: st.respawn.x, y: st.respawn.y, vx: 0, vy: 0, st: 'revive', move: '', ground: false, hitstun: 0, hitlag: 0}; }
     const dx = foe.x - me.x, dy = foe.y - me.y, dist = Math.abs(dx), dir = dx >= 0 ? 1 : -1, toward = dir > 0 ? RIGHT : LEFT, away = dir > 0 ? LEFT : RIGHT;
     const mid = (g.x0 + g.x1) / 2, under = me.y < g.y && me.x > g.x0 && me.x < g.x1;   // under: 台の真下にいる。このときは外へ出てから上がる
     const home = (me.x < mid) !== under ? RIGHT : LEFT, off = me.x < g.x0 || me.x > g.x1;
@@ -181,7 +182,7 @@ export class Cpu {
     if (me.st !== 'idle' && me.st !== 'walk' && me.st !== 'dash' && me.st !== 'crouch' && me.st !== 'air' && me.st !== 'shield' && me.st !== 'turn') return this.move & (LEFT | RIGHT | RUN);
 
     // 守り: 相手の攻撃や飛び道具が近いとき
-    const threat = (foe.st === 'attack' && dist < 2600 && Math.abs(dy) < 1800 && (foe.x - me.x) * foe.face < 0) || state.projs.some(p => p.owner !== slot && Math.abs(p.x - me.x) < 1800 && Math.abs(p.y - me.y - 900) < 1400 && (me.x - p.x) * p.dir > 0);
+    const threat = (foe.st === 'attack' && dist < 2600 && Math.abs(dy) < 1800 && (foe.x - me.x) * foe.face < 0) || state.projs.some(p => state.fighters[p.owner].team !== me.team && Math.abs(p.x - me.x) < 1800 && Math.abs(p.y - me.y - 900) < 1400 && (me.x - p.x) * p.dir > 0);
     if (me.st === 'shield') {
       if (threat || me.hitstun > 0) return SHIELD;
       // ガードの後: 近ければつかむか、ジャンプで離れる
@@ -279,13 +280,13 @@ export class Cpu {
   // 与えたぶんと受けたぶんだけの点（続けて当てられるかを比べるときに使う）
   gain(a, b, slot) {
     let sc = 0; const me0 = a.fighters[slot], me = b.fighters[slot];
-    for (const f of b.fighters) { if (f.slot === slot) continue; const f0 = a.fighters[f.slot]; if (f0.stocks <= 0) continue; sc += f.stocks < f0.stocks ? 6000 : (f.dmg - f0.dmg) * (1 + f0.dmg / 1500); }
+    for (const f of b.fighters) { if (f.team === me.team) continue; const f0 = a.fighters[f.slot]; if (f0.stocks <= 0) continue; sc += f.stocks < f0.stocks ? 6000 : (f.dmg - f0.dmg) * (1 + f0.dmg / 1500); }
     return sc - (me.stocks < me0.stocks ? 9000 : (me.dmg - me0.dmg) * 1.4);
   }
   score(a, b, slot, g) {
     const me0 = a.fighters[slot], me = b.fighters[slot]; let sc = 0, near = 1e9;
     for (const f of b.fighters) {
-      if (f.slot === slot) continue; const f0 = a.fighters[f.slot]; if (f0.stocks <= 0) continue;
+      if (f.team === me.team) continue; const f0 = a.fighters[f.slot]; if (f0.stocks <= 0) continue;
       if (f.stocks < f0.stocks) sc += 6000; else sc += (f.dmg - f0.dmg) * (1 + f0.dmg / 1500);          // ％がたまっている相手への一撃は重く見る
       if (f.st === 'hitstun' || f.st === 'tumble') sc += Math.min(40, f.hitstun) * 3;                   // まだひるんでいる = 続けて当てられる
       if (f.st === 'tumble') { const c = (g.x0 + g.x1) / 2, out = Math.abs(f.x - c) - Math.abs(f0.x - c); sc += Math.max(-120, Math.min(420, out / 9)); if (f.y > f0.y + 2500 && out < 1500) sc -= 160; }   // 台の外へ向けて横に飛ばすのを好み、真上に飛ばすだけなら点を下げる
@@ -368,9 +369,9 @@ export class Cpu {
       this.mark = true; this.freeAt = null;
       const lead = /溜め|竜巻/.test(o.name) ? o.seq[0][1] : 0, end = this.simulate(state, slot, o.seq, lead ? Math.min(130, lead + 40) : /^NB|^下B/.test(o.name) && Math.abs(dx) > 2800 ? 62 : H, 80), sc0 = this.score(state, end, slot, g); let sc = sc0; this.mark = false;
       // 当たって、相手がまだひるんでいる間に自分が動けるなら、続きも調べる候補にする
-      if (this.freeAt) { const s1 = this.freeAt; let stun = false; for (const f of s1.fighters) if (f.slot !== slot && (f.st === 'hitstun' || f.st === 'tumble' || f.st === 'held') && f.dmg >= state.fighters[f.slot].dmg && (f.hitstun > 4 || f.st === 'held')) stun = true; if (stun && this.gain(state, s1, slot) > 0) cand.push({o, s1}); }
+      if (this.freeAt) { const s1 = this.freeAt; let stun = false; for (const f of s1.fighters) if (f.team !== me.team && (f.st === 'hitstun' || f.st === 'tumble' || f.st === 'held') && f.dmg >= state.fighters[f.slot].dmg && (f.hitstun > 4 || f.st === 'held')) stun = true; if (stun && this.gain(state, s1, slot) > 0) cand.push({o, s1}); }
       // スマッシュは、先読みで撃墜になるとき（とガードが割れて動けない相手）だけ振る
-      if (/スマ/.test(o.name)) { let ko = false; for (const f of end.fighters) if (f.slot !== slot && f.stocks < state.fighters[f.slot].stocks && state.fighters[f.slot].dmg >= 550) ko = true; if (!ko) { if (cand.length && cand[cand.length - 1].o === o) cand.pop(); continue; } }
+      if (/スマ/.test(o.name)) { let ko = false; for (const f of end.fighters) if (f.team !== me.team && f.stocks < state.fighters[f.slot].stocks && state.fighters[f.slot].dmg >= 550) ko = true; if (!ko) { if (cand.length && cand[cand.length - 1].o === o) cand.pop(); continue; } }
       if (lead) sc -= lead * 1.6;   // 長い溜めは、そのぶん自由がなくなる
       o.sc = sc; tried.push(o);
     }
@@ -385,7 +386,7 @@ export class Cpu {
     // コンボ: 上位の候補について、動けるようになった瞬間から「次の一手」も先読みし、続けて当たるぶんを足す
     cand.sort((a, b) => b.o.sc - a.o.sc); this.budget = Math.max(0, this.budget) + (this.lv < 9 ? 300 : mix ? 800 : 1300);
     for (const c of cand.slice(0, 3)) {
-      const m1 = c.s1.fighters[slot]; let f1 = null, bd = 1e12; for (const f of c.s1.fighters) if (f.slot !== slot && f.st !== 'dead') { const d = Math.abs(f.x - m1.x) + Math.abs(f.y - m1.y); if (d < bd) { bd = d; f1 = f; } }
+      const m1 = c.s1.fighters[slot]; let f1 = null, bd = 1e12; for (const f of c.s1.fighters) if (f.team !== me.team && f.st !== 'dead') { const d = Math.abs(f.x - m1.x) + Math.abs(f.y - m1.y); if (d < bd) { bd = d; f1 = f; } }
       if (!f1) continue;
       let g2 = 0; for (const o2 of this.options(m1, f1, f1.x >= m1.x ? 1 : -1)) { if (/スマ/.test(o2.name)) continue; if (/^(待つ|歩く|下がる|ガード|ジャスト|その場|後ろ回避|前回避|流れる|離れる|そのまま|急降下|空中回避|NB|横B|下B)/.test(o2.name)) continue; if (this.budget <= 0) break; const v = this.gain(c.s1, this.simulate(c.s1, slot, o2.seq, 34, 70), slot); if (v > g2) g2 = v; }
       const total = c.o.sc + g2 * .9; if (total > bs) { bs = total; best = c.o; this.combo = (this.combo || 0) + 1; }
