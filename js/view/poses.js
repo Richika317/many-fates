@@ -337,7 +337,7 @@ for (const c of ['astral', 'elfin']) {
   const M0 = MOVES[staff ? 'elfin' : 'astral']; for (const id of ['ftilt', 'utilt', 'dtilt', 'dash', 'jab1', 'jab2', 'jab3', ...(staff ? ['jab4'] : []), 'nair', 'fair', 'bair', 'uair', 'dair', 'fsmash', 'usmash', 'dsmash']) { const e = E[id + 'K']; if (e && e.sync) e.K = chain(e.K, M0[id].hits[0].f0 < 6 ? .6 : .9, Math.max(...M0[id].hits.filter(h => !h.late).map(h => h.f1)), staff ? 1 : 1.15, {...snapOf(staff ? 'elfin' : 'astral', id), flat: id === 'nair'}); }
   if (!staff) Object.assign(E, HEAVY);
   // アストラルの弱 4 段は、10の試練 の通常攻撃の新しい振り（ra/cut2.js）をそのまま使う。当たる瞬間を技の発生に合わせて、時間だけ詰める
-  if (!staff) for (const [id, src, hit, from] of [['jab1', 'k1', .184, .092], ['jab2', 'k2', .130, 0], ['jab3', 'k3', .212, 0], ['jab4', 'k4', .312, 0]]) {
+  if (!staff) for (const [id, src, hit, from] of [['jab1', 'k1', .188, .096], ['jab2', 'k2', .130, 0], ['jab3', 'k3', .212, 0], ['jab4', 'k4', .312, 0]]) {
     const m = MOVES.astral[id], a = (m.hits[0].f0 + .5) / 60, T = (m.total + 1) / 60, K = CUT[src].filter(k => k[0] > from).map(([t, q]) => [t - from, q]), h = hit - from, end = K[K.length - 1][0], out = Math.min(.12, T * .3);
     const at = t => t <= h ? t / h * a : a + (t - h) / (end - h) * (T - out - a), L = K.map(([t, q]) => [at(t), q]).filter(([t], i, all) => i === 0 || t - all[i - 1][0] > .55 / 60 || Math.abs(t - a) < 1e-6); for (let i = L.length - 2; i > 0; i--) if (L[i + 1][0] - L[i][0] < .55 / 60) L.splice(i, 1); L.push([T, {B: 1}]);
     const c = E[id + 'K'] = {sync: 1, raw: 1, plant: !K.some(k => k[1].F2), K: L}; if (id === 'jab3') c.turn = KSP.map((v, i) => [at(.235 * i / (KSP.length - 1)), -2 * Math.PI * v]);

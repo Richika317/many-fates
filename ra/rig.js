@@ -264,6 +264,6 @@ export class Rig{
     for(let i=0;i<6;i++){const o=this.n['book'+i];if(!o)break;const q=T*.6+i*Math.PI/3,r=this.bookR||.8;o.position.set(Math.cos(q)*r,1.05+Math.sin(T*1.5+i*1.7)*.2,Math.sin(q)*r);o.rotation.set(.3,-q+1.57,0)}
     if(this.spin){this.spinA=(this.spinA||0)+this.spin*(Math.abs(this.spin)>99?D:1)*dt;if(hp&&!G)hp.rotation.y+=this.spinA}else this.spinA=0;
     if(G&&this.k.root.parent){fumi(this,ground,dt);ryoute(this)}
-    if(this.k.cape){this.cdt=(this.cdt||0)+dt;if(cloth){this.k.cape.step(this.cdt,vel,turn);this.cdt=0}}   // 布は重いので, 細かく刻む振りの間も 1 コマに 1 回だけ
+    if(this.k.cape){this.cdt=(this.cdt||0)+dt;if(cloth){this.k.cape.step(this.cdt,vel,turn);if(this.k.fusa)this.k.fusa.update(this.cdt);this.cdt=0}}   // 布は重いので, 細かく刻む振りの間も 1 コマに 1 回だけ
   }
 }

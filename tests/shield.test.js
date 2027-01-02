@@ -32,7 +32,8 @@ test('攻撃を受けた直後は、ガードを離しても硬直が解ける�
   s = play(s, 3, 0, 0); assert.equal(s.fighters[1].st, 'shieldoff');
 });
 test('耐久が尽きるとガードが割れて打ち上げられ、着地後しばらく動けない', () => {
-  let s = duel(); s.fighters[1].sh = 300; s = play(s, 2, 0, SHIELD); s = play(s, 1, ATTACK, SHIELD); s = play(s, jab.f0, 0, SHIELD);
+  let s = duel(); s.fighters[1].sh = 300; s.fighters[1].x = 900;   // 1100 だと、小さくなった盾の上から頭に当たる（漏れ）
+  s = play(s, 2, 0, SHIELD); s = play(s, 1, ATTACK, SHIELD); s = play(s, jab.f0, 0, SHIELD);
   let v = s.fighters[1]; assert.equal(v.st, 'break'); assert.equal(v.sh, 0); assert.equal(v.ground, false); assert.ok(v.vy > 0); assert.equal(v.dmg, 0);
   assert.ok(s.events.some(e => e.k === 'break' && e.slot === 1));
   while (!s.fighters[1].ground) s = play(s, 1, 0, LEFT | JUMP | ATTACK);

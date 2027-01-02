@@ -25,7 +25,7 @@ import {ledgeAt, ledgeRoot, ledgeGrip} from './ledge.js';
 import {Blend, blendTime, Step, Heavy, Soft} from './human.js';
 import {Launch, launchKind, flinchKind} from './launch.js';
 import {ENTER_AIM, LAST, enterLift, enterGlow} from './enter.js';
-import {bladeRoll} from './hasuji.js';
+import {tenouchi, turnHand, freeHand} from './tenouchi.js';
 import {aimKeys, point, aimWeapon, holdUp, stance, reachL, clearFloor, layWeapon, gripTwo, STANCE} from './aim.js';
 import {slashMat, tintTrail, ENCHANT, fatten} from './vfx.js';
 import {makeShield} from './shield.js';
@@ -186,7 +186,7 @@ export class FighterView {
   }
   // state と views は、つかみ・投げの相手に体を合わせるために使う（なくても動く）
   sync(f, dt, state = null, views = null) {
-    if (f.st === 'air' && f.tum) f = {...f, st: 'tumble'};   // 立て直すまで転がって落ちる
+    freeHand(this.k.nodes); if (f.st === 'air' && f.tum) f = {...f, st: 'tumble'};   // 立て直すまで転がって落ちる
     // 崖: 手や足を台にかける動き。転がって上がるときの後半は、床の前転として見せる
     if (f.st === 'ledge') this.fromL = true; else if (f.st !== 'getup' && !(f.st === 'attack' && f.move === 'getupatk')) this.fromL = false;
     let LG = ledgeAt(f, state, this.fromL); if (LG && LG.roll) { f = LG.f; LG = null; } this.LG = LG;
@@ -322,8 +322,8 @@ export class FighterView {
     if (this.halo) { haloUpdate(this.halo, !!vic, frozen ? 0 : dt, f.st === 'hold' && f.pc > 0 ? Math.max(0, 1 - (GRABS[f.char].pummelGap - f.pc) / 7) : 0); }
     if (this.launch) this.launch.limbs(N, f, adt, (this.lt0 = (this.lt0 || 0) + adt), ramp('ln', this.launch.on && !frozen, 10));
     gripTwo(N, ramp('tw2', f.st === 'attack' && f.char === 'elfin' && (f.move === 'dair' && f.t < 20 || f.move === 'dsmash' && f.t < 49) || f.char === 'astral' && f.st === 'attack' && (f.move === 'fsmash' && f.t < 50 || f.move === 'dsmash' && f.t < 46 || f.move === 'usmash' && f.t < 21 || f.move === 'ftilt' && f.t < 14 || f.move === 'uspecial' && (f.t < 13 || f.t > 27) && f.t < 58 || f.move === 'sspecial' && f.t < 13), 8));
-    // 刃すじ: 剣の刃を、振る向きへ立てる
-    if (f.char === 'astral' && this.k.roll) { const want = f.st === 'attack' && !LG ? bladeRoll(f.char, f.move, f.t) : 0, lim = (f.st === 'attack' ? 50 : 24) * adt * 60; this.br = (this.br || 0) + c(want - (this.br || 0), -lim, lim); this.k.roll.rotation.z = (this.rig.rs || 0) + this.br * D2R; }
+    // 手の内: こぶしから斬れるように、剣の軸のまわりに手ごと回す
+    if (f.char === 'astral') { const on = f.st === 'attack' && !LG, want = on ? tenouchi(f.char, f.move, f.face, f.t) : [0, 0], lim = (on ? 60 : 24) * adt * 60, h = this.th || (this.th = [0, 0]); if (!on || !tenouchi.has(f.char, f.move)) h[0] -= Math.round(h[0] / 360) * 360; for (let i = 0; i < 2; i++) h[i] += c(want[i] - h[i], -lim, lim); const k = this.hk = c((this.hk || 0) + (on && !/^jab/.test(f.move) ? 1 : -1) * adt * 7, 0, 1); turnHand(N, this.hr || (this.hr = this.k.q.handR.p.clone().multiply(this.k.q.handR.q)), h[0], h[1], k); }
     layWeapon(N, ramp('lw', f.st === 'down' && f.t > 3, 9)); if (LG) ledgeGrip(N, LG, f.char === 'elfin', f.st === 'ledge'); else if (f.ground) { if (f.move === 'downatk' && f.t < 12) settle(N, g, f.y / 1000); clearFloor(N, f.char, f.y / 1000); }
     // 盾を傾けると、上半身もそちらへ少し寄る
     { const e = 1 - Math.exp(-dt * 14), sh = f.st === 'shield'; this.lx = (this.lx || 0) + ((sh ? f.gx / 1000 : 0) - (this.lx || 0)) * e; this.ly = (this.ly || 0) + ((sh ? f.gy / 1000 : 0) - (this.ly || 0)) * e;
