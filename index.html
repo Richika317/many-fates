@@ -6,5 +6,10 @@
 <script type="importmap">{"imports":{"three":"./lib/three.js"}}</script></head><body>
 <canvas id="cv"></canvas>
 <div id="ui"></div>
+<script>
+// 3D が使えないブラウザでは、青い画面のまま何も出ない。理由と直し方を出す
+(function () { var ok = false; try { ok = !!document.createElement('canvas').getContext('webgl2'); } catch (e) {} if (ok) return;
+  document.getElementById('ui').innerHTML = '<div class="nogl"><h1>この画面では3Dを表示できません</h1><p>ブラウザの設定で「グラフィック アクセラレーション」を入れてから、開き直してください。<br>ほかのブラウザでも試せます。</p></div>'; window.NOGL = true; })();
+</script>
 <script type="module" src="./js/app/main.js"></script>
 </body></html>
