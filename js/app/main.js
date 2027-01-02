@@ -11,6 +11,7 @@ import * as au from '../../ra/audio.js';
 import {setFine} from '../../ra/cape.js';
 import {STAGES} from '../sim/stage.js';
 import {CHARS} from '../sim/chars.js';
+import {settle, art, okSkin} from './skins.js';
 import {createMatch, step, result, suddenDeath} from '../sim/match.js';
 import {ATTACK, SPECIAL, JUMP, SHIELD, GRAB} from '../sim/input.js';
 import {Controls} from './controls.js';
@@ -64,7 +65,7 @@ function showOverlay(html, onClick) { overlay.innerHTML = html; overlay.hidden =
 // 通信対戦。net: 部屋にいて試合をしている間だけ入る {room, play}。keep: 部屋に入る前の、1 台用の設定
 let net = null, keep = null;
 const online = createOnline({storage: safeStorage, view, showStage, au,
-  onStart: room => { const I = room.info; if (!keep) keep = {count: cfg.count, slots: cfg.slots.map(s => ({...s})), stocks: cfg.stocks, time: cfg.time, stage: cfg.stage}; cfg.count = I.players.length; cfg.stocks = I.stocks; cfg.time = I.time; cfg.stage = I.stage; I.players.forEach((p, i) => { cfg.slots[i] = {kind: 'net', char: p.char, name: p.name, lv: 3}; }); net = {room, g: I.g, play: null}; start(); },
+  onStart: room => { const I = room.info; if (!keep) keep = {count: cfg.count, slots: cfg.slots.map(s => ({...s})), stocks: cfg.stocks, time: cfg.time, stage: cfg.stage}; cfg.count = I.players.length; cfg.stocks = I.stocks; cfg.time = I.time; cfg.stage = I.stage; I.players.forEach((p, i) => { cfg.slots[i] = {kind: 'net', char: p.char, skin: p.skin, name: p.name, lv: 3}; }); net = {room, g: I.g, play: null}; start(); },
   onLobby: () => { if (net) { net = null; toMenu('room'); } restore(); }, onEnd: () => { const was = !!net; net = null; restore(); if (was || menu.screen === 'room') toMenu('online'); else menu.redraw(); }});
 function restore() { if (!keep) return; cfg.slots.splice(0, 4, ...keep.slots); cfg.count = keep.count; cfg.stocks = keep.stocks; cfg.time = keep.time; cfg.stage = keep.stage; keep = null; }
 // 枠の呼び名。通信対戦では、その人の名前（記号は取り除いてある）
@@ -106,11 +107,11 @@ async function start() {
   showOverlay('<p class="load">読み込み中…</p>');
   try {
     for (const v of views) v.hide();
-    views = [];
+    views = []; settle(players());
     for (let i = 0; i < cfg.count; i++) {
       const key = i + ':' + cfg.chars[i];
       if (!cache.has(key)) cache.set(key, await FighterView.create(view.scene, cfg.chars[i], i));
-      views.push(cache.get(key)); cache.get(key).setLabel(i, cfg.training ? (i ? '相手' : '自分') : cfg.slots[i].kind === 'cpu' ? 'CPU' : nameOf(i));
+      views.push(cache.get(key)); cache.get(key).dress(okSkin(cfg.slots[i].skin)); cache.get(key).setLabel(i, cfg.training ? (i ? '相手' : '自分') : cfg.slots[i].kind === 'cpu' ? 'CPU' : nameOf(i));
     }
   } catch (e) {
     console.error(e); mode = 'menu'; if (N) { if (net === N) { net = null; online.quit(); restore(); toMenu('online'); } return; }
@@ -128,11 +129,11 @@ async function start() {
   state = createMatch({stage: cfg.stage, stocks: cfg.stocks, time: cfg.training ? 0 : cfg.time, players: cfg.chars.map(c => ({char: c})), duel: cfg.chars.length === 2});
   if (N) N.play = N.room.begin(0, state); before = null;
   setFine(cfg.chars.length > 2);   // 3 人以上のときは布の計算を軽くする
-  fx.views = views; fx.clear(); fx.warm(view); view.snap(); hud.start(state, players().map((p, i) => cfg.training ? (i ? '相手' : '自分') : nameOf(i))); hud.box.classList.remove('fin', 'pre'); hud.box.classList.toggle('train', !!cfg.training);
+  fx.views = views; fx.clear(); fx.warm(view); view.snap(); hud.start(state, players().map((p, i) => cfg.training ? (i ? '相手' : '自分') : nameOf(i)), cfg.slots.map(s => s.skin)); hud.box.classList.remove('fin', 'pre'); hud.box.classList.toggle('train', !!cfg.training);
   if (cfg.training) { tr = training; state = tr.start(state); splash.hidden = true; sudden = false; mode = 'fight'; paused = false; for (const v of views) v.ent = undefined; hud.say(''); music.battle(cfg.stage); loop.reset(); return; }
   // 試合前: 対戦する 2 人とステージ名を見せてから、カウントに入る
   const who = nameOf;
-  const side = i => `<div class="sp sp${i}" style="--c:${SLOT_COLOR[i]}"><img src="./img/cut_${cfg.chars[i]}.webp" alt=""><div class="spn"><b>${who(i)}</b>${CHARS[cfg.chars[i]].name}</div></div>`;
+  const side = i => `<div class="sp sp${i}" style="--c:${SLOT_COLOR[i]}"><img src="${art('cut', cfg.chars[i], cfg.slots[i].skin)}" alt=""><div class="spn"><b>${who(i)}</b>${CHARS[cfg.chars[i]].name}</div></div>`;
   splash.className = 'splash n' + cfg.count;
   splash.innerHTML = `${players().map((_, i) => side(i)).join('')}${dial('', {num: false})}<div class="spv">VS</div><div class="sps">${STAGES[cfg.stage].name}</div>`; splash.hidden = false; splash.classList.remove('out'); void splash.offsetWidth; splash.classList.add('in');
   splash.querySelector('.sps').insertAdjacentHTML('beforeend', `<small>♪ ${music.battle(cfg.stage)}</small>`);
@@ -152,7 +153,7 @@ function celebrate() {
 }
 function finish() {
   const win = winner(), state = final, why = state.timer <= 0 ? 'タイムアップ' : 'ゲームセット', list = order(), rank = f => win < 0 ? '-' : list.indexOf(f) + 1; victory.shown = true; bigname.hidden = true;
-  const row = f => `<div class="rrow ${f.slot === win ? 'win' : ''}" style="--c:${SLOT_COLOR[f.slot]}"><span class="rk">${rank(f)}</span><img src="./img/fc_${f.char}.webp" alt=""><div class="rn"><b>${nameOf(f.slot)}</b>${CHARS[f.char].name}</div>
+  const row = f => `<div class="rrow ${f.slot === win ? 'win' : ''}" style="--c:${SLOT_COLOR[f.slot]}"><span class="rk">${rank(f)}</span><img src="${art('fc', f.char, cfg.slots[f.slot].skin)}" alt=""><div class="rn"><b>${nameOf(f.slot)}</b>${CHARS[f.char].name}</div>
       <dl><dt>残り<wbr>ストック</dt><dd>${f.stocks}</dd><dt>撃墜<wbr>された回数</dt><dd>${stats[f.slot].falls}</dd><dt>受けた<wbr>ダメージ</dt><dd>${(stats[f.slot].taken / 10).toFixed(1)}%</dd></dl></div>`;
   showOverlay(`<div class="res ${win < 0 ? 'draw' : ''}" style="--c:${win >= 0 ? SLOT_COLOR[win] : '#f3d58a'}"><div class="rbg"></div>${dial()}
       <div class="rmain"><p class="why">${why}</p><h2>${win >= 0 ? `<small>${cfg.slots[win].kind === 'cpu' ? 'CPU' : nameOf(win)} の勝ち</small>${CHARS[state.fighters[win].char].name}` : '引き分け'}</h2>

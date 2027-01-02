@@ -64,6 +64,7 @@ export const STAR_FLY = 100;
 const RAY = new THREE.Vector3();
 export function starAt(camera, nx, u, out) { const e = 1 - (1 - u) * (1 - u); RAY.set(nx * (1 - .25 * e), 1.35 - .95 * Math.min(1, e * 1.25) + .12 * u * u, .5).unproject(camera).sub(camera.position).normalize(); return out.copy(camera.position).addScaledVector(RAY, 13 + 40 * u * u + 6 * u); }
 export class FighterView {
+  dress(n) { if (n !== (this.skin || 0)) { this.skin = n; this.k.dye(n); } }   // 色ちがい
   static async create(scene, charId, slot) {
     const k = await makeGirl(charId, true), v = new FighterView(); v.scene = scene;
     v.char = charId; v.slot = slot; v.k = k; v.rig = new Rig(k, {...SETS[charId], ...EXTRA[charId], idle: {...SETS[charId].idle, ...EXTRA[charId].idle}});

@@ -5,7 +5,7 @@ import {GLTFLoader} from '../lib/GLTFLoader.js';
 import {weave,Cape} from './cape.js';
 import {split,share} from './karui.js';
 import {eyelids} from './me.js';
-import {addFan,driveFan} from './hojo.js';import {addMae,soroe,uraInk} from './mae.js';
+import {addFan,driveFan} from './hojo.js';import {addMae,soroe,uraInk} from './mae.js';import {dyeAll} from './iro.js';
 import {addFusa,Fusa} from './fusa.js';
 import {clone} from '../lib/SkeletonUtils.js';
 const L=new GLTFLoader();L.register(p=>{p.textureLoader=new THREE.TextureLoader(p.options.manager);return{name:'plain_tex'}});
@@ -41,4 +41,4 @@ export async function makeGirl(id,lite=false){light.amb.value.setRGB(.84,.805,.7
   if(id==='elfin')uraInk(a.scene);
   let fm=null;a.scene.traverse(o=>{if(o.isMesh&&o.material.userData.kind==='face')fm=o.material});
   let mood=()=>{},eyes=null;if(fm){const F={calm:fm.map,...await faces(d.model)};let on='calm';mood=k=>{if(!F[k])k='calm';if(k!==on){on=k;fm.map=F[k];eyes&&eyes.face(k)}};eyes=eyelids(fm,id,F.blink,F.me)}
-  const slide=nodes.slide,roll=nodes.roll;delete nodes.slide;delete nodes.roll;const out={slide,roll,g0:d.grip,root,nodes,q,shared,mood,eyes,grip:d.flip?'staff':'sword'};if(nodes.hips&&id==='astral')out.fusa=new Fusa(a.scene,nodes);if(a.scene.userData.cape)out.cape=new Cape(out,a.scene);return out}
+  const slide=nodes.slide,roll=nodes.roll;delete nodes.slide;delete nodes.roll;const out={slide,roll,g0:d.grip,root,nodes,q,shared,mood,eyes,grip:d.flip?'staff':'sword',dye:n=>dyeAll(root,id,n)};if(nodes.hips&&id==='astral')out.fusa=new Fusa(a.scene,nodes);if(a.scene.userData.cape)out.cape=new Cape(out,a.scene);return out}

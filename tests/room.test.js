@@ -43,3 +43,10 @@ test('部屋を作った人が決めた制限時間とストックが、参加�
   g.link.onmsg({t: 'room', q: 1, you: 1, info: {...r.info, stocks: 4, time: 5, players: [{name: 'a', char: 'astral'}, {name: 'b', char: 'elfin'}]}}); assert.equal(g.info.stocks, 4); assert.equal(g.info.time, 5);
   g.link.onmsg({t: 'room', q: 2, you: 1, info: {...r.info, stocks: -3, time: 77, players: [{name: 'a', char: 'astral'}, {name: 'b', char: 'elfin'}]}}); assert.equal(g.info.stocks, 3); assert.equal(g.info.time, 8);
 });
+test('色ちがい: 全員に同じ色が届き、同じキャラは必ずちがう色になる。変な値は 0 に直す', () => {
+  const w = new World({loss: 0}), h = w.host(), a = w.join(h, {name: 'a', char: 'astral', skin: 0}), b = w.join(h, {name: 'b', char: 'astral', skin: 99}); w.step(100);
+  const seen = r => r.info.players.map(p => p.char + p.skin); h.pick({char: 'astral', skin: 1}); w.step(60); a.pick({skin: 1}); w.step(60);
+  assert.deepEqual(seen(a), seen(h)); assert.deepEqual(seen(b), seen(h)); assert.equal(new Set(seen(h)).size, 3); assert.equal(h.info.players[0].skin, 1);
+  a.pick({char: 'elfin', skin: 1}); w.step(60); assert.equal(h.info.players[1].char + h.info.players[1].skin, 'elfin1'); assert.deepEqual(seen(b), seen(h));
+  h.start(); w.step(60); const was = seen(h); a.loaded(); b.loaded(); h.loaded(); w.step(60); assert.deepEqual(seen(h), was); assert.deepEqual(seen(a), was); assert.deepEqual(seen(b), was);
+});

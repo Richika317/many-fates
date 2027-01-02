@@ -1,5 +1,6 @@
 // オンラインの画面: 名前 → 部屋を作る / 入る → 部屋（キャラとステージを選んで待つ）→ 試合
 import {CHARS} from '../sim/chars.js';
+import {art, dots} from './skins.js';
 import {STAGES} from '../sim/stage.js';
 import {STOCKS, TIMES} from '../sim/match.js';
 import {SLOT_COLOR} from '../view/fighterview.js';
@@ -26,7 +27,7 @@ export function createOnline({storage, view, showStage, au, onStart, onLobby, on
     menu.go('room');
   }
   const fail = w => { busy = ''; msg = WHY[w] || WHY.no; drop(); redraw(); };
-  const me = () => ({name: name || 'ななし', char: storage.getItem('mf-char') || 'astral', sim: simId()});
+  const me = () => ({name: name || 'ななし', char: storage.getItem('mf-char') || 'astral', skin: +storage.getItem('mf-skin') || 0, sim: simId()});
   async function make() { if (busy) return; busy = '部屋を作っています…'; msg = ''; redraw(); try { const r = new Room({host: true, ...me()}), l = await openRoom(k => r.add(k)); if (busy === '') { l.close(); return; } line = l; code = l.code; enter(r); } catch (e) { console.warn(e); fail(e); } }
   async function join() {
     if (busy) return; if (typed.length < CODE_LEN) { msg = `部屋番号は${CODE_LEN}文字です。`; redraw(); return; } busy = '部屋を探しています…'; msg = ''; redraw();
@@ -43,7 +44,7 @@ export function createOnline({storage, view, showStage, au, onStart, onLobby, on
         <p class="nmsg ${busy ? 'wait' : ''}" role="status">${busy || msg || '2〜4人で遊べます。相手とは直接つながるので、相手にネットの住所（IPアドレス）が伝わります。知っている人と遊んでください。'}</p></div>`,
       room: () => {
         if (!room) return top('home', 'オンライン'); const I = room.info, host = room.host, P = I.players, mine = room.slot, n = Math.max(2, Math.min(PEOPLE, P.length + 1));
-        const lane = i => { const p = P[i]; return p ? `<section class="lane ${i === mine ? 'act' : ''}" style="--c:${SLOT_COLOR[i]}"><div class="in"><img class="art" src="./img/cut_${p.char}.webp" alt="" style="--fx:${{astral: 46, elfin: 53}[p.char]}%"><div class="info"><div class="nm"><em>${p.name === 'ななし' ? i + 1 + 'P' : p.name}</em><b>${CHARS[p.char].name}</b></div><div class="ctl">${i === mine ? 'あなた' : ''}${i === 0 ? `${i === mine ? '・' : ''}部屋を作った人` : ''}</div></div></div></section>`
+        const lane = i => { const p = P[i]; return p ? `<section class="lane ${i === mine ? 'act' : ''}" style="--c:${SLOT_COLOR[i]}"><div class="in"><img class="art" src="${art('cut', p.char, p.skin)}" alt="" style="--fx:${{astral: 46, elfin: 53}[p.char]}%"><div class="info"><div class="nm"><em>${p.name === 'ななし' ? i + 1 + 'P' : p.name}</em><b>${CHARS[p.char].name}</b></div>${i === mine ? dots(P, i, n => `data-net="skin:${n}"`) : ''}<div class="ctl">${i === mine ? 'あなた' : ''}${i === 0 ? `${i === mine ? '・' : ''}部屋を作った人` : ''}</div></div></div></section>`
           : `<section class="lane empty" style="--c:#3a3470"><div class="in"><p>${i === P.length ? '参加を待っています' : ''}</p></div></section>`; };
         const seg = (k, v, t) => `<button data-net="${k}:${v}" class="${String(I[k]) === String(v) ? 'on' : ''}" ${host ? '' : 'disabled'}>${t}</button>`;
         return top('leave', `<span class="rcode">部屋番号 <b>${code}</b></span><button class="copy" data-net="copy">招待リンクをコピー</button>`, `<span>ストック</span><div class="seg">${STOCKS.map(n => seg('stocks', n, n)).join('')}</div><span>時間</span><div class="seg">${TIMES.map(n => seg('time', n, n ? n + '分' : 'なし')).join('')}</div><span>ステージ</span><div class="seg">${Object.keys(STAGES).map(s => seg('stage', s, STAGES[s].name)).join('')}</div>`)
@@ -61,7 +62,7 @@ export function createOnline({storage, view, showStage, au, onStart, onLobby, on
       else if (a === 'make') make(); else if (a === 'join') join();
       else if (a === 'leave') { if (room) room.leave(); drop(); msg = ''; menu.go('online'); }
       else if (a === 'copy') { const t = link(); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => say('コピーしました'), () => { prompt('このリンクを送ってください', t); }); }
-      else if (!room) return; else if (a === 'char') { storage.setItem('mf-char', v); au.sfx('ok', {v: .5}); room.pick({char: v}); } else if (a === 'stocks') room.set({stocks: +v}); else if (a === 'time') room.set({time: +v}); else if (a === 'stage') room.set({stage: v}); else if (a === 'start') room.start();
+      else if (!room) return; else if (a === 'char') { storage.setItem('mf-char', v); au.sfx('ok', {v: .5}); room.pick({char: v}); } else if (a === 'skin') { storage.setItem('mf-skin', v); au.sfx('ok', {v: .4}); room.pick({skin: +v}); } else if (a === 'stocks') room.set({stocks: +v}); else if (a === 'time') room.set({time: +v}); else if (a === 'stage') room.set({stage: v}); else if (a === 'start') room.start();
     },
     quit() { if (room) room.leave(); drop(); msg = ''; },
   });

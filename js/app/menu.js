@@ -4,6 +4,7 @@ import {SLOT_COLOR} from '../view/fighterview.js';
 import {STAGES} from '../sim/stage.js';
 import {STOCKS, TIMES} from '../sim/match.js';
 import {CHARS} from '../sim/chars.js';
+import {settle, art, free, dots} from './skins.js';
 import {openKeyConfig} from './keyconfig.js';
 import {dial} from './deco.js';
 
@@ -37,10 +38,10 @@ export function createMenu({ui, cfg, controls, profiles, useProfiles, players, a
       <nav class="wheel">${MODES.map((m, i) => `<button class="mode m${i + 1}" ${m[2]} style="--i:${i}"><b>${m[0]}</b><small>${m[1]}</small></button>`).join('')}</nav>
       <button class="back float" data-go="title">もどる</button>`,
     chars: () => {
-      const P = players(), hum = P.filter(p => p.kind === 'human').length, need = hum - 1 - controls.padCount();
+      const P = settle(players()), hum = P.filter(p => p.kind === 'human').length, need = hum - 1 - controls.padCount();
       const lane = (p, i) => `<section class="lane ${i === active ? 'act' : ''} ${i === picked ? 'new' : ''}" data-panel="${i}" style="--c:${SLOT_COLOR[i]}"><div class="in"><s class="ghost" aria-hidden="true">${p.char}</s>
-          <img class="art" src="./img/cut_${p.char}.webp" alt="" style="--fx:${FACE[p.char]}%">
-          <div class="info"><div class="nm"><em>${who(p, i)}</em><b>${CHARS[p.char].name}</b></div>
+          <img class="art" src="${art('cut', p.char, p.skin)}" alt="" style="--fx:${FACE[p.char]}%">
+          <div class="info"><div class="nm"><em>${who(p, i)}</em><b>${CHARS[p.char].name}</b></div>${dots(P, i, n => `data-skin="${i}:${n}"`)}
           <div class="ctl">${cfg.training && i ? '<small class="tnote">動きや％は、始めてから選べます</small>' : ''}<div class="seg" ${cfg.training ? 'hidden' : ''}><button data-kind="${i}:human" class="${p.kind === 'human' ? 'on' : ''}">人</button><button data-kind="${i}:cpu" class="${p.kind === 'cpu' ? 'on' : ''}">CPU</button></div>
           ${cfg.training && i ? '' : p.kind === 'cpu' ? `<div class="lv" aria-label="CPUのつよさ"><span>つよさ <b>${p.lv}</b></span><div>${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button data-lvset="${i}:${n}" class="${n <= p.lv ? 'on' : ''}" aria-label="つよさ ${n}"></button>`).join('')}</div></div>`
             : `<div class="cfg"><select data-prof="${i}" aria-label="使う操作設定">${profiles.names().map(n => `<option ${n === profiles.selected(i) ? 'selected' : ''}>${n}</option>`).join('')}</select><button data-cfg="${i}">変更</button></div>`}</div></div></div></section>`;
@@ -51,7 +52,7 @@ export function createMenu({ui, cfg, controls, profiles, useProfiles, players, a
         <button class="go" data-go="stage">ステージへ</button></footer>`;
     },
     ...online.draw,
-    stage: () => top('chars', 'ステージを選ぶ', players().map((p, i) => `<span class="chip" style="--c:${SLOT_COLOR[i]}"><img src="./img/fc_${p.char}.webp" alt=""><b>${who(p, i)}</b></span>`).join(''))
+    stage: () => top('chars', 'ステージを選ぶ', players().map((p, i) => `<span class="chip" style="--c:${SLOT_COLOR[i]}"><img src="${art('fc', p.char, p.skin)}" alt=""><b>${who(p, i)}</b></span>`).join(''))
       + `<div class="sname"><h3>${STAGES[cfg.stage].name}</h3><p>${NOTE[cfg.stage] || ''}</p></div>
       <footer class="base st"><div class="cards">${Object.keys(STAGES).map(id => `<button class="scard ${cfg.stage === id ? 'on' : ''}" data-stage="${id}"><canvas width="480" height="270" data-shot="${id}"></canvas><b>${STAGES[id].name}</b></button>`).join('')}</div><button class="go" data-go="fight">${cfg.training ? 'はじめる' : '対戦開始'}</button></footer>`,
   };
@@ -101,7 +102,8 @@ export function createMenu({ui, cfg, controls, profiles, useProfiles, players, a
     if (d.help) return showOverlay(`<div class="help"><h3>あそびかた</h3>${HELP}<button data-a="x">とじる</button></div>`, () => { hideOverlay(); box.querySelector('.m5')?.focus(); });
     if (d.vol) return volume();
     if (d.cfg !== undefined) { box.hidden = true; openKeyConfig({root: ui, profiles, controls, slot: +d.cfg, onClose: () => { useProfiles(); box.hidden = false; draw(); if (screen === 'home') box.querySelector('.m4')?.focus(); }}); return; }
-    if (d.pick) { cfg.slots[active].char = d.pick; picked = active; active = (active + 1) % cfg.count; au.sfx('ok', {v: .5}); }
+    if (d.pick) { const p = cfg.slots[active], P = players(); if (p.char !== d.pick) { p.char = d.pick; p.skin = [0, 1, 2, 3].find(n => free(P, active, n)) || 0; } picked = active; active = (active + 1) % cfg.count; au.sfx('ok', {v: .5}); }
+    else if (d.skin) { const [i, n] = d.skin.split(':').map(Number); if (free(players(), i, n)) cfg.slots[i].skin = n; active = i; au.sfx('ok', {v: .4}); }
     else if (d.kind) { const [i, k] = d.kind.split(':'); cfg.slots[+i].kind = k; active = +i; }
     else if (d.lvset) { const [i, n] = d.lvset.split(':'); cfg.slots[+i].lv = +n; active = +i; }
     else if (d.stage) { if (cfg.stage === d.stage && keyed) return go('fight'); cfg.stage = d.stage; showStage(cfg.stage); au.sfx('ok', {v: .4}); }
